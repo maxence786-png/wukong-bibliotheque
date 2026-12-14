@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111318">
+  <meta name="description" content="Bibliothèque technique collaborative de l'école Wukong.">
+  <title>Wukong — Bibliothèque technique</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#" data-view="home">
+        <span class="brand-mark">武</span>
+        <span><strong>WUKONG</strong><small>Bibliothèque technique</small></span>
+      </a>
+      <div class="side-label">ESPACE DE TRAVAIL</div>
+      <button class="nav-link active" data-view="home"><span>⌂</span> Accueil</button>
+      <button class="nav-link" data-view="library"><span>▤</span> Bibliothèque</button>
+      <button class="nav-link" data-view="favorites"><span>☆</span> Favoris</button>
+      <button class="nav-link" data-view="add"><span>＋</span> Ajouter une technique</button>
+      <div class="sidebar-bottom">
+        <div class="sync-state"><i></i><span id="connectionText">Vérification de la connexion…</span></div>
+        <div class="profile"><div class="avatar">W</div><span><b>Espace instructeur</b><small>Prototype local V1</small></span></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="mobile-brand"><span class="brand-mark">武</span><b>WUKONG</b></div>
+        <div class="breadcrumb">Bibliothèque <span>/</span> <b id="crumb">Accueil</b></div>
+        <button class="top-add" id="topAdd">＋ <span>Ajouter</span></button>
+      </header>
+
+      <section class="view active" id="homeView">
+        <div class="hero">
+          <div class="hero-copy">
+            <div class="eyebrow"><span class="eyebrow-line"></span> ÉCOLE FRANÇAISE DE KUNG-FU</div>
+            <h1>Le savoir technique<br><em>de Wukong.</em></h1>
+            <p>Un espace commun pour documenter, transmettre et faire évoluer notre pratique.</p>
+            <button class="primary-btn" id="exploreBtn">Explorer la bibliothèque <span>→</span></button>
+          </div>
+          <div class="hero-art" aria-hidden="true">
+            <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+            <div class="seal">武<br><small>WUKONG</small></div>
+            <div class="hero-caption">DISCIPLINE · TECHNIQUE · TRANSMISSION</div>
+          </div>
+        </div>
+
+        <div class="section-heading">
+          <div><div class="eyebrow">EXPLORER</div><h2>Familles techniques</h2><p>Choisis une catégorie pour accéder à ses contenus.</p></div>
+          <span class="count-pill" id="categoryCount">12 catégories</span>
+        </div>
+        <div class="category-grid" id="categoryGrid"></div>
+
+        <div class="section-heading recent-heading">
+          <div><div class="eyebrow">À PORTÉE DE MAIN</div><h2>Derniers ajouts</h2><p>Les techniques récemment intégrées à la bibliothèque.</p></div>
+          <button class="text-btn" data-view="library">Tout voir →</button>
+        </div>
+        <div class="tech-grid" id="recentGrid"></div>
+      </section>
+
+      <section class="view" id="libraryView">
+        <div class="page-heading"><div class="eyebrow">RÉPERTOIRE WUKONG</div><h1>Bibliothèque</h1><p>Retrouve une technique par son nom, sa famille ou ses mots-clés.</p></div>
+        <div class="toolbar">
+          <label class="searchbox"><span>⌕</span><input id="searchInput" type="search" placeholder="Rechercher une technique…"></label>
+          <select id="categoryFilter" aria-label="Filtrer par catégorie"><option value="">Toutes les catégories</option></select>
+          <select id="difficultyFilter" aria-label="Filtrer par difficulté"><option value="">Toutes les difficultés</option><option>Débutant</option><option>Intermédiaire</option><option>Avancé</option></select>
+        </div>
+        <div class="result-meta" id="resultMeta"></div>
+        <div class="tech-grid" id="libraryGrid"></div>
+      </section>
+
+      <section class="view" id="favoritesView">
+        <div class="page-heading"><div class="eyebrow">SÉLECTION PERSONNELLE</div><h1>Favoris</h1><p>Les techniques que tu souhaites retrouver rapidement.</p></div>
+        <div class="tech-grid" id="favoritesGrid"></div>
+      </section>
+
+      <section class="view" id="addView">
+        <div class="page-heading"><div class="eyebrow">ENRICHIR LE RÉPERTOIRE</div><h1>Ajouter une technique</h1><p>Crée une fiche, importe un média local ou conserve un lien source.</p></div>
+        <form id="techForm" class="form-card">
+          <div class="form-section-title"><span>01</span><div><b>Identification</b><small>Les informations principales de la technique.</small></div></div>
+          <div class="form-grid">
+            <label class="field full">Nom français *<input name="name" required placeholder="Ex. Coup de pied circulaire"></label>
+            <label class="field">Nom chinois<input name="chinese" placeholder="Caractères chinois si connus"></label>
+            <label class="field">Pinyin<input name="pinyin" placeholder="Ex. Héng tī tuǐ"></label>
+            <label class="field">Catégorie principale *<select name="category" id="formCategory" required></select></label>
+            <label class="field">Difficulté<select name="difficulty"><option>Débutant</option><option>Intermédiaire</option><option>Avancé</option></select></label>
+            <label class="field full">Description<textarea name="description" rows="3" placeholder="Décris brièvement la technique…"></textarea></label>
+            <label class="field full">Étapes / consignes techniques<textarea name="steps" rows="4" placeholder="1. Position de départ…&#10;2. Exécution…&#10;3. Retour…"></textarea></label>
+            <label class="field full">Mots-clés<input name="tags" placeholder="Ex. jambe, équilibre, distance (séparés par des virgules)"></label>
+          </div>
+          <div class="form-section-title"><span>02</span><div><b>Médias et source</b><small>Les fichiers ajoutés ici sont conservés dans le stockage local de ce navigateur.</small></div></div>
+          <div class="form-grid">
+            <label class="field full">Lien Instagram, YouTube ou autre<input name="sourceUrl" type="url" placeholder="https://…"></label>
+            <label class="field full">Ajouter des photos / vidéos depuis cet appareil<input name="media" type="file" accept="image/*,video/*" multiple></label>
+          </div>
+          <div class="local-warning"><b>À savoir :</b> un lien seul ne sauvegarde pas la vidéo. Pour la conserver hors ligne, ajoute ici le fichier vidéo dont tu disposes et que tu peux légalement stocker.</div>
+          <div class="form-actions"><button type="reset" class="secondary-btn">Effacer</button><button type="submit" class="primary-btn">Enregistrer la fiche <span>→</span></button></div>
+        </form>
+      </section>
+
+      <section class="view" id="detailView">
+        <button class="back-btn" id="backBtn">← Retour à la bibliothèque</button>
+        <div id="detailContent"></div>
+      </section>
+
+      <section class="view" id="storageView">
+        <div class="page-heading"><div class="eyebrow">DONNÉES DE L'APPAREIL</div><h1>Stockage local</h1><p>Les médias locaux restent sur cet appareil et ne sont pas automatiquement transférés aux autres instructeurs.</p></div>
+        <div class="storage-card"><div class="storage-icon">▣</div><div><b id="storageCount">Calcul du stockage…</b><p id="storageText">Chargement des informations locales.</p></div></div>
+        <div class="storage-actions"><button class="secondary-btn" id="exportBtn">Exporter une sauvegarde JSON</button><label class="secondary-btn import-backup">Importer une sauvegarde JSON<input type="file" id="backupInput" accept="application/json"></label></div>
+        <p class="fine-print">Le navigateur peut appliquer ses propres limites de stockage. Une sauvegarde externe régulière est recommandée. L'export JSON contient les fiches et leurs médias sous forme de données intégrées ; le fichier peut donc être volumineux.</p>
+      </section>
+
+      <footer class="footer"><span>WUKONG · Bibliothèque technique</span><button id="storageLink">Stockage & sauvegarde</button><span>Prototype V1 · Local-first</span></footer>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="app.js"></script>
+</body>
+</html>
