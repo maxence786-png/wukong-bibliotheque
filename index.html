@@ -21,6 +21,7 @@
       <button class="nav-link active" data-view="home"><span>⌂</span> Accueil</button>
       <button class="nav-link" data-view="library"><span>▤</span> Bibliothèque</button>
       <button class="nav-link" data-view="favorites"><span>☆</span> Favoris</button>
+      <button class="nav-link" data-view="documents"><span>▧</span> Documents fédéraux</button>
       <button class="nav-link" data-view="add"><span>＋</span> Ajouter une technique</button>
       <div class="sidebar-bottom">
         <div class="sync-state"><i></i><span id="connectionText">Vérification de la connexion…</span></div>
@@ -56,6 +57,7 @@
         </div>
         <div class="category-grid" id="categoryGrid"></div>
 
+        <div class="section-heading" style="margin-top:30px"><div><div class="eyebrow">RÉFÉRENTIELS</div><h2>Documents fédéraux</h2><p>Consulte les règlements et les programmes de grades.</p></div><button class="text-btn" data-view="documents">Ouvrir les documents →</button></div>
         <div class="section-heading recent-heading">
           <div><div class="eyebrow">À PORTÉE DE MAIN</div><h2>Derniers ajouts</h2><p>Les techniques récemment intégrées à la bibliothèque.</p></div>
           <button class="text-btn" data-view="library">Tout voir →</button>
@@ -68,7 +70,7 @@
         <div class="toolbar">
           <label class="searchbox"><span>⌕</span><input id="searchInput" type="search" placeholder="Rechercher une technique…"></label>
           <select id="categoryFilter" aria-label="Filtrer par catégorie"><option value="">Toutes les catégories</option></select>
-          <select id="difficultyFilter" aria-label="Filtrer par difficulté"><option value="">Toutes les difficultés</option><option>Débutant</option><option>Intermédiaire</option><option>Avancé</option></select>
+          <select id="difficultyFilter" aria-label="Filtrer par difficulté"><option value="">Toutes les difficultés</option><option>À déterminer</option><option>Débutant</option><option>Intermédiaire</option><option>Avancé</option></select>
         </div>
         <div class="result-meta" id="resultMeta"></div>
         <div class="tech-grid" id="libraryGrid"></div>
@@ -82,16 +84,26 @@
       <section class="view" id="addView">
         <div class="page-heading"><div class="eyebrow">ENRICHIR LE RÉPERTOIRE</div><h1>Ajouter une technique</h1><p>Crée une fiche, importe un média local ou conserve un lien source.</p></div>
         <form id="techForm" class="form-card">
+          <div class="import-assist">
+            <div class="form-section-title"><span>IA*</span><div><b>Pré-remplissage depuis un texte</b><small>Colle le texte d'une fiche ou d'un référentiel. L'outil repère les informations explicites et propose de remplir les champs ci-dessous.</small></div></div>
+            <textarea id="pasteSourceText" rows="6" placeholder="Colle ici le texte de la technique, les consignes ou un extrait de document…"></textarea>
+            <div class="import-assist-actions"><button type="button" class="secondary-btn" id="analyzeTextBtn">Analyser et pré-remplir</button><small>* Analyse locale par règles de repérage, sans IA connectée pour le moment. Vérifie chaque champ avant l'enregistrement.</small></div>
+            <div id="analysisFeedback" class="analysis-feedback" aria-live="polite"></div>
+          </div>
           <div class="form-section-title"><span>01</span><div><b>Identification</b><small>Les informations principales de la technique.</small></div></div>
           <div class="form-grid">
             <label class="field full">Nom français *<input name="name" required placeholder="Ex. Coup de pied circulaire"></label>
             <label class="field">Nom chinois<input name="chinese" placeholder="Caractères chinois si connus"></label>
             <label class="field">Pinyin<input name="pinyin" placeholder="Ex. Héng tī tuǐ"></label>
             <label class="field">Catégorie principale *<select name="category" id="formCategory" required></select></label>
-            <label class="field">Difficulté<select name="difficulty"><option>Débutant</option><option>Intermédiaire</option><option>Avancé</option></select></label>
+            <label class="field">Difficulté<select name="difficulty"><option>À déterminer</option><option>Débutant</option><option>Intermédiaire</option><option>Avancé</option></select></label>
             <label class="field full">Description<textarea name="description" rows="3" placeholder="Décris brièvement la technique…"></textarea></label>
             <label class="field full">Étapes / consignes techniques<textarea name="steps" rows="4" placeholder="1. Position de départ…&#10;2. Exécution…&#10;3. Retour…"></textarea></label>
             <label class="field full">Mots-clés<input name="tags" placeholder="Ex. jambe, équilibre, distance (séparés par des virgules)"></label>
+            <label class="field">Fédération source<select name="sourceFederation"><option value="">Non renseignée</option><option>FFKDA</option><option>FFAEMC</option><option>Autre</option></select></label>
+            <label class="field">Grade / niveau de référence<input name="sourceGrade" placeholder="Ex. 1er Duan / 2e Dan"></label>
+            <label class="field">Document source<select name="sourceDocument" id="sourceDocumentSelect"><option value="">Aucun document associé</option></select></label>
+            <label class="field">Page du document<input name="sourcePage" type="number" min="1" placeholder="Ex. 4"></label>
           </div>
           <div class="form-section-title"><span>02</span><div><b>Médias et source</b><small>Les fichiers ajoutés ici sont conservés dans le stockage local de ce navigateur.</small></div></div>
           <div class="form-grid">
@@ -101,6 +113,19 @@
           <div class="local-warning"><b>À savoir :</b> un lien seul ne sauvegarde pas la vidéo. Pour la conserver hors ligne, ajoute ici le fichier vidéo dont tu disposes et que tu peux légalement stocker.</div>
           <div class="form-actions"><button type="reset" class="secondary-btn">Effacer</button><button type="submit" class="primary-btn">Enregistrer la fiche <span>→</span></button></div>
         </form>
+      </section>
+
+      <section class="view" id="documentsView">
+        <div class="page-heading"><div class="eyebrow">FONDS DOCUMENTAIRE</div><h1>Documents fédéraux</h1><p>Référentiels de grades et documents sources. Les PDF sont stockés localement sur cet appareil après import.</p></div>
+        <div class="document-notice"><b>Important :</b> les références ci-dessous sont cataloguées, mais les PDF ne sont pas publiés dans le dépôt GitHub. Importe les fichiers originaux depuis ton appareil pour les consulter hors ligne.</div>
+        <div id="documentsList" class="documents-list"></div><div class="section-heading"><div><div class="eyebrow">EXTRAITS IDENTIFIÉS</div><h2>Techniques repérées dans les référentiels</h2><p>Prépare une fiche à partir des formulations présentes dans les documents. Vérifie avant enregistrement.</p></div></div><div id="sourceExtracts" class="source-extracts"></div>
+        <div class="document-upload-card"><h3>Ajouter un autre document</h3><div class="form-grid">
+          <label class="field">Titre du document<input id="newDocTitle" placeholder="Titre du référentiel"></label>
+          <label class="field">Fédération<select id="newDocFederation"><option>FFKDA</option><option>FFAEMC</option><option>Autre</option></select></label>
+          <label class="field">Discipline / filière<input id="newDocDiscipline" placeholder="Ex. Wushu Waijia"></label>
+          <label class="field">Année / version<input id="newDocYear" placeholder="Ex. 2026-2027"></label>
+          <label class="field full">Fichier PDF<input id="newDocFile" type="file" accept="application/pdf,.pdf"></label>
+        </div><button class="primary-btn" id="addDocumentBtn" type="button">Ajouter le document</button></div>
       </section>
 
       <section class="view" id="detailView">
