@@ -23,3 +23,7 @@
 .batch-item-main small{font-size:10px;color:#777d88;line-height:1.45}
 .batch-size{font-size:10px;color:#888;white-space:nowrap}
 @media(max-width:700px){.batch-file-grid{grid-template-columns:1fr}.batch-import-card{padding:13px}.batch-actions button{width:100%}}
+
+/* V6 Muse-assisted video + PDF import */
+.muse-endpoint-field{margin:12px 0;max-width:680px}.muse-endpoint-field small{display:block;color:#888;font-size:10px;line-height:1.5;margin-top:5px}
+.batch-item{align-items:center}.batch-item-main small{overflow-wrap:anywhere}
