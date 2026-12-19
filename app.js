@@ -83,7 +83,7 @@ function batchMartial(raw){
 }
 function parseBatchText(raw,videoName){
  const text=batchMartial(raw),lines=text.split("\n").filter(Boolean);
- const get=labels=>{const re=new RegExp("^("+labels+")\\\\s*[:：-]\\\\s*(.*)$","i"),x=lines.find(v=>re.test(v));return x?x.match(re)[2].trim():"";};
+ const get=labels=>{const re=new RegExp("^("+labels+")\\s*[:：-]\\s*(.*)$","i"),x=lines.find(v=>re.test(v));return x?x.match(re)[2].trim():"";};
  const name=get("nom|technique|nom de la technique|titre martial")||lines.find(x=>/clé de bras|cle de bras|projection|balayage|saisie|immobilisation|verrouillage/i.test(x)&&x.length<100)||videoName.replace(/\.[^.]+$/,"").replace(/[_-]+/g," ");
  const steps=get("étapes|etapes|déroulement|deroulement|exécution|execution");
  const desc=get("principe martial|mécanique|mecanique|application martiale|description technique|principe");
@@ -111,7 +111,7 @@ async function importBatch(){
  const existing=await allTech();let added=0,duplicates=0,errors=0;$("#importBatchBtn").disabled=true;
  for(let i=0;i<chosen.length;i++){const q=chosen[i],p=q.parsed;$("#batchProgress").textContent="Import "+(i+1)+"/"+chosen.length+" : "+q.video.name;
   try{if(existing.some(t=>batchStem(t.name)===batchStem(p.name)&&t.category===p.category)){duplicates++;continue;}
-   const item={id:crypto.randomUUID(),name:p.name,category:p.category,difficulty:"À déterminer",description:p.description,steps:p.steps,objectives:p.objectives,technicalCues:p.technicalCues,commonMistakes:p.commonMistakes,equipment:p.equipment,tags:[p.category],media:[{name:q.video.name,type:q.video.type||"video/mp4",blob:q.video}],sourceType:"Instagram / Muse",sourceDescriptorName:q.descriptor.name,sourceDescriptorText:p.text,createdAt:Date.now(),updatedAt:Date.now(),favorite:false,syncStatus:"local-only"};
+   const item={id:crypto.randomUUID(),name:p.name,category:p.category,difficulty:"À déterminer",description:p.description,steps:p.steps,objectives:p.objectives,technicalCues:p.technicalCues,commonMistakes:p.commonMistakes,equipment:p.equipment,tags:[p.category],media:[{name:q.video.name,type:q.video.type||"video/mp4",blob:q.video}],sourceType:"Instagram / Muse",sourceDescriptorName:q.descriptor?.name||"",sourceDescriptorText:p.text,createdAt:Date.now(),updatedAt:Date.now(),favorite:false,syncStatus:"local-only"};
    await saveTech(item);existing.push(item);added++;
   }catch(e){errors++;console.error(e);}
  }
