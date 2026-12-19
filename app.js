@@ -107,12 +107,13 @@ async function prepareBatch(){
    if(/\.json$/i.test(descriptor.name)){try{const obj=JSON.parse(raw);raw=typeof obj==="string"?obj:Object.entries(obj).map(([k,v])=>k+": "+(typeof v==="string"?v:JSON.stringify(v))).join("\n");}catch(e){}}
   }
   const parsed=parseBatchText(raw,video.name);
-  batchQueue.push({id:crypto.randomUUID(),video,pdf,descriptor,parsed,selected:true,museResult:null});
+  batchQueue.push({id:crypto.randomUUID(),video,pdf,descriptor,parsed,selected:true,museResult:null,sourceUrl:"",imported:false});
  }
  const rows=batchQueue.map(q=>{
   const related=[q.pdf?"PDF : "+q.pdf.name:"",q.descriptor?"Fiche : "+q.descriptor.name:""].filter(Boolean).join(" · ")||"Aucun document associé";
   const status=q.parsed.hasMartial?"Informations textuelles détectées":"Analyse Muse à lancer ou fiche à compléter";
-  return `<label class="batch-item"><input type="checkbox" data-batch="${q.id}" checked><span class="batch-item-main"><b>${escapeHTML(q.video.name)}</b><small>${escapeHTML(related)}</small><small>${escapeHTML(q.parsed.name)} · ${escapeHTML(q.parsed.category)} · ${status}</small></span><span class="batch-size">${Math.round(q.video.size/1048576)} Mo</span></label>`;
+  const cats=CATEGORIES.map(c=>`<option value="${escapeHTML(c[0])}" ${q.parsed.category===c[0]?"selected":""}>${escapeHTML(c[0])}</option>`).join("");
+  return `<div class="batch-item" data-batch-row="${q.id}"><input type="checkbox" data-batch="${q.id}" checked><div class="batch-item-main"><b>${escapeHTML(q.video.name)}</b><small>${escapeHTML(related)} · ${Math.round(q.video.size/1048576)} Mo</small><label class="batch-edit-field">Nom de la fiche<input data-edit-name="${q.id}" value="${escapeHTML(q.parsed.name)}"></label><label class="batch-edit-field">Catégorie<select data-edit-category="${q.id}">${cats}</select></label><label class="batch-edit-field">Lien source Instagram / YouTube<input type="url" data-source-url="${q.id}" placeholder="https://…" value="${escapeHTML(q.sourceUrl||"")}"></label><label class="batch-edit-field">Description<textarea data-edit-description="${q.id}" rows="2">${escapeHTML(q.parsed.description||"")}</textarea></label><label class="batch-edit-field">Étapes / déroulement<textarea data-edit-steps="${q.id}" rows="3">${escapeHTML(q.parsed.steps||"")}</textarea></label><small data-batch-status="${q.id}">${status}</small></div></div>`;
  });
  $("#batchProgress").textContent=videos.length+" vidéo(s) · "+pdfs.length+" PDF · "+texts.length+" fiche(s) texte · "+batchQueue.filter(q=>q.pdf||q.descriptor).length+" association(s). Vérifie les rapprochements avant import.";
  $("#batchPreview").innerHTML=rows.join("")||'<div class="empty">Aucune vidéo trouvée dans la sélection.</div>';
@@ -133,25 +134,45 @@ async function analyzeBatchWithMuse(){
    const result=await response.json();const data=result.technique||result.structured||result;
    if(!data||typeof data!=="object")throw Error("Réponse Muse non structurée");
    q.museResult=data;q.parsed={...q.parsed,...Object.fromEntries(["name","category","difficulty","description","steps","objectives","technicalCues","commonMistakes","equipment","chinese","pinyin"].filter(k=>data[k]!==undefined).map(k=>[k,data[k]])),hasMartial:true,text:q.parsed.text||""};
-   const row=$("#batchPreview").querySelector('[data-batch="'+q.id+'"]')?.closest(".batch-item");if(row){const small=row.querySelectorAll("small");if(small[1])small[1].textContent=(q.parsed.name||q.video.name)+" · "+(q.parsed.category||"À classer")+" · Analyse Muse terminée"+(data.confidence?" · confiance "+data.confidence:"");}
+   const row=$("#batchPreview").querySelector('[data-batch-row="'+q.id+'"]');if(row){const status=row.querySelector('[data-batch-status="'+q.id+'"]');if(status)status.textContent="Analyse Muse terminée"+(data.confidence?" · confiance "+data.confidence:"")+" — vérifie les champs avant import.";const set=(sel,val)=>{const el=row.querySelector(sel);if(el&&val!==undefined&&val!==null)el.value=val;};set('[data-edit-name="'+q.id+'"]',q.parsed.name);set('[data-edit-category="'+q.id+'"]',q.parsed.category);set('[data-edit-description="'+q.id+'"]',q.parsed.description);set('[data-edit-steps="'+q.id+'"]',q.parsed.steps);}
   }catch(e){errors++;console.error(e);}
  }
  $("#batchProgress").textContent="Analyse terminée : "+(chosen.length-errors)+" réussie(s), "+errors+" erreur(s). Les résultats restent à vérifier avant import.";
  btn.disabled=false;
 }
 async function importBatch(){
- const chosen=batchQueue.filter(q=>$("#batchPreview").querySelector('[data-batch="'+q.id+'"]')?.checked);if(!chosen.length){toast("Aucun élément sélectionné");return;}
- const existing=await allTech();let added=0,duplicates=0,errors=0;$("#importBatchBtn").disabled=true;
- for(let i=0;i<chosen.length;i++){const q=chosen[i],p=q.parsed;$("#batchProgress").textContent="Import "+(i+1)+"/"+chosen.length+" : "+q.video.name;
-  try{if(existing.some(t=>batchStem(t.name)===batchStem(p.name)&&t.category===p.category)){duplicates++;continue;}
-   const media=[{name:q.video.name,type:q.video.type||"video/mp4",blob:q.video,role:"video-original"}];if(q.pdf)media.push({name:q.pdf.name,type:"application/pdf",blob:q.pdf,role:"pdf-original"});if(q.descriptor)media.push({name:q.descriptor.name,type:q.descriptor.type||"text/plain",blob:q.descriptor,role:"muse-descriptor"});
-   const item={id:crypto.randomUUID(),name:p.name||batchStem(q.video.name),chinese:p.chinese||"",pinyin:p.pinyin||"",category:p.category||"Fondamentaux",difficulty:p.difficulty||"À déterminer",description:p.description||"",steps:p.steps||"",objectives:p.objectives||"",technicalCues:p.technicalCues||"",commonMistakes:p.commonMistakes||"",equipment:p.equipment||"",tags:[p.category||"À classer","Import V6"],media,sourceType:"Instagram / Muse",sourceDescriptorName:q.descriptor?.name||"",sourceDescriptorText:p.text||"",museAnalysis:q.museResult||null,museConfidence:q.museResult?.confidence||"",museUncertainties:q.museResult?.uncertainties||"",museTimestamps:q.museResult?.timestamps||[],sourceUrl:"",createdAt:Date.now(),updatedAt:Date.now(),favorite:false,syncStatus:"local-only",validationStatus:q.museResult?"à vérifier":"non analysée"};
-   await saveTech(item);existing.push(item);added++;
-  }catch(e){errors++;console.error(e);}
+ const chosen=batchQueue.filter(q=>!q.imported&&$("#batchPreview").querySelector('[data-batch="'+q.id+'"]')?.checked);
+ if(!chosen.length){toast("Aucun élément restant sélectionné");return;}
+ const existing=await allTech();let added=0,duplicates=0,errors=0;
+ const btn=$("#importBatchBtn");btn.disabled=true;
+ for(let i=0;i<chosen.length;i++){
+  const q=chosen[i],row=$("#batchPreview").querySelector('[data-batch-row="'+q.id+'"]');
+  const p={...q.parsed,
+   name:row?.querySelector('[data-edit-name="'+q.id+'"]')?.value.trim()||q.parsed.name||batchStem(q.video.name),
+   category:row?.querySelector('[data-edit-category="'+q.id+'"]')?.value||q.parsed.category||"Fondamentaux",
+   description:row?.querySelector('[data-edit-description="'+q.id+'"]')?.value.trim()||"",
+   steps:row?.querySelector('[data-edit-steps="'+q.id+'"]')?.value.trim()||""};
+  q.sourceUrl=row?.querySelector('[data-source-url="'+q.id+'"]')?.value.trim()||"";
+  $("#batchProgress").textContent="Import "+(i+1)+"/"+chosen.length+" : "+q.video.name;
+  try{
+   if(existing.some(t=>batchStem(t.name)===batchStem(p.name)&&t.category===p.category)){
+    duplicates++;q.imported=true;
+    const status=row?.querySelector('[data-batch-status="'+q.id+'"]');if(status)status.textContent="Ignoré : doublon déjà présent dans la bibliothèque.";
+    const check=row?.querySelector('[data-batch="'+q.id+'"]');if(check){check.checked=false;check.disabled=true;}
+    continue;
+   }
+   const media=[{name:q.video.name,type:q.video.type||"video/mp4",blob:q.video,role:"video-original"}];
+   if(q.pdf)media.push({name:q.pdf.name,type:"application/pdf",blob:q.pdf,role:"pdf-original"});
+   if(q.descriptor)media.push({name:q.descriptor.name,type:q.descriptor.type||"text/plain",blob:q.descriptor,role:"muse-descriptor"});
+   const item={id:crypto.randomUUID(),name:p.name,chinese:p.chinese||"",pinyin:p.pinyin||"",category:p.category,difficulty:p.difficulty||"À déterminer",description:p.description,steps:p.steps,objectives:p.objectives||"",technicalCues:p.technicalCues||"",commonMistakes:p.commonMistakes||"",equipment:p.equipment||"",tags:[p.category,"Import V7"],media,sourceType:"Instagram / Muse",sourceDescriptorName:q.descriptor?.name||"",sourceDescriptorText:p.text||"",museAnalysis:q.museResult||null,museConfidence:q.museResult?.confidence||"",museUncertainties:q.museResult?.uncertainties||"",museTimestamps:q.museResult?.timestamps||[],sourceUrl:q.sourceUrl,createdAt:Date.now(),updatedAt:Date.now(),favorite:false,syncStatus:"local-only",validationStatus:q.museResult?"à vérifier":"non analysée",importFingerprint:[q.video.name,q.video.size,q.video.lastModified].join("|")};
+   await saveTech(item);existing.push(item);added++;q.imported=true;
+   const status=row?.querySelector('[data-batch-status="'+q.id+'"]');if(status)status.textContent="Importé avec succès · fiche à vérifier dans la bibliothèque.";
+   const check=row?.querySelector('[data-batch="'+q.id+'"]');if(check){check.checked=false;check.disabled=true;}
+  }catch(e){errors++;console.error(e);const status=row?.querySelector('[data-batch-status="'+q.id+'"]');if(status)status.textContent="Échec de l'enregistrement — cet élément pourra être retenté sans reprendre les autres.";}
  }
- $("#batchProgress").textContent="Terminé : "+added+" importées · "+duplicates+" doublons ignorés · "+errors+" erreurs. Sauvegarde recommandée après un gros lot.";toast(added+" élément(s) importé(s)");$("#importBatchBtn").disabled=false;await renderHome();
+ $("#batchProgress").textContent="Lot traité : "+added+" importées · "+duplicates+" doublons ignorés · "+errors+" erreurs. Les éléments réussis sont cochés comme terminés ; tu peux retenter uniquement les échecs.";
+ toast(added+" élément(s) importé(s)");btn.disabled=!batchQueue.some(q=>!q.imported);await renderHome();
 }
-
 function analyzePastedText(){
  const raw=$("#pasteSourceText").value.trim();if(!raw){toast("Colle d'abord un texte à analyser");return;}
  const lines=raw.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
