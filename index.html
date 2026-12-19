@@ -25,7 +25,7 @@
       <button class="nav-link" data-view="add"><span>＋</span> Ajouter une technique</button>
       <div class="sidebar-bottom">
         <div class="sync-state"><i></i><span id="connectionText">Vérification de la connexion…</span></div>
-        <div class="profile"><div class="avatar">W</div><span><b>Espace instructeur</b><small>Version 4.5 · Local-first</small></span></div>
+        <div class="profile"><div class="avatar">W</div><span><b>Espace instructeur</b><small>Version 6.0 · Local-first</small></span></div>
       </div>
     </aside>
 
@@ -84,7 +84,7 @@
       <section class="view" id="addView">
         <div class="page-heading"><div class="eyebrow">ENRICHIR LE RÉPERTOIRE</div><h1>Ajouter une technique</h1><p>Crée une fiche, importe un média local ou conserve un lien source.</p></div>
         <form id="techForm" class="form-card">
-<div class="batch-import-card"><div class="form-section-title"><span>LOT</span><div><b>Importer une collection de vidéos + fiches Muse</b><small>Sélectionne ensemble les vidéos et les fiches descriptives exportées. Les fichiers sont rapprochés par leur nom ; seules les informations martiales identifiables sont proposées pour les fiches Wukong.</small></div></div><div class="batch-file-grid"><label class="field">Sélectionner les vidéos et fiches<input id="batchFiles" type="file" multiple accept="video/*,.txt,.md,.json,.csv,.srt,.vtt"></label><label class="field">Ou sélectionner un dossier complet<input id="batchFolder" type="file" multiple webkitdirectory directory accept="video/*,.txt,.md,.json,.csv,.srt,.vtt"></label></div><p class="batch-hint">Fiches acceptées : TXT, MD, JSON, CSV, SRT et VTT. Les PDF et Word ne sont pas encore pris en charge dans cet importeur. Les vidéos sont stockées localement.</p><div class="batch-actions"><button type="button" class="secondary-btn" id="prepareBatchBtn">Analyser les fichiers</button><button type="button" class="primary-btn" id="importBatchBtn" disabled>Importer les éléments sélectionnés</button></div><div id="batchProgress" class="batch-progress"></div><div id="batchPreview" class="batch-preview"></div></div>
+<div class="batch-import-card"><div class="form-section-title"><span>LOT</span><div><b>Importer une collection de vidéos + fiches Muse</b><small>Sélectionne ensemble les vidéos et les fiches descriptives exportées. Les fichiers sont rapprochés par leur nom ; seules les informations martiales identifiables sont proposées pour les fiches Wukong.</small></div></div><div class="batch-file-grid"><label class="field">Sélectionner vidéos, PDF et fiches<input id="batchFiles" type="file" multiple accept="video/*,application/pdf,.pdf,.txt,.md,.json,.csv,.srt,.vtt"></label><label class="field">Ou sélectionner un dossier complet<input id="batchFolder" type="file" multiple webkitdirectory directory accept="video/*,application/pdf,.pdf,.txt,.md,.json,.csv,.srt,.vtt"></label></div><p class="batch-hint">Formats : vidéos, PDF et fiches texte. Les PDF et vidéos originaux sont conservés localement. Muse nécessite un service intermédiaire sécurisé ; aucune clé API ne doit être saisie dans cette application publique.</p><label class="field muse-endpoint-field">Adresse du service sécurisé Muse<input id="museEndpoint" type="url" placeholder="https://ton-service-securise.example/analyze"><small>Adresse du serveur qui détient la clé Meta. Ne colle jamais ta clé API ici.</small></label><div class="batch-actions"><button type="button" class="secondary-btn" id="prepareBatchBtn">Préparer le lot</button><button type="button" class="secondary-btn" id="analyzeMuseBtn" disabled>Analyser avec Muse</button><button type="button" class="primary-btn" id="importBatchBtn" disabled>Importer les éléments sélectionnés</button></div><div id="batchProgress" class="batch-progress"></div><div id="batchPreview" class="batch-preview"></div></div>
           <div class="import-assist">
             <div class="form-section-title"><span>IA*</span><div><b>Pré-remplissage depuis un texte</b><small>Colle le texte d'une fiche ou d'un référentiel. L'outil repère les informations explicites et propose de remplir les champs ci-dessous.</small></div></div>
             <textarea id="pasteSourceText" rows="6" placeholder="Colle ici le texte de la technique, les consignes ou un extrait de document…"></textarea>
@@ -141,7 +141,7 @@
         <p class="fine-print">Le navigateur peut appliquer ses propres limites de stockage. Une sauvegarde externe régulière est recommandée. L'export JSON contient les fiches et leurs médias sous forme de données intégrées ; le fichier peut donc être volumineux.</p>
       </section>
 
-      <footer class="footer"><span>WUKONG · Bibliothèque technique</span><button id="storageLink">Stockage & sauvegarde</button><span>Version 5.0 · Import par lots</span></footer>
+      <footer class="footer"><span>WUKONG · Bibliothèque technique</span><button id="storageLink">Stockage & sauvegarde</button><span>Version 6.0 · Vidéos + PDF + Muse</span></footer>
     </main>
   </div>
   <div class="toast" id="toast" role="status"></div>
