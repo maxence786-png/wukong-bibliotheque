@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111318">
-  <meta name="description" content="Bibliothèque technique de l’école Wukong — version 3.0.">
+  <meta name="description" content="Bibliothèque technique de l’école Wukong — version 5.0.">
   <title>Wukong — Bibliothèque technique</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -84,6 +84,7 @@
       <section class="view" id="addView">
         <div class="page-heading"><div class="eyebrow">ENRICHIR LE RÉPERTOIRE</div><h1>Ajouter une technique</h1><p>Crée une fiche, importe un média local ou conserve un lien source.</p></div>
         <form id="techForm" class="form-card">
+<div class="batch-import-card"><div class="form-section-title"><span>LOT</span><div><b>Importer une collection de vidéos + fiches Muse</b><small>Sélectionne ensemble les vidéos et les fiches descriptives exportées. Les fichiers sont rapprochés par leur nom ; seules les informations martiales identifiables sont proposées pour les fiches Wukong.</small></div></div><div class="batch-file-grid"><label class="field">Sélectionner les vidéos et fiches<input id="batchFiles" type="file" multiple accept="video/*,.txt,.md,.json,.csv,.srt,.vtt"></label><label class="field">Ou sélectionner un dossier complet<input id="batchFolder" type="file" multiple webkitdirectory directory accept="video/*,.txt,.md,.json,.csv,.srt,.vtt"></label></div><p class="batch-hint">Fiches acceptées : TXT, MD, JSON, CSV, SRT et VTT. Les PDF et Word ne sont pas encore pris en charge dans cet importeur. Les vidéos sont stockées localement.</p><div class="batch-actions"><button type="button" class="secondary-btn" id="prepareBatchBtn">Analyser les fichiers</button><button type="button" class="primary-btn" id="importBatchBtn" disabled>Importer les éléments sélectionnés</button></div><div id="batchProgress" class="batch-progress"></div><div id="batchPreview" class="batch-preview"></div></div>
           <div class="import-assist">
             <div class="form-section-title"><span>IA*</span><div><b>Pré-remplissage depuis un texte</b><small>Colle le texte d'une fiche ou d'un référentiel. L'outil repère les informations explicites et propose de remplir les champs ci-dessous.</small></div></div>
             <textarea id="pasteSourceText" rows="6" placeholder="Colle ici le texte de la technique, les consignes ou un extrait de document…"></textarea>
@@ -140,7 +141,7 @@
         <p class="fine-print">Le navigateur peut appliquer ses propres limites de stockage. Une sauvegarde externe régulière est recommandée. L'export JSON contient les fiches et leurs médias sous forme de données intégrées ; le fichier peut donc être volumineux.</p>
       </section>
 
-      <footer class="footer"><span>WUKONG · Bibliothèque technique</span><button id="storageLink">Stockage & sauvegarde</button><span>Version 3.0 · Local-first</span></footer>
+      <footer class="footer"><span>WUKONG · Bibliothèque technique</span><button id="storageLink">Stockage & sauvegarde</button><span>Version 5.0 · Import par lots</span></footer>
     </main>
   </div>
   <div class="toast" id="toast" role="status"></div>
