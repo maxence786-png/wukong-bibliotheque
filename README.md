@@ -1,26 +1,20 @@
-# Wukong — Bibliothèque technique (V6.0)
+# Wukong — Bibliothèque technique (V7.0)
 
-## Nouveautés V6
-- Import groupé de vidéos, PDF associés et fiches descriptives texte.
-- Association automatique vidéo/PDF/texte par nom de fichier, avec vérification visuelle avant import.
-- Conservation locale des fichiers originaux séparément dans la fiche.
-- Préparation d'un appel à un service Muse sécurisé : envoi vidéo + PDF + texte, consigne d'extraction martiale en français, réception de champs structurés.
-- Conservation du résultat brut Muse, du niveau de confiance, des incertitudes et des repères temporels retournés par le service.
-- Les champs générés restent à vérifier par l'instructeur ; les noms chinois et pinyin ne doivent pas être inventés.
-- Les anciens imports texte et la bibliothèque existante sont conservés.
+## Nouveautés V7
+- Relecture individuelle de chaque vidéo avant import : nom, catégorie, description et étapes modifiables.
+- Champ de lien source Instagram / YouTube conservé dans la fiche.
+- Les éléments importés sont marqués comme terminés dans le lot et ne sont pas retraités lors d'un nouvel appui.
+- Les doublons sont ignorés ; les erreurs d'enregistrement restent identifiables et peuvent être retentées sans reprendre les éléments réussis.
+- Les résultats Muse peuvent être relus et corrigés avant validation dans la bibliothèque.
+- Conservation des vidéos, PDF et fiches descriptives locales dans la fiche.
 
-## Connexion Muse : état réel
-L'interface V6 sait appeler un endpoint HTTPS externe configuré dans l'importeur. **Le proxy serveur Meta n'est pas encore déployé ni relié à un compte Meta dans ce dépôt.** Sans endpoint compatible, l'analyse Muse ne fonctionnera pas ; l'import et la conservation locale des vidéos/PDF restent utilisables.
-Le service doit accepter une requête HTTP POST multipart/form-data avec les champs `video`, `pdf` (facultatif), `descriptor` (facultatif), `task`, `language`, `instructions`. Il doit retourner un JSON structuré, directement ou dans `technique` / `structured`.
-Ne jamais mettre une clé Meta dans le JavaScript, dans GitHub Pages ou dans le champ d'adresse du service. Le secret doit rester dans les variables d'environnement du backend.
-Voir `MUSE-BACKEND.md` pour le contrat technique et les étapes restantes.
+## Fonctionnement et limites
+- Les associations vidéo/PDF/texte reposent sur les noms de fichiers : elles doivent être vérifiées.
+- La progression du lot est conservée pendant la session courante. Si l'application est fermée ou actualisée, il faut sélectionner de nouveau les fichiers et préparer le lot.
+- L'analyse Muse réelle exige toujours un endpoint serveur sécurisé et une clé Meta configurée côté serveur. Le dépôt GitHub Pages ne contient pas de clé et ne fournit pas ce backend.
+- Les vidéos/Reels Instagram ne sont pas téléchargés automatiquement. Fournir un MP4 que l'association est autorisée à conserver.
+- Les fichiers restent dans IndexedDB sur cet appareil. La synchronisation entre instructeurs n'est pas activée. Faire des lots raisonnables et des sauvegardes régulières.
+- Les champs générés par IA doivent être vérifiés par un instructeur. Aucun nom chinois ni pinyin ne doit être inventé.
 
-## Limites à connaître
-- Le navigateur ne télécharge pas automatiquement les Reels Instagram à partir d'une URL. Il faut fournir un MP4 que l'utilisateur est autorisé à conserver.
-- Le service Muse n'est pas encore déployé : l'analyse IA réelle nécessite un backend sécurisé et une clé API Meta.
-- Les PDF et vidéos sont conservés dans IndexedDB sur cet appareil ; les gros lots peuvent atteindre les limites du navigateur. Faire des lots raisonnables et exporter des sauvegardes.
-- L'import ne synchronise pas les médias entre instructeurs.
-- L'analyse IA doit être vérifiée par un instructeur avant diffusion.
-
-## Déploiement
-Publier les fichiers à la racine du dépôt GitHub Pages `maxence786-png/wukong-bibliotheque`. Après publication, fermer puis rouvrir l'application ou actualiser la PWA pour charger la version 6.
+## Publication
+Déployer les fichiers à la racine du dépôt GitHub Pages `maxence786-png/wukong-bibliotheque`. Après publication, fermer puis rouvrir l'application installée ou actualiser la PWA.
