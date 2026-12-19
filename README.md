@@ -1,23 +1,49 @@
-# Wukong — Bibliothèque technique (V2)
+# Wukong — Bibliothèque technique (V3.0)
 
-PWA française pour documenter les techniques de l'école Wukong.
+Application web progressive (PWA) en français pour documenter les techniques de l'école Wukong.
 
-## Fonctionnalités V2
-- Accueil visuel avec les 12 familles techniques.
+## Structure simplifiée
+
+Tous les fichiers nécessaires au fonctionnement sont à la racine du dépôt :
+- `index.html` : structure de l'application.
+- `styles.css` : interface et affichage responsive.
+- `app.js` : fonctionnalités et stockage local.
+- `sw.js` : cache et fonctionnement hors ligne.
+- `manifest.webmanifest` : installation sur téléphone.
+- `icon.svg` : icône de l'application.
+- `supabase-schema.sql` : schéma de préparation pour une future base collaborative.
+
+Aucun sous-dossier n'est nécessaire. Cette organisation facilite les modifications directes des fichiers depuis GitHub.
+
+## Fonctionnalités présentes
+
+- Accueil avec 12 familles techniques.
 - Fiches techniques, médias locaux, favoris, recherche et filtres.
-- Pré-remplissage depuis un texte copié-collé : repérage local des libellés, lignes et listes. Ce mécanisme n'est pas une IA et chaque champ doit être vérifié.
-- Catalogue documentaire de départ : FFKDA CSDGE technique 2026-2027, FFAEMC Règlement spécifique Kungfu (septembre 2025), FFAEMC Règlement spécifique Wushu sportif Taolu (novembre 2022).
-- Huit extraits de référentiels avec fédération, grade et page imprimée, proposés comme brouillons de fiches à valider.
-- Import manuel des PDF sur l'appareil, consultation locale, rattachement des fiches à un document et à une page.
-- Sauvegarde JSON des fiches, médias et documents importés.
-- Stockage IndexedDB, PWA et cache hors ligne de l'interface.
+- Pré-remplissage à partir d'un texte collé par règles locales. Ce n'est pas une IA connectée ; les champs doivent être vérifiés.
+- Catalogue de documents fédéraux et extraits de référence proposés comme brouillons.
+- Import local de PDF et consultation sur l'appareil.
+- Sauvegarde et restauration JSON des fiches, médias et documents.
+- Stockage IndexedDB, installation PWA et cache hors ligne de l'interface.
 
-## Installation / publication
-Déployer le contenu de ce dossier à la racine du dépôt GitHub Pages (`main` / `/(root)`). Ne téléverser ni le ZIP ni le dossier parent.
+## Publication GitHub Pages
 
-## Important
-- Les PDF fédéraux ne sont pas inclus dans ce dépôt. Le catalogue référence les documents mais chaque instructeur doit importer localement le PDF dont il dispose. Ne republiez pas de documents fédéraux sans autorisation.
-- Le pré-remplissage de texte est une aide locale par règles de repérage, pas une analyse IA. Il ne traduit pas le chinois et n'invente pas les informations absentes.
-- Les fiches, médias et PDF restent dans le navigateur/appareil courant. Pas encore de comptes, synchronisation entre instructeurs, synchronisation cloud des vidéos ou service IA distant.
-- Faire des sauvegardes JSON régulières. Le stockage du navigateur peut être limité ou supprimé par le système.
-- Ne jamais placer de clé secrète ou clé `service_role` dans le dépôt GitHub ou le code du navigateur.
+Le dépôt doit publier la branche `main`, dossier racine `/(root)`. Après chaque mise à jour, le service worker V3 supprime les anciens caches de l'application afin de limiter les problèmes de version obsolète.
+
+## Données et limites actuelles
+
+- Les fiches, médias et PDF restent dans le navigateur de chaque appareil. Ils ne sont pas encore synchronisés entre instructeurs.
+- Les PDF fédéraux ne sont pas inclus dans le dépôt. Chaque instructeur importe localement les documents dont il dispose. Ne republiez pas de documents protégés sans autorisation.
+- Le pré-remplissage est une aide locale par règles de repérage, pas une analyse IA. Il ne traduit pas le chinois et ne doit pas inventer les informations absentes.
+- Les PDF scannés ne bénéficient pas encore d'un OCR intégré.
+- Une sauvegarde JSON régulière est recommandée : le navigateur peut limiter ou supprimer le stockage local.
+- Le schéma SQL est préparatoire et n'est pas connecté à l'application. Les politiques d'écriture, les invitations et les droits devront être sécurisés et testés avant toute mise en service collaborative.
+- Ne jamais placer de clé secrète ou de clé `service_role` dans le dépôt GitHub ou le code du navigateur.
+
+## Évolutions prévues
+
+1. Extraction documentaire exhaustive avec pages, fédération, discipline et niveau.
+2. Détection et rapprochement des doublons entre documents et fiches.
+3. OCR pour les PDF scannés.
+4. Analyse IA sécurisée côté serveur.
+5. Comptes instructeurs, droits et synchronisation des fiches.
+6. Synchronisation sélective des médias et gestion du stockage.
