@@ -68,7 +68,6 @@ async function attachDocumentFile(id,file){if(!file)return;if(file.type!=="appli
 async function openDocument(id){const d=(await allDocs()).find(x=>x.id===id);if(!d?.file?.blob){toast("Importe d'abord le PDF sur cet appareil");return;}const url=URL.createObjectURL(d.file.blob);const view=$("#documentsList");view.innerHTML=`<div class="document-card" style="grid-column:1/-1"><button class="back-btn" id="backToDocs">← Retour aux documents</button><h3>${escapeHTML(d.title)}</h3><p>${escapeHTML(d.federation)} · ${escapeHTML(d.year)}</p><p><a class="pdf-open-link" href="${url}" target="_blank" rel="noopener">Ouvrir le PDF dans un nouvel onglet</a></p><iframe class="pdf-viewer" title="${escapeHTML(d.title)}" src="${url}"></iframe></div>`;$("#backToDocs").onclick=renderDocuments;}
 async function addNewDocument(){const title=$("#newDocTitle").value.trim(),file=$("#newDocFile").files[0];if(!title||!file){toast("Renseigne un titre et sélectionne un PDF");return;}const d={id:crypto.randomUUID(),title,federation:$("#newDocFederation").value,discipline:$("#newDocDiscipline").value.trim(),year:$("#newDocYear").value.trim(),pages:null,summary:"Document ajouté par l'instructeur.",file:{name:file.name,type:file.type||"application/pdf",blob:file},createdAt:Date.now()};await saveDoc(d);$("#newDocTitle").value=$("#newDocDiscipline").value=$("#newDocYear").value=$("#newDocFile").value="";toast("Document ajouté");renderDocuments();}
 
-let batchQueue=[];
 function batchStem(n){return String(n).replace(/\.[^.]+$/,"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/(?:[_ .-](description|descriptif|fiche|muse|transcription|texte))$/i,"").replace(/[^a-z0-9]+/g," ").trim();}
 function batchMartial(raw){
  let lines=String(raw||"").replace(/\r/g,"").split("\n").map(x=>x.trim()).filter(Boolean),out=[],skip=false;
@@ -95,17 +94,28 @@ function parseBatchText(raw,videoName){
 function batchFileKey(file){return batchStem(file.name.replace(/\\.(mp4|mov|m4v|webm|avi|mkv|3gp|pdf|txt|md|json|csv|srt|vtt)$/i,""));}
 function matchingFile(video,files){const key=batchFileKey(video);let hit=files.find(f=>batchFileKey(f)===key);if(hit)return hit;const tokens=key.split(" ").filter(t=>t.length>2);const ranked=files.map(file=>({file,score:tokens.filter(t=>batchFileKey(file).includes(t)).length})).sort((x,y)=>y.score-x.score);return ranked[0]?.score>=2?ranked[0].file:null;}
 async function prepareBatch(){
- const files=[...($("#batchFiles").files||[]),...($("#batchFolder").files||[])],unique=[...new Map(files.map(x=>[x.name+"|"+x.size,x])).values()];
- const videos=unique.filter(x=>x.type.startsWith("video/")||/\\.(mp4|mov|m4v|webm|avi|mkv|3gp)$/i.test(x.name)),pdfs=unique.filter(x=>x.type==="application/pdf"||/\\.pdf$/i.test(x.name)),texts=unique.filter(x=>/\\.(txt|md|json|csv|srt|vtt)$/i.test(x.name));
+ const files=[...($("#batchFiles").files||[]),...($("#batchFolder").files||[])];
+ const unique=[...new Map(files.map(file=>[file.name+"|"+file.size,file])).values()];
+ const videos=unique.filter(file=>file.type.startsWith("video/")||/\.(mp4|mov|m4v|webm|avi|mkv|3gp)$/i.test(file.name));
+ const pdfs=unique.filter(file=>file.type==="application/pdf"||/\.pdf$/i.test(file.name));
+ const texts=unique.filter(file=>/\.(txt|md|json|csv|srt|vtt)$/i.test(file.name));
  batchQueue=[];
  for(const video of videos){
   const pdf=matchingFile(video,pdfs),descriptor=matchingFile(video,texts);let raw="";
-  if(descriptor){raw=await descriptor.text();if(/\\.json$/i.test(descriptor.name)){try{const obj=JSON.parse(raw);raw=typeof obj==="string"?obj:Object.entries(obj).map(([k,v])=>k+": "+(typeof v==="string"?v:JSON.stringify(v))).join("\\n");}catch(e){}}}
+  if(descriptor){
+   raw=await descriptor.text();
+   if(/\.json$/i.test(descriptor.name)){try{const obj=JSON.parse(raw);raw=typeof obj==="string"?obj:Object.entries(obj).map(([k,v])=>k+": "+(typeof v==="string"?v:JSON.stringify(v))).join("\n");}catch(e){}}
+  }
   const parsed=parseBatchText(raw,video.name);
   batchQueue.push({id:crypto.randomUUID(),video,pdf,descriptor,parsed,selected:true,museResult:null});
  }
- $("#batchProgress").textContent=videos.length+" vidéo(s) · "+pdfs.length+" PDF · "+texts.length+" fiche(s) texte · "+batchQueue.filter(x=>x.pdf||x.descriptor).length+" association(s). Vérifie les rapprochements avant import.";
- $("#batchPreview").innerHTML=batchQueue.map(q=>'<label class="batch-item"><input type="checkbox" data-batch="'+q.id+'" checked><span class="batch-item-main"><b>'+escapeHTML(q.video.name)+'</b><small>'+ (q.pdf?"PDF : "+escapeHTML(q.pdf.name)+" · ":"")+(q.descriptor?"Fiche : "+escapeHTML(q.descriptor.name):"Aucune fiche texte associée")+'</small><small>'+escapeHTML(q.parsed.name)+" · "+escapeHTML(q.parsed.category)+(q.parsed.hasMartial?" · informations textuelles détectées":" · analyse Muse à lancer ou fiche à compléter")+'</small></span><span class="batch-size">'+Math.round(q.video.size/1048576)+" Mo</span></label>').join("")||'<div class="empty">Aucune vidéo trouvée dans la sélection.</div>';
+ const rows=batchQueue.map(q=>{
+  const related=[q.pdf?"PDF : "+q.pdf.name:"",q.descriptor?"Fiche : "+q.descriptor.name:""].filter(Boolean).join(" · ")||"Aucun document associé";
+  const status=q.parsed.hasMartial?"Informations textuelles détectées":"Analyse Muse à lancer ou fiche à compléter";
+  return `<label class="batch-item"><input type="checkbox" data-batch="${q.id}" checked><span class="batch-item-main"><b>${escapeHTML(q.video.name)}</b><small>${escapeHTML(related)}</small><small>${escapeHTML(q.parsed.name)} · ${escapeHTML(q.parsed.category)} · ${status}</small></span><span class="batch-size">${Math.round(q.video.size/1048576)} Mo</span></label>`;
+ });
+ $("#batchProgress").textContent=videos.length+" vidéo(s) · "+pdfs.length+" PDF · "+texts.length+" fiche(s) texte · "+batchQueue.filter(q=>q.pdf||q.descriptor).length+" association(s). Vérifie les rapprochements avant import.";
+ $("#batchPreview").innerHTML=rows.join("")||'<div class="empty">Aucune vidéo trouvée dans la sélection.</div>';
  $("#analyzeMuseBtn").disabled=!batchQueue.length;$("#importBatchBtn").disabled=!batchQueue.length;
 }
 async function analyzeBatchWithMuse(){
