@@ -27,3 +27,13 @@
 /* V6 Muse-assisted video + PDF import */
 .muse-endpoint-field{margin:12px 0;max-width:680px}.muse-endpoint-field small{display:block;color:#888;font-size:10px;line-height:1.5;margin-top:5px}
 .batch-item{align-items:center}.batch-item-main small{overflow-wrap:anywhere}
+
+/* V7 — revue et validation individuelle des imports */
+.batch-item{align-items:flex-start}
+.batch-item-main{gap:7px}
+.batch-edit-field{display:grid;gap:4px;font-size:10px;font-weight:700;color:#646a74;margin-top:3px}
+.batch-edit-field input,.batch-edit-field select,.batch-edit-field textarea{width:100%;min-width:0;border:1px solid #e1e2e5;border-radius:5px;background:#fff;padding:8px;font:11px "DM Sans",sans-serif;color:#343740}
+.batch-edit-field textarea{resize:vertical;line-height:1.5}
+.batch-item input[type=checkbox]{margin-top:5px;flex:0 0 auto}
+.batch-item input[type=checkbox]:disabled{opacity:.5}
+@media(min-width:900px){.batch-edit-field{max-width:760px}}
