@@ -91,7 +91,7 @@ function parseBatchText(raw,videoName){
  if(/projection|balayage|fauchage|chute/.test(all))category="Projections";else if(/clé de bras|cle de bras|clé articulaire|cle articulaire|poignet|coude|verrouillage/.test(all))category="Clés articulaires";else if(/bâton|baton|sabre|épée|epee/.test(all))category="Armes traditionnelles";else if(/coup de poing|coup de pied|frappe|blocage/.test(all))category="Combat";
  return {name,category,description:desc||objectives||cues,steps,objectives,technicalCues:cues,commonMistakes:mistakes,equipment,text,hasMartial:!!(steps||desc||objectives||cues||mistakes)};
 }
-function batchFileKey(file){return batchStem(file.name.replace(/\\.(mp4|mov|m4v|webm|avi|mkv|3gp|pdf|txt|md|json|csv|srt|vtt)$/i,""));}
+function batchFileKey(file){return batchStem(file.name);}
 function matchingFile(video,files){const key=batchFileKey(video);let hit=files.find(f=>batchFileKey(f)===key);if(hit)return hit;const tokens=key.split(" ").filter(t=>t.length>2);const ranked=files.map(file=>({file,score:tokens.filter(t=>batchFileKey(file).includes(t)).length})).sort((x,y)=>y.score-x.score);return ranked[0]?.score>=2?ranked[0].file:null;}
 async function prepareBatch(){
  const files=[...($("#batchFiles").files||[]),...($("#batchFolder").files||[])];
