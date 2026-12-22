@@ -187,3 +187,7 @@
 .control-shortcut{display:inline-flex;align-items:center;gap:6px;border:1px solid #dedfe3;background:#fff;color:#5d4b34;border-radius:6px;padding:9px 11px;font-size:12px;font-weight:700}
 .control-shortcut:hover{border-color:#c39d64;background:#faf8f4}
 @media(max-width:700px){.control-shortcut{width:35px;height:35px;justify-content:center;padding:0;font-size:15px}.control-shortcut span{display:none}}
+
+/* V9.4 — contrôles pilotables et résultats persistants */
+.repair-job-controls{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.repair-job-controls button{min-height:38px}.repair-row-muted{opacity:.62;background:#f7f7f5}.repair-decision{display:inline-block;margin-top:5px;padding:4px 7px;border-radius:5px;background:#f0ede7;color:#66543c;font-weight:700}.title-repair-row .text-btn{margin-top:7px;padding:5px 0;text-align:left}
+@media(max-width:600px){.repair-job-controls{display:grid;grid-template-columns:1fr 1fr}.repair-job-controls button{width:100%}}
