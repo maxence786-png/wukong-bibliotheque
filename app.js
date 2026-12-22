@@ -84,7 +84,27 @@ async function openDetail(id){
  const primaryVideo=videos[0]||null,primaryImage=!primaryVideo?images[0]||null:null;
  const videoUrl=primaryVideo?URL.createObjectURL(primaryVideo.blob):"";
  const imageUrl=primaryImage?URL.createObjectURL(primaryImage.blob):"";
- const panel=(title,value)=>value?'<section class="detail-panel"><h3>'+title+'</h3><p>'+escapeHTML(value).replace(/\\n/g,"<br>")+'</p></section>':"";
+ function formatTechniqueText(value){
+ const lines=String(value||"").replace(/\r/g,"").split("\n");
+ const out=[];let paragraph=[],list=[],listType="";
+ const flushParagraph=()=>{if(paragraph.length){out.push('<p>'+paragraph.map(x=>escapeHTML(x)).join(" ")+'</p>');paragraph=[];}};
+ const flushList=()=>{if(list.length){out.push('<'+listType+'>'+list.map(x=>'<li>'+escapeHTML(x)+'</li>').join("")+'</'+listType+'>');list=[];listType="";}};
+ for(const raw of lines){
+  const line=raw.trim();
+  if(!line){flushParagraph();flushList();continue;}
+  const numbered=line.match(/^(?:[0-9]+[.)]|[0-9]+\s*[-–])\s*(.+)$/);
+  const bullet=line.match(/^(?:[-•▪◦*])\s*(.+)$/);
+  if(numbered||bullet){
+   flushParagraph();const nextType=numbered?"ol":"ul";
+   if(list.length&&listType!==nextType)flushList();
+   listType=nextType;list.push((numbered||bullet)[1].trim());continue;
+  }
+  flushList();paragraph.push(line);
+ }
+ flushParagraph();flushList();
+ return out.join("");
+}
+ const panel=(title,value)=>value?'<section class="detail-panel"><h3>'+title+'</h3><div class="detail-prose">'+formatTechniqueText(value)+'</div></section>':"";
  const otherVideos=videos.slice(1).map((m,i)=>{const u=URL.createObjectURL(m.blob);return '<div class="extra-media"><video controls playsinline preload="metadata" src="'+u+'"></video><small>'+escapeHTML(m.name||("Vidéo "+(i+2)))+'</small></div>';}).join("");
  const otherImages=images.filter(m=>m!==primaryImage).map((m,i)=>{const u=URL.createObjectURL(m.blob);return '<div class="extra-media"><img loading="lazy" src="'+u+'" alt="Illustration '+(i+1)+'"><small>'+escapeHTML(m.name||("Image "+(i+1)))+'</small></div>';}).join("");
  const pdfViewerIds=pdfs.map((m,i)=>({m,id:"pdf-"+crypto.randomUUID().replace(/-/g,"")+i}));
