@@ -23,10 +23,11 @@
       <button class="nav-link" data-view="library"><span>▤</span> Bibliothèque</button>
       <button class="nav-link" data-view="favorites"><span>☆</span> Favoris</button>
       <button class="nav-link" data-view="documents"><span>▧</span> Documents fédéraux</button>
+      <button class="nav-link" data-view="control"><span>✓</span> Contrôle</button>
       <button class="nav-link" data-view="add"><span>＋</span> Ajouter une technique</button>
       <div class="sidebar-bottom">
         <div class="sync-state"><i></i><span id="connectionText">Vérification de la connexion…</span></div>
-        <div class="profile"><div class="avatar">W</div><span><b>Espace instructeur</b><small>Version 9.2 · Import PDF + vidéo</small></span></div>
+        <div class="profile"><div class="avatar">W</div><span><b>Espace instructeur</b><small>Version 9.3 · Import PDF + vidéo</small></span></div>
       </div>
     </aside>
 
@@ -34,7 +35,7 @@
       <header class="topbar">
         <div class="mobile-brand"><span class="brand-mark">武</span><b>WUKONG</b></div>
         <div class="breadcrumb">Bibliothèque <span>/</span> <b id="crumb">Accueil</b></div>
-        <div class="top-actions"><span class="top-version">Version 9.2</span><button class="settings-btn" id="settingsBtn" aria-label="Configuration de l'intelligence artificielle" title="Configuration IA">⚙</button><button class="top-add" id="topAdd">＋ <span>Ajouter</span></button></div>
+        <div class="top-actions"><span class="top-version">Version 9.3</span><button class="settings-btn" id="settingsBtn" aria-label="Configuration de l'intelligence artificielle" title="Configuration IA">⚙</button><button class="top-add" id="topAdd">＋ <span>Ajouter</span></button></div>
       </header>
 
       <section class="view active" id="homeView">
@@ -139,10 +140,10 @@
         <div id="detailContent"></div>
       </section>
 
-      <section class="view" id="storageView">
-        <div class="page-heading"><div class="eyebrow">DONNÉES DE L'APPAREIL</div><h1>Stockage local</h1><p>Les médias locaux restent sur cet appareil et ne sont pas automatiquement transférés aux autres instructeurs.</p></div>
-        <div class="storage-card"><div class="storage-icon">▣</div><div><b id="storageCount">Calcul du stockage…</b><p id="storageText">Chargement des informations locales.</p></div></div>
-        <div class="storage-actions"><button class="secondary-btn" id="exportBtn">Exporter une sauvegarde JSON</button><label class="secondary-btn import-backup">Importer une sauvegarde JSON<input type="file" id="backupInput" accept="application/json"></label></div>
+      <section class="view" id="controlView">
+        <div class="page-heading"><div class="eyebrow">QUALITÉ DE LA BIBLIOTHÈQUE</div><h1>Centre de contrôle</h1><p>Retrouve ici les vérifications et les corrections proposées pour garder une bibliothèque technique claire et cohérente. Rien n'est modifié sans ta validation.</p></div>
+        <div class="control-intro"><div><b>Modèle Gemini actif</b><span id="controlModelLabel">Gemini 3.5 Flash-Lite · Rapide</span></div><button class="secondary-btn" id="controlSettingsBtn">Paramètres IA</button></div>
+        <div class="title-repair-card"><div class="eyebrow">CONTRÔLE GÉNÉRAL · SANS IA</div><h2>Fiches incomplètes</h2><p>Repère les fiches sans titre exploitable, catégorie, description ou étapes techniques. Cette vérification reste locale et ne transmet aucun document.</p><div class="title-repair-actions"><button class="secondary-btn" id="scanQualityBtn">Vérifier la bibliothèque</button></div><div id="qualityProgress" class="title-repair-progress" aria-live="polite"></div><div id="qualityList" class="title-repair-list"></div></div>
         <div class="title-repair-card">
           <div class="eyebrow">ENTRETIEN DE LA BIBLIOTHÈQUE</div>
           <h2>Vérifier et corriger les titres</h2>
@@ -161,10 +162,17 @@
           <div id="categoryRepairList" class="title-repair-list"></div>
           <p class="fine-print">L’analyse utilise la clé Gemini enregistrée dans Configuration IA. Les PDF peuvent être transmis à Google ; les vidéos ne sont jamais envoyées. Seule la catégorie est modifiée après validation. Les fiches sans source exploitable restent « À déterminer ».</p>
         </div>
+
+      </section>
+
+      <section class="view" id="storageView">
+        <div class="page-heading"><div class="eyebrow">DONNÉES DE L'APPAREIL</div><h1>Stockage local</h1><p>Les médias locaux restent sur cet appareil et ne sont pas automatiquement transférés aux autres instructeurs.</p></div>
+        <div class="storage-card"><div class="storage-icon">▣</div><div><b id="storageCount">Calcul du stockage…</b><p id="storageText">Chargement des informations locales.</p></div></div>
+        <div class="storage-actions"><button class="secondary-btn" id="exportBtn">Exporter une sauvegarde JSON</button><label class="secondary-btn import-backup">Importer une sauvegarde JSON<input type="file" id="backupInput" accept="application/json"></label></div>
         <p class="fine-print">Le navigateur peut appliquer ses propres limites de stockage. Une sauvegarde externe régulière est recommandée. L'export JSON contient les fiches et leurs médias sous forme de données intégrées ; le fichier peut donc être volumineux.</p>
       </section>
 
-      <footer class="footer"><span>WUKONG · Bibliothèque technique</span><button id="storageLink">Stockage & sauvegarde</button><span>Version 9.2 · Import PDF + vidéo</span></footer>
+      <footer class="footer"><span>WUKONG · Bibliothèque technique</span><button id="storageLink">Stockage & sauvegarde</button><span>Version 9.3 · Import PDF + vidéo</span></footer>
     </main>
   </div>
   <div class="settings-overlay" id="settingsOverlay" aria-hidden="true">
@@ -177,6 +185,10 @@
           <div class="api-key-row"><input id="settingsGeminiKey" type="password" autocomplete="off" placeholder="Colle ta clé API Google AI Studio"><button type="button" class="secondary-btn" id="toggleApiKey">Afficher</button></div>
         </label>
         <div class="api-key-status" id="apiKeyStatus" aria-live="polite">Aucune clé enregistrée.</div>
+        <label class="field">Moteur Gemini pour les analyses
+          <select id="geminiModelSelect"><option value="gemini-3.5-flash-lite">Rapide et efficace · Gemini 3.5 Flash-Lite</option><option value="gemini-3.8-flash">Approfondi · Gemini 3.8 Flash</option></select>
+          <small>Le mode Rapide est utilisé par défaut. Le mode Approfondi privilégie une analyse plus poussée, avec un temps de réponse potentiellement plus long.</small>
+        </label>
         <div class="settings-actions"><button type="button" class="secondary-btn" id="testApiKey">Tester la connexion</button><button type="button" class="primary-btn" id="saveApiKey">Enregistrer</button></div>
         <button type="button" class="delete-key-btn" id="deleteApiKey">Supprimer la clé enregistrée</button>
         <p class="settings-note">La clé est stockée localement dans ce navigateur, sur cet appareil. Elle n'est pas ajoutée à GitHub. Toute clé utilisée dans une application web locale reste accessible au navigateur ; garde-la confidentielle.</p>
