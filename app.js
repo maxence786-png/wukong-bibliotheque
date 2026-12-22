@@ -314,16 +314,18 @@ function titleCandidateFromTechnique(t){
  return null;
 }
 const TITLE_REVIEW_PROMPT="Tu es spécialiste de l'identification des techniques d'arts martiaux à partir d'un document source. Ta tâche est uniquement de vérifier si le titre actuel correspond réellement à la technique décrite dans le PDF. Ignore les descriptions de lieux, les métadonnées, les noms de fichiers, les noms d'auteurs et les légendes sans rapport. N'utilise que les informations explicites du document. Ne déduis pas un nom chinois, un pinyin ou un nom officiel. Si le document ne permet pas d'identifier clairement la technique, conserve suggested_title vide et confidence low. Si un nom officiel est explicitement écrit, propose-le. Sinon, tu peux proposer un intitulé français descriptif très court, en le signalant comme descriptif et non officiel. Réponds uniquement en JSON strict avec les clés suggested_title, title_type (official ou descriptive ou unknown), confidence (high, medium ou low), reason. Le titre doit être court, précis et martial. Titre actuel : ";
+function techniqueContextText(t){
+ const fields=[["Titre actuel",t.name],["Catégorie",t.category],["Nom chinois",t.chinese],["Pinyin",t.pinyin],["Description",t.description],["Déroulement",t.steps],["Objectifs / applications",t.objectives],["Points techniques",t.technicalCues],["Erreurs / corrections",t.commonMistakes],["Matériel",t.equipment],["Mots-clés",Array.isArray(t.tags)?t.tags.join(", "):""],["Texte PDF extrait",t.pdfExtractedText],["Texte source",t.sourceDescriptorText],["Noms des documents associés",(t.media||[]).map(m=>m.name).filter(Boolean).join(" ; ")]];
+ return fields.filter(x=>String(x[1]||"").trim()).map(x=>x[0]+" : "+String(x[1]).trim()).join("\n").slice(0,24000);
+}
 async function reviewTechniqueTitle(t,key){
- const pdfText=String(t.pdfExtractedText||t.sourceDescriptorText||"").trim();
- const pdfMedia=(t.media||[]).find(m=>(m.type||"").includes("pdf")||/\\.pdf$/i.test(m.name||""));
- let parts=[{text:TITLE_REVIEW_PROMPT+String(t.name||"(vide)")+"\\n\\nContenu source :\\n"+pdfText.slice(0,24000)}],uploaded=null;
+ const context=techniqueContextText(t),pdfMedia=(t.media||[]).find(m=>(m.type||"").toLowerCase().includes("pdf")||/\.pdf$/i.test(m.name||""));
+ let parts=[{text:TITLE_REVIEW_PROMPT+"\nFiche à examiner :\n"+context+"\nPropose un titre seulement si les informations écrites permettent d'identifier clairement la technique. Ne t'appuie jamais sur la vidéo."}],uploaded=null;
  try{
-  if(!pdfText&&pdfMedia?.blob){
-   const file=restoreFile(pdfMedia.blob);
-   uploaded=await geminiUploadPdf(file,key);
-   parts=[{text:TITLE_REVIEW_PROMPT+String(t.name||"(vide)")+"\\nAnalyse le PDF fourni et vérifie le titre."},{fileData:{mimeType:"application/pdf",fileUri:uploaded.uri}}];
-  }else if(!pdfText){return {skip:true,reason:"Aucun texte PDF ni PDF associé exploitable."};}
+  if(!context.replace(/Titre actuel :[^\n]*/,"").trim()&&pdfMedia?.blob){
+   uploaded=await geminiUploadPdf(restoreFile(pdfMedia.blob),key);
+   parts=[{text:TITLE_REVIEW_PROMPT+"\nFiche actuelle : "+String(t.name||"(sans titre)")+"\nVérifie le titre à partir du PDF joint. Ne t'appuie jamais sur la vidéo."},{fileData:{mimeType:"application/pdf",fileUri:uploaded.uri}}];
+  }else if(!context||context.length<20){return {skip:true,reason:"La fiche ne contient pas assez d'informations écrites pour identifier la technique."};}
   const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+getGeminiModel()+":generateContent?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:"application/json",temperature:0.1}})});
   const body=await response.json();if(!response.ok)throw Error("Gemini HTTP "+response.status+" : "+(body.error?.message||"requête refusée"));
   return parseAIJson(aiText(body));
@@ -332,14 +334,13 @@ async function reviewTechniqueTitle(t,key){
 
 const CATEGORY_REVIEW_PROMPT="Tu classes des techniques d'arts martiaux pour une bibliothèque de kung-fu. Choisis UNE SEULE catégorie parmi cette liste fermée, sans en créer : Combat (attaques, défenses, esquives, échanges de combat) ; Projections (déséquilibres, balayages, fauchages, amenées au sol, chutes provoquées) ; Clés articulaires (contrôles et contraintes articulaires : poignets, coudes, épaules) ; Taolu (formes, tao, enchaînements codifiés) ; Fondamentaux (postures, déplacements de base, poings, jambes, blocages isolés) ; Exercices techniques (coordination, répétitions, drills techniques sans famille dominante) ; Échauffement (activation et préparation avant pratique) ; Préparation physique (force, endurance, puissance, cardio) ; Souplesse (étirements et développement des amplitudes) ; Mobilité (mobilisation articulaire et contrôle actif des amplitudes) ; Applications martiales (mise en application d'une technique, travail à deux, scénarios) ; Armes traditionnelles (techniques avec bâton, sabre, épée ou autre arme traditionnelle). Classe le geste réellement décrit, pas les mots accessoires du document. Si plusieurs familles sont évoquées, choisis celle qui correspond à l'objectif principal de l'exercice. N'invente pas : si le document ne permet pas de trancher, renvoie category vide et confidence low. Réponds en JSON strict : category, confidence (high, medium, low), reason. ";
 async function classifyTechniqueCategory(t,key){
- const source=String(t.pdfExtractedText||t.sourceDescriptorText||"").trim();
- const pdfMedia=(t.media||[]).find(m=>(m.type||"").includes("pdf")||/\\.pdf$/i.test(m.name||""));
- let parts=[{text:CATEGORY_REVIEW_PROMPT+"Titre actuel : "+String(t.name||"(sans titre)")+"\\nCatégorie actuelle : "+String(t.category||"À déterminer")+"\\nContenu source :\\n"+source.slice(0,24000)}],uploaded=null;
+ const context=techniqueContextText(t),pdfMedia=(t.media||[]).find(m=>(m.type||"").toLowerCase().includes("pdf")||/\.pdf$/i.test(m.name||""));
+ let parts=[{text:CATEGORY_REVIEW_PROMPT+"\nClasse cette fiche à partir des informations écrites disponibles :\n"+context+"\nN'analyse pas la vidéo. Si les informations ne suffisent pas, renvoie une catégorie vide."}],uploaded=null;
  try{
-  if(!source&&pdfMedia?.blob){
+  if(!context&&pdfMedia?.blob){
    uploaded=await geminiUploadPdf(restoreFile(pdfMedia.blob),key);
-   parts=[{text:CATEGORY_REVIEW_PROMPT+"Titre actuel : "+String(t.name||"(sans titre)")+"\\nCatégorie actuelle : "+String(t.category||"À déterminer")+"\\nClasse le contenu du PDF joint."},{fileData:{mimeType:"application/pdf",fileUri:uploaded.uri}}];
-  }else if(!source){return {skip:true,reason:"Aucun texte source exploitable."};}
+   parts=[{text:CATEGORY_REVIEW_PROMPT+"\nClasse le contenu du PDF joint. N'analyse pas la vidéo."},{fileData:{mimeType:"application/pdf",fileUri:uploaded.uri}}];
+  }else if(!context||context.length<12){return {skip:true,reason:"Aucune information écrite exploitable pour classer cette fiche."};}
   const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+getGeminiModel()+":generateContent?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:"application/json",temperature:0.1}})});
   const body=await response.json();if(!response.ok)throw Error("Gemini HTTP "+response.status+" : "+(body.error?.message||"requête refusée"));
   return parseAIJson(aiText(body));
@@ -395,7 +396,7 @@ async function runRepairJob(kind){
  try{
   let state=getRepairState(kind);
   if(!state||(!state.pendingIds?.length&&!state.doneIds?.length)){
-   const all=await allTech(),eligible=kind==="titles"?all.filter(t=>String(t.pdfExtractedText||t.sourceDescriptorText||"").trim()||(t.media||[]).some(m=>(m.type||"").toLowerCase().includes("pdf")||/\.pdf$/i.test(m.name||""))):all.filter(t=>!CATEGORIES.some(c=>c[0]===String(t.category||"").trim()));
+   const all=await allTech(),eligible=kind==="titles"?all.filter(t=>isWeakSavedTitle(t.name)):all.filter(t=>!CATEGORIES.some(c=>c[0]===String(t.category||"").trim()));
    state={kind,pendingIds:eligible.map(t=>t.id),doneIds:[],candidates:[],errors:[],skipped:[],running:false,paused:false,stopped:false,createdAt:Date.now()};putRepairState(kind,state);
   }
   if(!state.pendingIds.length){renderRepairJob(kind,state);el.progress.textContent="Toutes les fiches éligibles ont déjà été traitées. Examine les résultats ou réinitialise pour refaire l'analyse.";return;}
