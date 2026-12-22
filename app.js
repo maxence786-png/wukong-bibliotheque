@@ -345,22 +345,31 @@ async function classifyTechniqueCategory(t,key){
   return parseAIJson(aiText(body));
  }finally{await geminiDeletePdf(uploaded,key);}
 }
+function showRepairProgress(el,label,current=0,total=0){
+ if(!el)return;
+ const pct=total?Math.min(100,Math.round(current/total*100)):8;
+ el.innerHTML='<div class="repair-progress-head"><span class="repair-spinner" aria-hidden="true"></span><strong>'+escapeHTML(label)+'</strong></div><div class="repair-progress-track"><span style="width:'+pct+'%"></span></div><div class="repair-progress-count">'+(total?current+' / '+total+' fiche(s) · '+pct+' %':'Préparation de l’analyse…')+'</div>';
+ el.classList.add("is-running");
+}
+
 async function scanExistingCategories(){
  const btn=$("#scanCategoriesBtn"),out=$("#categoryRepairList"),progress=$("#categoryRepairProgress"),key=localStorage.getItem("wukong-gemini-api-key")||"";
  if(!key){progress.textContent="Aucune clé Gemini enregistrée sur cet appareil. Ouvre ⚙ Configuration IA et enregistre ta clé.";return;}
- btn.disabled=true;$("#applyCategoriesBtn").disabled=true;out.innerHTML="";progress.textContent="Lecture des fiches locales…";
+ btn.disabled=true;$("#applyCategoriesBtn").disabled=true;out.innerHTML="";showRepairProgress(progress,"Lecture des fiches locales…");
  try{
   const items=await allTech(),unknown=items.filter(t=>!CATEGORIES.some(c=>c[0]===String(t.category||"").trim()));
+  showRepairProgress(progress,"Préparation du classement",0,unknown.length);
   const candidates=[],errors=[],skipped=[];
   if(!unknown.length){progress.textContent="Aucune catégorie indéterminée détectée.";return;}
   for(let i=0;i<unknown.length;i++){
-   const t=unknown[i];progress.textContent="Classement "+(i+1)+"/"+unknown.length+" · "+String(t.name||"Fiche sans titre").slice(0,48);
+   const t=unknown[i];showRepairProgress(progress,"Analyse Gemini · "+String(t.name||"Fiche sans titre").slice(0,48),i,unknown.length);
    try{
     const result=await classifyTechniqueCategory(t,key);
     if(result?.skip){skipped.push(String(t.name||"Fiche")+": "+result.reason);continue;}
     const category=String(result?.category||"").trim(),confidence=String(result?.confidence||"low").toLowerCase(),reason=String(result?.reason||"Aucune justification fournie.").slice(0,260);
     candidates.push({id:t.id,name:String(t.name||"Fiche sans titre"),current:String(t.category||"À déterminer"),category:CATEGORIES.some(c=>c[0]===category)?category:"",confidence,reason,selected:CATEGORIES.some(c=>c[0]===category)&&confidence==="high"});
    }catch(e){errors.push(String(t.name||"Fiche")+": "+e.message);}
+   showRepairProgress(progress,"Analyse des catégories",i+1,unknown.length);
   }
   window.__wukongCategoryCandidates=candidates;
   out.innerHTML=candidates.length?candidates.map((c,i)=>'<article class="title-repair-row"><label class="title-repair-check"><input type="checkbox" data-category-check="'+i+'" '+(c.selected?"checked":"")+' '+(!c.category?"disabled":"")+'><span>Classer</span></label><div class="title-repair-fields"><b>'+escapeHTML(c.name)+'</b><small>Catégorie actuelle : '+escapeHTML(c.current)+'</small>'+(c.category?'<select data-category-value="'+i+'">'+CATEGORIES.map(x=>'<option value="'+escapeHTML(x[0])+'" '+(x[0]===c.category?"selected":"")+'>'+escapeHTML(x[0])+'</option>').join("")+'</select>':'<small>Aucune catégorie suffisamment fiable proposée.</small>')+'<small>Confiance : '+escapeHTML(c.confidence)+'</small><small>'+escapeHTML(c.reason)+'</small></div></article>').join(""):'<div class="empty">Gemini n’a proposé aucune catégorie.</div>';
@@ -385,19 +394,21 @@ async function applyExistingCategoryRepairs(){
 async function scanExistingTitles(){
  const btn=$("#scanTitlesBtn"),out=$("#titleRepairList"),progress=$("#titleRepairProgress"),key=localStorage.getItem("wukong-gemini-api-key")||"";
  if(!key){progress.textContent="Aucune clé Gemini enregistrée sur cet appareil. Ouvre ⚙ Configuration IA et enregistre ta clé.";return;}
- btn.disabled=true;$("#applyTitlesBtn").disabled=true;out.innerHTML="";progress.textContent="Recherche des fiches contenant un PDF ou du texte source…";
+ btn.disabled=true;$("#applyTitlesBtn").disabled=true;out.innerHTML="";showRepairProgress(progress,"Recherche des PDF et textes sources…");
  try{
   const items=await allTech(),eligible=items.filter(t=>String(t.pdfExtractedText||t.sourceDescriptorText||"").trim()||(t.media||[]).some(m=>(m.type||"").toLowerCase().includes("pdf")||/\.pdf$/i.test(m.name||"")));
+  showRepairProgress(progress,"Préparation de la vérification des titres",0,eligible.length);
   const candidates=[],errors=[],skipped=[];
   if(!eligible.length){progress.textContent="Aucune fiche avec texte extrait ou PDF associé. Vérifie que le PDF est bien joint aux fiches.";return;}
   for(let i=0;i<eligible.length;i++){
-   const t=eligible[i];progress.textContent="Vérification du titre "+(i+1)+"/"+eligible.length+" · "+String(t.name||"Fiche sans titre").slice(0,48);
+   const t=eligible[i];showRepairProgress(progress,"Analyse Gemini · "+String(t.name||"Fiche sans titre").slice(0,48),i,eligible.length);
    try{
     const result=await reviewTechniqueTitle(t,key);
     if(result?.skip){skipped.push(String(t.name||"Fiche")+": "+result.reason);continue;}
     const suggested=cleanTechniqueTitle(result?.suggested_title||""),confidence=String(result?.confidence||"low").toLowerCase(),reason=String(result?.reason||"Gemini n'a pas expliqué sa réponse.").slice(0,300),current=String(t.name||"");
     candidates.push({id:t.id,current,suggested,source:result.title_type==="official"?"Nom explicitement indiqué dans le PDF":result.title_type==="descriptive"?"Intitulé descriptif":"À vérifier",confidence,reason,selected:!!suggested&&confidence==="high"&&suggested.toLowerCase()!==current.trim().toLowerCase()});
    }catch(e){errors.push(String(t.name||"Fiche")+": "+e.message);}
+   showRepairProgress(progress,"Vérification des titres",i+1,eligible.length);
   }
   window.__wukongTitleCandidates=candidates;
   out.innerHTML=candidates.length?candidates.map((c,i)=>'<article class="title-repair-row" data-title-row="'+i+'"><label class="title-repair-check"><input type="checkbox" data-title-check="'+i+'" '+(c.selected?"checked":"")+' '+(!c.suggested?"disabled":"")+'><span>Valider</span></label><div class="title-repair-fields"><small>Ancien titre : '+escapeHTML(c.current||"vide")+'</small><input data-title-value="'+i+'" value="'+escapeHTML(c.suggested)+'" placeholder="Aucune proposition fiable" '+(!c.suggested?'disabled':"")+'><small>'+escapeHTML(c.source)+' · confiance '+escapeHTML(c.confidence)+'</small><small>'+escapeHTML(c.reason)+'</small></div></article>').join(""):'<div class="empty">Gemini n’a proposé aucun nouveau titre.</div>';
