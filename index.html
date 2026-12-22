@@ -26,7 +26,7 @@
       <button class="nav-link" data-view="add"><span>＋</span> Ajouter une technique</button>
       <div class="sidebar-bottom">
         <div class="sync-state"><i></i><span id="connectionText">Vérification de la connexion…</span></div>
-        <div class="profile"><div class="avatar">W</div><span><b>Espace instructeur</b><small>Version 7.5 · Import PDF + vidéo</small></span></div>
+        <div class="profile"><div class="avatar">W</div><span><b>Espace instructeur</b><small>Version 7.5.2 · Import PDF + vidéo</small></span></div>
       </div>
     </aside>
 
@@ -34,7 +34,7 @@
       <header class="topbar">
         <div class="mobile-brand"><span class="brand-mark">武</span><b>WUKONG</b></div>
         <div class="breadcrumb">Bibliothèque <span>/</span> <b id="crumb">Accueil</b></div>
-        <button class="top-add" id="topAdd">＋ <span>Ajouter</span></button>
+        <div class="top-actions"><span class="top-version">Version 7.5.2</span><button class="settings-btn" id="settingsBtn" aria-label="Configuration de l'intelligence artificielle" title="Configuration IA">⚙</button><button class="top-add" id="topAdd">＋ <span>Ajouter</span></button></div>
       </header>
 
       <section class="view active" id="homeView">
@@ -142,8 +142,24 @@
         <p class="fine-print">Le navigateur peut appliquer ses propres limites de stockage. Une sauvegarde externe régulière est recommandée. L'export JSON contient les fiches et leurs médias sous forme de données intégrées ; le fichier peut donc être volumineux.</p>
       </section>
 
-      <footer class="footer"><span>WUKONG · Bibliothèque technique</span><button id="storageLink">Stockage & sauvegarde</button><span>Version 7.2 · Préremplissage automatique</span></footer>
+      <footer class="footer"><span>WUKONG · Bibliothèque technique</span><button id="storageLink">Stockage & sauvegarde</button><span>Version 7.5.2 · Import PDF + vidéo</span></footer>
     </main>
+  </div>
+  <div class="settings-overlay" id="settingsOverlay" aria-hidden="true">
+    <section class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="settings-head"><div><div class="eyebrow">PRÉFÉRENCES</div><h2 id="settingsTitle">Configuration de l'intelligence artificielle</h2></div><button type="button" class="settings-close" id="closeSettings" aria-label="Fermer">×</button></div>
+      <div class="settings-card">
+        <h3>Google Gemini</h3>
+        <p>Enregistre ta clé API une seule fois sur cet appareil. Elle sera réutilisée pour compléter les fiches à partir des PDF.</p>
+        <label class="field">Clé API Gemini
+          <div class="api-key-row"><input id="settingsGeminiKey" type="password" autocomplete="off" placeholder="Colle ta clé API Google AI Studio"><button type="button" class="secondary-btn" id="toggleApiKey">Afficher</button></div>
+        </label>
+        <div class="api-key-status" id="apiKeyStatus" aria-live="polite">Aucune clé enregistrée.</div>
+        <div class="settings-actions"><button type="button" class="secondary-btn" id="testApiKey">Tester la connexion</button><button type="button" class="primary-btn" id="saveApiKey">Enregistrer</button></div>
+        <button type="button" class="delete-key-btn" id="deleteApiKey">Supprimer la clé enregistrée</button>
+        <p class="settings-note">La clé est stockée localement dans ce navigateur, sur cet appareil. Elle n'est pas ajoutée à GitHub. Toute clé utilisée dans une application web locale reste accessible au navigateur ; garde-la confidentielle.</p>
+      </div>
+    </section>
   </div>
   <div class="toast" id="toast" role="status"></div>
   <script src="app.js"></script>
