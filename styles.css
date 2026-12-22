@@ -166,3 +166,14 @@
  .detail-prose{font-size:14px;line-height:1.85}
  .detail-prose li{margin-bottom:10px}
 }
+
+
+/* V9.2 — indicateur animé des analyses Gemini */
+.title-repair-progress.is-running{display:block;padding:13px 14px;margin:12px 0;background:#f7f4ee;border:1px solid #e8dfd1;border-radius:10px;color:#514536}
+.repair-progress-head{display:flex;align-items:center;gap:10px;font-size:13px;line-height:1.45}
+.repair-spinner{width:18px;height:18px;flex:0 0 18px;border:2px solid #d8cbb7;border-top-color:#987344;border-radius:50%;animation:repair-spin .75s linear infinite}
+.repair-progress-track{height:7px;margin:12px 0 7px;background:#e8e2d8;border-radius:99px;overflow:hidden}
+.repair-progress-track span{display:block;height:100%;background:#a98555;border-radius:99px;transition:width .25s ease}
+.repair-progress-count{font-size:11px;color:#777064;font-variant-numeric:tabular-nums}
+@keyframes repair-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.repair-spinner{animation:none}}
