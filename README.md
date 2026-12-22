@@ -1,32 +1,21 @@
-# Wukong — Bibliothèque technique (V7.2)
+# Wukong — Bibliothèque technique (V7.4)
 
-## Préremplissage automatique des fiches
-- Les descriptifs TXT, MD, JSON, CSV, SRT et VTT sont analysés localement lors de la préparation du lot.
-- Les champs détectés (nom, catégorie, description, étapes, objectifs, points techniques, erreurs, matériel, chinois et pinyin lorsqu'ils sont explicitement présents) sont préremplis avant validation.
-- Le PDF associé est conservé avec la vidéo. Son extraction complète et l'analyse visuelle de la vidéo nécessitent le service Muse sécurisé : le bouton d'analyse envoie la vidéo, le PDF et le descriptif au backend configuré.
-- Aucune traduction ou donnée chinoise absente n'est inventée.
+## Deux moteurs d'analyse IA
+- Choix entre Gemini, Muse de Meta, ou comparaison des deux moteurs.
+- Les clés API sont saisies dans l'application et conservées dans le stockage local du navigateur ; elles ne sont jamais intégrées au dépôt GitHub.
+- Analyse directe depuis le navigateur : aucun Worker ou hébergeur intermédiaire n'est requis.
+- Les fichiers vidéo et PDF sont envoyés au fournisseur sélectionné pour l'analyse ; les copies temporaires sont supprimées via l'API lorsque cela est possible.
+- En mode comparaison, Gemini sert de préremplissage principal et les deux réponses structurées sont conservées dans la fiche importée.
+- Les champs restent à vérifier par l'instructeur avant validation.
 
-## Import massif
-- Sélection multiple de vidéos, PDF et fiches texte, y compris via sélection de dossier.
-- Association uniquement par nom exact après retrait de l'extension ; plus aucun rapprochement approximatif.
-- Priorité au chemin relatif exact lors d'un import de dossier ; sinon le nom exact doit être unique.
-- Les associations ambiguës sont signalées et bloquent la ligne concernée.
-- Enregistrement séquentiel avec progression, compteur d'erreurs et possibilité de retenter les éléments non importés pendant la session.
-- Détection du même fichier vidéo par nom, taille et date de modification.
+## Limites et sécurité
+- Cette architecture sans serveur est adaptée à un prototype personnel, pas à une application publique multi-utilisateurs : les clés API côté navigateur sont exposées à l'utilisateur du navigateur et peuvent être récupérées. Ne pas partager les clés ; définir des quotas et surveiller les coûts.
+- Les fichiers sont transmis directement à Google ou Meta. Le stockage de la bibliothèque reste local dans IndexedDB.
+- Gemini utilise le modèle gemini-3.8-flash et son API Files/GenerateContent. Muse utilise muse-spark-1.3, Files API et Responses API. Les formats et quotas dépendent des fournisseurs.
+- Muse nécessite des vidéos MP4 pour cette intégration. Les limites de taille, de durée, les quotas, la disponibilité CORS et la facturation doivent être validés en test réel.
+- Les clés et résultats ne sont pas inclus dans le code source public. Les clés enregistrées dans localStorage restent toutefois accessibles au code exécuté dans la même origine.
+- L'import de lots reste séquentiel ; commencer par 5 à 10 vidéos de test, puis augmenter progressivement. Ne pas lancer 1 000 analyses d'un coup.
 
-Exemple : `Cle_bras_01.mp4` ↔ `Cle_bras_01.pdf`.
-
-## Conseils pour environ 1 000 vidéos
-- Procéder par lots de 50 à 100 vidéos.
-- Garder l'application ouverte pendant la préparation et l'enregistrement.
-- Vérifier les associations ambiguës ou sans PDF.
-- Exporter une sauvegarde après chaque lot réussi.
-- Les fichiers restent dans IndexedDB sur cet appareil. La capacité dépend du navigateur, du téléphone et de l'espace libre ; 1 000 vidéos peuvent dépasser le stockage disponible.
-- La progression reste en mémoire pendant la session : après fermeture ou actualisation, sélectionner de nouveau les fichiers et préparer le lot.
-
-## Limites
-- Muse exige un endpoint serveur sécurisé et une clé Meta côté serveur.
-- Les vidéos Instagram ne sont pas téléchargées automatiquement.
-- La synchronisation entre instructeurs n'est pas activée.
-
-Publication : dépôt GitHub Pages `maxence786-png/wukong-bibliotheque`.
+## Stockage local
+- Vidéos et PDF originaux conservés localement dans IndexedDB.
+- Exporter régulièrement une sauvegarde JSON et vérifier l'espace disponible sur l'appareil.
