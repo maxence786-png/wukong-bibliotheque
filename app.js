@@ -126,7 +126,7 @@ async function prepareBatch(){
 async function analyzeBatchWithMuse(){
  const endpoint=$("#museEndpoint").value.trim();if(!endpoint){toast("Renseigne l'adresse de ton service sécurisé Muse");return;}
  try{new URL(endpoint);}catch(e){toast("Adresse du service invalide");return;}
- localStorage.setItem("wukong-muse-endpoint",endpoint);
+ localStorage.setItem("wukong-muse-endpoint",endpoint); const accessToken=$("#museAccessToken").value.trim(); if(!accessToken){toast("Renseigne le code d’accès du service Muse");return;} localStorage.setItem("wukong-muse-access-token",accessToken);
  const chosen=batchQueue.filter(q=>$("#batchPreview").querySelector('[data-batch="'+q.id+'"]')?.checked);if(!chosen.length){toast("Sélectionne au moins une vidéo");return;}
  const btn=$("#analyzeMuseBtn");btn.disabled=true;let done=0,errors=0;
  for(const q of chosen){
@@ -134,7 +134,7 @@ async function analyzeBatchWithMuse(){
   try{
    const fd=new FormData();fd.append("video",q.video,q.video.name);if(q.pdf)fd.append("pdf",q.pdf,q.pdf.name);if(q.descriptor)fd.append("descriptor",q.descriptor,q.descriptor.name);
    fd.append("task","martial_arts_technique_extraction");fd.append("language","fr");fd.append("instructions","Analyse les mouvements réellement visibles. Ignore les descriptions narratives et hashtags Instagram. Extrais uniquement les informations martiales observables. Distingue faits visibles, informations du PDF et hypothèses. Ne devine jamais le nom chinois ni le pinyin. Retourne un JSON avec name, category, difficulty, description, steps, objectives, technicalCues, commonMistakes, equipment, chinese, pinyin, confidence, uncertainties, timestamps et sourceNotes. Laisse vide tout champ non vérifiable.");
-   const response=await fetch(endpoint,{method:"POST",body:fd});if(!response.ok)throw Error("Service Muse HTTP "+response.status);
+   const response=await fetch(endpoint,{method:"POST",headers:{"Authorization":"Bearer "+accessToken},body:fd});if(!response.ok)throw Error("Service Muse HTTP "+response.status);
    const result=await response.json();const data=result.technique||result.structured||result;
    if(!data||typeof data!=="object")throw Error("Réponse Muse non structurée");
    q.museResult=data;q.parsed={...q.parsed,...Object.fromEntries(["name","category","difficulty","description","steps","objectives","technicalCues","commonMistakes","equipment","chinese","pinyin"].filter(k=>data[k]!==undefined).map(k=>[k,data[k]])),hasMartial:true,text:q.parsed.text||""};
