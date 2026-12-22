@@ -68,57 +68,46 @@ async function attachDocumentFile(id,file){if(!file)return;if(file.type!=="appli
 async function openDocument(id){const d=(await allDocs()).find(x=>x.id===id);if(!d?.file?.blob){toast("Importe d'abord le PDF sur cet appareil");return;}const url=URL.createObjectURL(d.file.blob);const view=$("#documentsList");view.innerHTML=`<div class="document-card" style="grid-column:1/-1"><button class="back-btn" id="backToDocs">← Retour aux documents</button><h3>${escapeHTML(d.title)}</h3><p>${escapeHTML(d.federation)} · ${escapeHTML(d.year)}</p><p><a class="pdf-open-link" href="${url}" target="_blank" rel="noopener">Ouvrir le PDF dans un nouvel onglet</a></p><iframe class="pdf-viewer" title="${escapeHTML(d.title)}" src="${url}"></iframe></div>`;$("#backToDocs").onclick=renderDocuments;}
 async function addNewDocument(){const title=$("#newDocTitle").value.trim(),file=$("#newDocFile").files[0];if(!title||!file){toast("Renseigne un titre et sélectionne un PDF");return;}const d={id:crypto.randomUUID(),title,federation:$("#newDocFederation").value,discipline:$("#newDocDiscipline").value.trim(),year:$("#newDocYear").value.trim(),pages:null,summary:"Document ajouté par l'instructeur.",file:{name:file.name,type:file.type||"application/pdf",blob:file},createdAt:Date.now()};await saveDoc(d);$("#newDocTitle").value=$("#newDocDiscipline").value=$("#newDocYear").value=$("#newDocFile").value="";toast("Document ajouté");renderDocuments();}
 
-function batchStem(n){return String(n).replace(/\.[^.]+$/,"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/(?:[_ .-](description|descriptif|fiche|muse|transcription|texte))$/i,"").replace(/[^a-z0-9]+/g," ").trim();}
-function batchMartial(raw){
- let lines=String(raw||"").replace(/\r/g,"").split("\n").map(x=>x.trim()).filter(Boolean),out=[],skip=false;
- for(const line of lines){
-  if(/^(description|résumé|resume|présentation|presentation) (de la )?vidéo\s*[:：-]?\s*$/i.test(line)||/^(métadonnées|metadonnees) instagram/i.test(line)){skip=true;continue;}
-  if(/^(technique|nom|clé|cle|projection|déroulement|deroulement|étapes|etapes|application martiale|principe|mécanique|mecanique|saisie|position|placement|attaque|défense|defense|objectif|objectifs|points clés|points cles|erreurs|corrections|conseils|variante|matériel|materiel)\s*[:：-]?\s*$/i.test(line))skip=false;
-  if(skip||/^(https?:\/\/|@[\w.]+|#\w+|instagram|hashtags?|musique|audio|créateur|createur|likes?|commentaires?)\b/i.test(line))continue;
-  if(/^(description|résumé|resume|présentation|presentation) (de la )?vidéo\s*[:：-]/i.test(line))continue;
-  out.push(line);
- }
- return out.join("\n").trim();
+function batchStem(n){return String(n).split(/[\\/]/).pop().replace(/\.[^.]+$/,"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();}
+function batchPathKey(file){return batchStem(file.webkitRelativePath||file.name);}
+function matchingFile(video,files){
+ const pathKey=batchPathKey(video),nameKey=batchStem(video.name);
+ let hits=files.filter(f=>batchPathKey(f)===pathKey);
+ if(hits.length===1)return {file:hits[0],method:"chemin exact"};
+ if(hits.length>1)return {file:null,ambiguous:true,count:hits.length};
+ hits=files.filter(f=>batchStem(f.name)===nameKey);
+ if(hits.length===1)return {file:hits[0],method:"nom exact"};
+ if(hits.length>1)return {file:null,ambiguous:true,count:hits.length};
+ return {file:null,method:"aucune correspondance"};
 }
-function parseBatchText(raw,videoName){
- const text=batchMartial(raw),lines=text.split("\n").filter(Boolean);
- const get=labels=>{const re=new RegExp("^("+labels+")\\s*[:：-]\\s*(.*)$","i"),x=lines.find(v=>re.test(v));return x?x.match(re)[2].trim():"";};
- const name=get("nom|technique|nom de la technique|titre martial")||lines.find(x=>/clé de bras|cle de bras|projection|balayage|saisie|immobilisation|verrouillage/i.test(x)&&x.length<100)||videoName.replace(/\.[^.]+$/,"").replace(/[_-]+/g," ");
- const steps=get("étapes|etapes|déroulement|deroulement|exécution|execution");
- const desc=get("principe martial|mécanique|mecanique|application martiale|description technique|principe");
- const objectives=get("objectifs?|objectif"),cues=get("points clés|points cles|repères techniques|reperes techniques"),mistakes=get("erreurs|erreurs fréquentes|corrections"),equipment=get("matériel|materiel");
- const all=(name+" "+text).toLowerCase();let category="Applications martiales";
- if(/projection|balayage|fauchage|chute/.test(all))category="Projections";else if(/clé de bras|cle de bras|clé articulaire|cle articulaire|poignet|coude|verrouillage/.test(all))category="Clés articulaires";else if(/bâton|baton|sabre|épée|epee/.test(all))category="Armes traditionnelles";else if(/coup de poing|coup de pied|frappe|blocage/.test(all))category="Combat";
- return {name,category,description:desc||objectives||cues,steps,objectives,technicalCues:cues,commonMistakes:mistakes,equipment,text,hasMartial:!!(steps||desc||objectives||cues||mistakes)};
-}
-function batchFileKey(file){return batchStem(file.name);}
-function matchingFile(video,files){const key=batchFileKey(video);let hit=files.find(f=>batchFileKey(f)===key);if(hit)return hit;const tokens=key.split(" ").filter(t=>t.length>2);const ranked=files.map(file=>({file,score:tokens.filter(t=>batchFileKey(file).includes(t)).length})).sort((x,y)=>y.score-x.score);return ranked[0]?.score>=2?ranked[0].file:null;}
 async function prepareBatch(){
  const files=[...($("#batchFiles").files||[]),...($("#batchFolder").files||[])];
- const unique=[...new Map(files.map(file=>[file.name+"|"+file.size,file])).values()];
+ const unique=[...new Map(files.map(file=>[(file.webkitRelativePath||file.name)+"|"+file.size+"|"+file.lastModified,file])).values()];
  const videos=unique.filter(file=>file.type.startsWith("video/")||/\.(mp4|mov|m4v|webm|avi|mkv|3gp)$/i.test(file.name));
  const pdfs=unique.filter(file=>file.type==="application/pdf"||/\.pdf$/i.test(file.name));
  const texts=unique.filter(file=>/\.(txt|md|json|csv|srt|vtt)$/i.test(file.name));
- batchQueue=[];
+ batchQueue=[];let exactPairs=0,ambiguous=0,unmatched=0;
  for(const video of videos){
-  const pdf=matchingFile(video,pdfs),descriptor=matchingFile(video,texts);let raw="";
-  if(descriptor){
-   raw=await descriptor.text();
-   if(/\.json$/i.test(descriptor.name)){try{const obj=JSON.parse(raw);raw=typeof obj==="string"?obj:Object.entries(obj).map(([k,v])=>k+": "+(typeof v==="string"?v:JSON.stringify(v))).join("\n");}catch(e){}}
-  }
+  const pm=matchingFile(video,pdfs),tm=matchingFile(video,texts),pdf=pm.file,descriptor=tm.file;
+  if(pdf||descriptor)exactPairs++;if(pm.ambiguous||tm.ambiguous)ambiguous++;if(!pdf&&!descriptor)unmatched++;
+  let raw="";
+  if(descriptor){raw=await descriptor.text();if(/\.json$/i.test(descriptor.name)){try{const obj=JSON.parse(raw);raw=typeof obj==="string"?obj:Object.entries(obj).map(([k,v])=>k+": "+(typeof v==="string"?v:JSON.stringify(v))).join("\n");}catch(e){}}}
   const parsed=parseBatchText(raw,video.name);
-  batchQueue.push({id:crypto.randomUUID(),video,pdf,descriptor,parsed,selected:true,museResult:null,sourceUrl:"",imported:false});
+  batchQueue.push({id:crypto.randomUUID(),video,pdf,descriptor,pdfAmbiguous:!!pm.ambiguous,textAmbiguous:!!tm.ambiguous,parsed,selected:true,museResult:null,sourceUrl:"",imported:false});
  }
  const rows=batchQueue.map(q=>{
-  const related=[q.pdf?"PDF : "+q.pdf.name:"",q.descriptor?"Fiche : "+q.descriptor.name:""].filter(Boolean).join(" · ")||"Aucun document associé";
+  const related=[q.pdf?"PDF : "+q.pdf.name:q.pdfAmbiguous?"PDF : plusieurs correspondances":"PDF : non trouvé",q.descriptor?"Fiche : "+q.descriptor.name:q.textAmbiguous?"Fiche : plusieurs correspondances":""].filter(Boolean).join(" · ");
+  const warning=q.pdfAmbiguous||q.textAmbiguous?"⚠ Association ambiguë : vérifie les fichiers.":q.pdf?"✓ PDF associé par nom identique":"PDF non associé : vidéo importable seule.";
   const status=q.parsed.hasMartial?"Informations textuelles détectées":"Analyse Muse à lancer ou fiche à compléter";
-  const cats=CATEGORIES.map(c=>`<option value="${escapeHTML(c[0])}" ${q.parsed.category===c[0]?"selected":""}>${escapeHTML(c[0])}</option>`).join("");
-  return `<div class="batch-item" data-batch-row="${q.id}"><input type="checkbox" data-batch="${q.id}" checked><div class="batch-item-main"><b>${escapeHTML(q.video.name)}</b><small>${escapeHTML(related)} · ${Math.round(q.video.size/1048576)} Mo</small><label class="batch-edit-field">Nom de la fiche<input data-edit-name="${q.id}" value="${escapeHTML(q.parsed.name)}"></label><label class="batch-edit-field">Catégorie<select data-edit-category="${q.id}">${cats}</select></label><label class="batch-edit-field">Lien source Instagram / YouTube<input type="url" data-source-url="${q.id}" placeholder="https://…" value="${escapeHTML(q.sourceUrl||"")}"></label><label class="batch-edit-field">Description<textarea data-edit-description="${q.id}" rows="2">${escapeHTML(q.parsed.description||"")}</textarea></label><label class="batch-edit-field">Étapes / déroulement<textarea data-edit-steps="${q.id}" rows="3">${escapeHTML(q.parsed.steps||"")}</textarea></label><small data-batch-status="${q.id}">${status}</small></div></div>`;
+  const cats=CATEGORIES.map(c=>'<option value="'+escapeHTML(c[0])+'" '+(q.parsed.category===c[0]?"selected":"")+'>'+escapeHTML(c[0])+'</option>').join("");
+  return '<div class="batch-item" data-batch-row="'+q.id+'"><input type="checkbox" data-batch="'+q.id+'" checked><div class="batch-item-main"><b>'+escapeHTML(q.video.name)+'</b><small>'+escapeHTML(related)+' · '+(q.video.size/1048576).toFixed(1)+' Mo</small><small class="batch-match-warning">'+escapeHTML(warning)+'</small><label class="batch-edit-field">Nom de la fiche<input data-edit-name="'+q.id+'" value="'+escapeHTML(q.parsed.name)+'"></label><label class="batch-edit-field">Catégorie<select data-edit-category="'+q.id+'">'+cats+'</select></label><label class="batch-edit-field">Lien source Instagram / YouTube<input type="url" data-source-url="'+q.id+'" placeholder="https://…" value="'+escapeHTML(q.sourceUrl||"")+'"></label><label class="batch-edit-field">Description<textarea data-edit-description="'+q.id+'" rows="2">'+escapeHTML(q.parsed.description||"")+'</textarea></label><label class="batch-edit-field">Étapes / déroulement<textarea data-edit-steps="'+q.id+'" rows="3">'+escapeHTML(q.parsed.steps||"")+'</textarea></label><small data-batch-status="'+q.id+'">'+status+'</small></div></div>';
  });
- $("#batchProgress").textContent=videos.length+" vidéo(s) · "+pdfs.length+" PDF · "+texts.length+" fiche(s) texte · "+batchQueue.filter(q=>q.pdf||q.descriptor).length+" association(s). Vérifie les rapprochements avant import.";
+ const totalBytes=videos.reduce((n,f)=>n+f.size,0)+pdfs.reduce((n,f)=>n+f.size,0)+texts.reduce((n,f)=>n+f.size,0);
+ $("#batchProgress").textContent=videos.length+" vidéo(s) · "+pdfs.length+" PDF · "+texts.length+" fiche(s) texte · "+exactPairs+" vidéo(s) avec document associé · "+ambiguous+" association(s) ambiguë(s) · "+unmatched+" vidéo(s) sans document · "+(totalBytes/1073741824).toFixed(2)+" Go. Association par nom exact uniquement.";
  $("#batchPreview").innerHTML=rows.join("")||'<div class="empty">Aucune vidéo trouvée dans la sélection.</div>';
  $("#analyzeMuseBtn").disabled=!batchQueue.length;$("#importBatchBtn").disabled=!batchQueue.length;
 }
+
 async function analyzeBatchWithMuse(){
  const endpoint=$("#museEndpoint").value.trim();if(!endpoint){toast("Renseigne l'adresse de ton service sécurisé Muse");return;}
  try{new URL(endpoint);}catch(e){toast("Adresse du service invalide");return;}
@@ -143,36 +132,28 @@ async function analyzeBatchWithMuse(){
 async function importBatch(){
  const chosen=batchQueue.filter(q=>!q.imported&&$("#batchPreview").querySelector('[data-batch="'+q.id+'"]')?.checked);
  if(!chosen.length){toast("Aucun élément restant sélectionné");return;}
- const existing=await allTech();let added=0,duplicates=0,errors=0;
- const btn=$("#importBatchBtn");btn.disabled=true;
+ if(!confirm("Importer "+chosen.length+" vidéo(s) ? Enregistrement un par un. Garde cette page ouverte jusqu'à la fin."))return;
+ const existing=await allTech();let added=0,duplicates=0,errors=0;const btn=$("#importBatchBtn");btn.disabled=true;
  for(let i=0;i<chosen.length;i++){
   const q=chosen[i],row=$("#batchPreview").querySelector('[data-batch-row="'+q.id+'"]');
-  const p={...q.parsed,
-   name:row?.querySelector('[data-edit-name="'+q.id+'"]')?.value.trim()||q.parsed.name||batchStem(q.video.name),
-   category:row?.querySelector('[data-edit-category="'+q.id+'"]')?.value||q.parsed.category||"Fondamentaux",
-   description:row?.querySelector('[data-edit-description="'+q.id+'"]')?.value.trim()||"",
-   steps:row?.querySelector('[data-edit-steps="'+q.id+'"]')?.value.trim()||""};
+  const p={...q.parsed,name:row?.querySelector('[data-edit-name="'+q.id+'"]')?.value.trim()||q.parsed.name||batchStem(q.video.name),category:row?.querySelector('[data-edit-category="'+q.id+'"]')?.value||q.parsed.category||"Fondamentaux",description:row?.querySelector('[data-edit-description="'+q.id+'"]')?.value.trim()||"",steps:row?.querySelector('[data-edit-steps="'+q.id+'"]')?.value.trim()||""};
   q.sourceUrl=row?.querySelector('[data-source-url="'+q.id+'"]')?.value.trim()||"";
-  $("#batchProgress").textContent="Import "+(i+1)+"/"+chosen.length+" : "+q.video.name;
+  $("#batchProgress").textContent="Import "+(i+1)+"/"+chosen.length+" ("+Math.round((i+1)/chosen.length*100)+" %) · "+added+" enregistrée(s) · "+errors+" erreur(s) : "+q.video.name;
   try{
-   if(existing.some(t=>batchStem(t.name)===batchStem(p.name)&&t.category===p.category)){
-    duplicates++;q.imported=true;
-    const status=row?.querySelector('[data-batch-status="'+q.id+'"]');if(status)status.textContent="Ignoré : doublon déjà présent dans la bibliothèque.";
-    const check=row?.querySelector('[data-batch="'+q.id+'"]');if(check){check.checked=false;check.disabled=true;}
-    continue;
-   }
+   if(q.pdfAmbiguous||q.textAmbiguous)throw Error("Association ambiguë : corrige les fichiers sélectionnés.");
+   const fingerprint=[q.video.name,q.video.size,q.video.lastModified].join("|");
+   if(existing.some(t=>t.importFingerprint===fingerprint)){duplicates++;q.imported=true;const st=row?.querySelector('[data-batch-status="'+q.id+'"]');if(st)st.textContent="Ignoré : ce fichier vidéo exact est déjà importé.";const ck=row?.querySelector('[data-batch="'+q.id+'"]');if(ck){ck.checked=false;ck.disabled=true;}continue;}
    const media=[{name:q.video.name,type:q.video.type||"video/mp4",blob:q.video,role:"video-original"}];
    if(q.pdf)media.push({name:q.pdf.name,type:"application/pdf",blob:q.pdf,role:"pdf-original"});
    if(q.descriptor)media.push({name:q.descriptor.name,type:q.descriptor.type||"text/plain",blob:q.descriptor,role:"muse-descriptor"});
-   const item={id:crypto.randomUUID(),name:p.name,chinese:p.chinese||"",pinyin:p.pinyin||"",category:p.category,difficulty:p.difficulty||"À déterminer",description:p.description,steps:p.steps,objectives:p.objectives||"",technicalCues:p.technicalCues||"",commonMistakes:p.commonMistakes||"",equipment:p.equipment||"",tags:[p.category,"Import V7"],media,sourceType:"Instagram / Muse",sourceDescriptorName:q.descriptor?.name||"",sourceDescriptorText:p.text||"",museAnalysis:q.museResult||null,museConfidence:q.museResult?.confidence||"",museUncertainties:q.museResult?.uncertainties||"",museTimestamps:q.museResult?.timestamps||[],sourceUrl:q.sourceUrl,createdAt:Date.now(),updatedAt:Date.now(),favorite:false,syncStatus:"local-only",validationStatus:q.museResult?"à vérifier":"non analysée",importFingerprint:[q.video.name,q.video.size,q.video.lastModified].join("|")};
-   await saveTech(item);existing.push(item);added++;q.imported=true;
-   const status=row?.querySelector('[data-batch-status="'+q.id+'"]');if(status)status.textContent="Importé avec succès · fiche à vérifier dans la bibliothèque.";
-   const check=row?.querySelector('[data-batch="'+q.id+'"]');if(check){check.checked=false;check.disabled=true;}
-  }catch(e){errors++;console.error(e);const status=row?.querySelector('[data-batch-status="'+q.id+'"]');if(status)status.textContent="Échec de l'enregistrement — cet élément pourra être retenté sans reprendre les autres.";}
+   const item={id:crypto.randomUUID(),name:p.name,chinese:p.chinese||"",pinyin:p.pinyin||"",category:p.category,difficulty:p.difficulty||"À déterminer",description:p.description,steps:p.steps,objectives:p.objectives||"",technicalCues:p.technicalCues||"",commonMistakes:p.commonMistakes||"",equipment:p.equipment||"",tags:[p.category,"Import V7.1"],media,sourceType:"Import vidéo + documents",sourceDescriptorName:q.descriptor?.name||"",sourceDescriptorText:p.text||"",museAnalysis:q.museResult||null,museConfidence:q.museResult?.confidence||"",museUncertainties:q.museResult?.uncertainties||"",museTimestamps:q.museResult?.timestamps||[],sourceUrl:q.sourceUrl,createdAt:Date.now(),updatedAt:Date.now(),favorite:false,syncStatus:"local-only",validationStatus:q.museResult?"à vérifier":"non analysée",importFingerprint:fingerprint};
+   await saveTech(item);existing.push(item);added++;q.imported=true;const st=row?.querySelector('[data-batch-status="'+q.id+'"]');if(st)st.textContent="Importé : vidéo et documents associés conservés.";const ck=row?.querySelector('[data-batch="'+q.id+'"]');if(ck){ck.checked=false;ck.disabled=true;}
+  }catch(e){errors++;console.error(e);const st=row?.querySelector('[data-batch-status="'+q.id+'"]');if(st)st.textContent="Échec : "+(e.message||"enregistrement impossible")+". Retentable après correction.";}
  }
- $("#batchProgress").textContent="Lot traité : "+added+" importées · "+duplicates+" doublons ignorés · "+errors+" erreurs. Les éléments réussis sont cochés comme terminés ; tu peux retenter uniquement les échecs.";
- toast(added+" élément(s) importé(s)");btn.disabled=!batchQueue.some(q=>!q.imported);await renderHome();
+ $("#batchProgress").textContent="Lot terminé : "+added+" importée(s) · "+duplicates+" fichier(s) déjà présent(s) · "+errors+" erreur(s). Les éléments non importés restent sélectionnables.";
+ toast(added+" vidéo(s) importée(s)");btn.disabled=!batchQueue.some(q=>!q.imported);await renderHome();
 }
+
 function analyzePastedText(){
  const raw=$("#pasteSourceText").value.trim();if(!raw){toast("Colle d'abord un texte à analyser");return;}
  const lines=raw.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
