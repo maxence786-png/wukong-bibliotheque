@@ -58,3 +58,29 @@
 
 /* V8.0 — file d’import persistante et commandes de reprise */
 .batch-actions [hidden]{display:none!important}.batch-progress{white-space:pre-line}.batch-item{min-width:0}.batch-item-main{overflow-wrap:anywhere}.batch-item-main [data-batch-status]{line-height:1.5}
+
+/* V8.2 — import guidé et fiches compactes */
+.batch-summary{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px;background:#f4f1eb;border:1px solid #e8e1d5;border-radius:9px;font-size:12px;margin:4px 0 8px}
+.batch-summary span{font-size:10px;color:#777d88;text-align:right}
+.batch-item-v82{display:block;padding:13px;border-radius:10px;border-color:#e3e4e7}
+.batch-card-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.batch-select{display:flex;align-items:center;gap:6px;font-size:10px;color:#656b75}
+.batch-status{font-size:10px;padding:4px 8px;border-radius:20px;background:#f1f2f4;color:#646a74}
+.batch-status.is-warning{background:#fff4df;color:#94651e}
+.batch-status.is-done{background:#eaf5ee;color:#34764e}
+.batch-item-v82 .batch-item-main h3{font:700 15px Manrope;margin:0;color:#24262c;overflow-wrap:anywhere}
+.batch-file-name{font-size:10px;color:#888e98;margin:0;overflow-wrap:anywhere}
+.batch-meta-line{display:flex;justify-content:space-between;gap:8px;font-size:10px;color:#777d88;line-height:1.4}
+.batch-title-field{padding:10px;background:#faf8f4;border:1px solid #eee6d9;border-radius:8px}
+.batch-title-field input{font-size:14px!important;font-weight:700;min-height:44px!important}
+.batch-title-field small{font-size:10px;font-weight:400;color:#8a704e;line-height:1.4}
+.batch-core-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.batch-more{border-top:1px solid #ececef;margin-top:8px;padding-top:9px}
+.batch-more summary{cursor:pointer;font-size:11px;font-weight:700;color:#68553b;list-style:none}
+.batch-more summary::-webkit-details-marker{display:none}
+.batch-more summary:after{content:"＋";float:right}
+.batch-more[open] summary:after{content:"−"}
+.batch-more summary span{display:block;font-size:9px;font-weight:400;color:#858b94;margin-top:3px}
+.batch-more-content{padding-top:8px}
+.batch-row-status{display:block;margin-top:9px;color:#777d88;font-size:10px;line-height:1.5}
+@media(max-width:700px){.batch-summary{align-items:flex-start;flex-direction:column}.batch-summary span{text-align:left}.batch-core-fields{grid-template-columns:1fr}.batch-item-v82{padding:11px}}
