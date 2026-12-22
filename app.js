@@ -146,12 +146,40 @@ function matchingFile(video,files){
  if(hits.length>1)return {file:null,ambiguous:true,count:hits.length};
  return {file:null,method:"aucune correspondance"};
 }
-async function extractPdfText(file){
+async function extractPdfText(file,onProgress){
  if(!window.pdfjsLib)throw Error("Le lecteur PDF n’est pas chargé. Vérifie la connexion Internet puis recharge l’application.");
- pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
- const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise,pages=[];
- for(let n=1;n<=pdf.numPages;n++){const page=await pdf.getPage(n),content=await page.getTextContent(),rows=[];for(const item of content.items){if(!item.str||!item.str.trim())continue;const y=Math.round(item.transform[5]);let row=rows.find(r=>Math.abs(r.y-y)<=2);if(!row){row={y,parts:[]};rows.push(row);}row.parts.push({x:item.transform[4],text:item.str});}rows.sort((a,b)=>b.y-a.y);pages.push(rows.map(r=>r.parts.sort((a,b)=>a.x-b.x).map(p=>p.text).join(" ").replace(/\s+/g," ").trim()).filter(Boolean).join("\n"));}
- return pages.join("\n\n");
+ pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+ let loadingTask=null,pdf=null;
+ try{
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  loadingTask=pdfjsLib.getDocument({data:bytes,isEvalSupported:false,useSystemFonts:true,stopAtErrors:false});
+  pdf=await loadingTask.promise;
+  const pages=[];
+  for(let n=1;n<=pdf.numPages;n++){
+   if(typeof onProgress==="function")onProgress(n,pdf.numPages);
+   const page=await pdf.getPage(n);
+   try{
+    const content=await page.getTextContent({includeMarkedContent:false});
+    const rowsByY=new Map();
+    for(const item of content.items){
+     if(!item.str||!item.str.trim())continue;
+     const y=Number(item.transform?.[5]||0),bucket=Math.round(y/2),key=String(bucket);
+     let row=rowsByY.get(key);
+     if(!row){row={y,parts:[]};rowsByY.set(key,row);}
+     row.parts.push({x:Number(item.transform?.[4]||0),text:item.str});
+    }
+    const rows=[...rowsByY.values()].sort((a,b)=>b.y-a.y);
+    pages.push(rows.map(row=>row.parts.sort((a,b)=>a.x-b.x).map(part=>part.text).join(" ").replace(/\s+/g," ").trim()).filter(Boolean).join("\n"));
+   }finally{if(typeof page.cleanup==="function")page.cleanup();}
+  }
+  return pages.join("\n\n").trim();
+ }catch(error){
+  console.error("Erreur de lecture PDF",file?.name,error);
+  throw new Error("Lecture impossible ("+(error?.message||"document illisible")+")");
+ }finally{
+  try{if(pdf&&typeof pdf.cleanup==="function")pdf.cleanup();}catch(e){}
+  try{if(loadingTask)await loadingTask.destroy();}catch(e){}
+ }
 }
 const PDF_MARTIAL_PROMPT="Tu es un assistant qui prépare des fiches techniques pour une bibliothèque d'arts martiaux. Lis le PDF et conserve UNIQUEMENT les informations utiles à la compréhension, à l'exécution et à l'enseignement de la technique martiale. IGNORE systématiquement : description du lieu, salle, tapis, décor, couleurs, affiches, personnes en arrière-plan, vêtements sans intérêt technique, ambiance, musique, durée/poids/résolution du fichier, métadonnées, légende promotionnelle, crédits détaillés, commentaires des internautes, réactions, classement dans une collection, comparaison avec d'autres vidéos, historique du lot, mentions de traitement/analyse, et paragraphes expliquant ce que la source ne précise pas. N'utilise jamais ces éléments pour remplir description, étapes ou points techniques. Garde seulement un crédit court et le lien source dans les champs de source de l'application, pas dans la fiche technique. Retourne un JSON strict avec les clés name, category, difficulty, description, steps, objectives, technicalCues, commonMistakes, equipment, chinese, pinyin. name = nom de la technique seulement ; si le nom officiel n'est pas donné, propose un intitulé descriptif court uniquement si le geste est clairement identifiable, sans le présenter comme nom officiel. category = famille martiale pertinente uniquement si elle est certaine ; sinon vide. description = une ou deux phrases maximum décrivant le geste, le principe ou le mécanisme martial, sans décor ni contexte extérieur. steps = étapes concrètes et ordonnées du mouvement, en formulations courtes. objectives = finalité martiale explicitement présente, sinon vide. technicalCues = placements, saisies, directions, déséquilibres, timing, appuis et points d'attention utiles à l'exécution. commonMistakes = erreurs et corrections uniquement si elles sont réellement documentées ; une critique de commentaire utilisateur n'est pas une erreur technique établie. equipment = matériel indispensable à l'exercice uniquement, pas le matériel visible dans la salle. Les champs steps, objectives, technicalCues, commonMistakes et equipment sont des tableaux de chaînes ; les autres champs sont des chaînes. Si un élément n'est pas clairement visible ou écrit, renvoie une chaîne vide ou un tableau vide. Ne complète jamais avec des connaissances générales et n'invente aucune saisie, position des pieds, nom chinois, pinyin, niveau ou correction. Distingue clairement les faits observés des interprétations ; si un intitulé est déduit, indique-le brièvement dans description ou name sans le présenter comme officiel. Ne traite et n'analyse jamais la vidéo : seul le PDF est fourni.";
 function parseAIJson(raw){let s=String(raw||"").replace(/^\s*\x60\x60\x60(?:json)?\s*/i,"").replace(/\s*\x60\x60\x60\s*$/,"").trim();const i=s.indexOf("{"),j=s.lastIndexOf("}");if(i<0||j<=i)throw Error("La réponse Gemini ne contient pas de JSON exploitable");return JSON.parse(s.slice(i,j+1));}
@@ -191,7 +219,7 @@ async function prepareBatch(){
  try{
   for(let i=0;i<videos.length;i++){const video=videos[i],pm=matchingFile(video,pdfs),tm=matchingFile(video,texts),pdf=pm.file,descriptor=tm.file;if(pdf||descriptor)pairs++;if(pm.ambiguous||tm.ambiguous)ambiguous++;if(!pdf&&!descriptor)unmatched++;let raw="",pdfText="",pdfError="";
    if(descriptor){raw=await descriptor.text();if(/\.json$/i.test(descriptor.name)){try{const obj=JSON.parse(raw);raw=typeof obj==="string"?obj:Object.entries(obj).map(([k,v])=>k+": "+(typeof v==="string"?v:JSON.stringify(v))).join("\n");}catch(e){}}}
-   if(pdf&&!pm.ambiguous){try{$("#batchProgress").textContent="Lecture PDF "+(i+1)+"/"+videos.length+" : "+pdf.name;pdfText=await extractPdfText(pdf);pdfRead++;}catch(e){pdfError=e.message;pdfErrors++;}}
+   if(pdf&&!pm.ambiguous){try{$("#batchProgress").textContent="Lecture PDF "+(i+1)+"/"+videos.length+" : "+pdf.name;pdfText=await extractPdfText(pdf,(page,totalPages)=>{$("#batchProgress").textContent="Lecture PDF "+(i+1)+"/"+videos.length+" · page "+page+"/"+totalPages+" : "+pdf.name;});pdfRead++;if(!pdfText.trim())pdfError="Aucun texte sélectionnable dans ce PDF (document probablement scanné).";}catch(e){pdfError=e.message;pdfErrors++;}}
    const parsed=parseBatchText([pdfText,raw].filter(Boolean).join("\n\n"),video.name),q={id:crypto.randomUUID(),video,pdf,descriptor,pdfText,pdfError,pdfAmbiguous:!!pm.ambiguous,textAmbiguous:!!tm.ambiguous,parsed,aiResult:null,sourceUrl:"",imported:false,createdAt:Date.now()};
    await saveJob(q);batchQueue.push(q);$("#batchProgress").textContent="File de préparation sauvegardée : "+(i+1)+"/"+videos.length;
   }
