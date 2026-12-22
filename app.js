@@ -119,7 +119,7 @@ function parseBatchText(raw,filename=""){
  let name=cleanValue("name");
  if(!name){const title=lines.slice(0,5).join(" ");const match=title.match(/(?:encha[iî]nement\s+en|technique\s+de|technique\s+du|technique\s+des)\s+(.+?)(?:\s+r[ée]p[ée]t[ée].*|,\s*cr[ée]dit.*|\s+cr[ée]dit.*|$)/i);if(match)name=match[1].replace(/[.,;:]+$/,"").trim();}
  name=cleanTechniqueTitle(name);
- if(!name&&stem&&!/^(video|vid|clip|export|fiche|document|scan|img|image|whatsapp|telegram)(\s*\d+)?$/i.test(stem))name=stem;
+
  const chinese=cleanValue("chinese"),pinyin=cleanValue("pinyin");
  const difficultyRaw=cleanValue("difficulty"),difficultyNorm=norm(difficultyRaw);
  let difficulty="";
