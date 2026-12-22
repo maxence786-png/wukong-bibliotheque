@@ -27,7 +27,7 @@
       <button class="nav-link" data-view="add"><span>＋</span> Ajouter une technique</button>
       <div class="sidebar-bottom">
         <div class="sync-state"><i></i><span id="connectionText">Vérification de la connexion…</span></div>
-        <div class="profile"><div class="avatar">W</div><span><b>Espace instructeur</b><small>Version 9.4 · Import PDF + vidéo</small></span></div>
+        <div class="profile"><div class="avatar">W</div><span><b>Espace instructeur</b><small>Version 10.0 · Contrôle intelligent</small></span></div>
       </div>
     </aside>
 
@@ -143,11 +143,11 @@
       <section class="view" id="controlView">
         <div class="page-heading"><div class="eyebrow">QUALITÉ DE LA BIBLIOTHÈQUE</div><h1>Centre de contrôle</h1><p>Retrouve ici les vérifications et les corrections proposées pour garder une bibliothèque technique claire et cohérente. Rien n'est modifié sans ta validation.</p></div>
         <div class="control-intro"><div><b>Modèle Gemini actif</b><span id="controlModelLabel">Gemini 3.5 Flash-Lite · Rapide</span></div><button class="secondary-btn" id="controlSettingsBtn">Paramètres IA</button></div>
-        <div class="title-repair-card"><div class="eyebrow">CONTRÔLE GÉNÉRAL · SANS IA</div><h2>Fiches incomplètes</h2><p>Repère les fiches sans titre exploitable, catégorie, description ou étapes techniques. Cette vérification reste locale et ne transmet aucun document.</p><div class="title-repair-actions"><button class="secondary-btn" id="scanQualityBtn">Vérifier la bibliothèque</button></div><div id="qualityProgress" class="title-repair-progress" aria-live="polite"></div><div id="qualityList" class="title-repair-list"></div></div>
+        <div class="title-repair-card"><div class="eyebrow">CONTRÔLE GÉNÉRAL · SANS IA</div><h2>Fiches à améliorer</h2><p>Repère les informations manquantes. Chaque résultat est cliquable : tu peux ouvrir directement la fiche et corriger ses informations. Ce contrôle reste local et ne transmet aucun document.</p><div class="title-repair-actions"><button class="secondary-btn" id="scanQualityBtn">Analyser les fiches</button></div><div id="qualityProgress" class="title-repair-progress" aria-live="polite"></div><div id="qualityList" class="title-repair-list"></div></div>
         <div class="title-repair-card">
           <div class="eyebrow">ENTRETIEN DE LA BIBLIOTHÈQUE</div>
           <h2>Vérifier et corriger les titres</h2>
-          <p>Gemini compare le titre actuel au contenu du PDF associé, sans analyser les vidéos. Les suggestions sont affichées pour validation ; aucune fiche n’est modifiée automatiquement.</p>
+          <p>Gemini examine les informations écrites de la fiche (description, étapes, objectifs, mots-clés et PDF associé s’il existe), sans analyser les vidéos. Les suggestions restent soumises à ta validation.</p>
           <div class="title-repair-actions"><button class="primary-btn" id="applyTitlesBtn" disabled>Valider les titres sélectionnés</button></div><div class="repair-job-controls"><button type="button" class="secondary-btn" id="scanTitlesBtn">Démarrer / reprendre</button><button type="button" class="secondary-btn" id="pauseTitlesBtn" disabled>Pause</button><button type="button" class="secondary-btn" id="stopTitlesBtn" disabled>Arrêter</button><button type="button" class="text-btn" id="resetTitlesBtn">Réinitialiser</button></div>
           <div id="titleRepairProgress" class="title-repair-progress" aria-live="polite"></div>
           <div id="titleRepairList" class="title-repair-list"></div>
@@ -156,7 +156,7 @@
         <div class="title-repair-card">
           <div class="eyebrow">CLASSEMENT DE LA BIBLIOTHÈQUE</div>
           <h2>Classer automatiquement les exercices</h2>
-          <p>Gemini lit les PDF ou le texte source des fiches dont la catégorie est « À déterminer » et propose une famille parmi les 12 catégories Wukong. Les propositions restent vérifiables avant application.</p>
+          <p>Gemini utilise les informations écrites disponibles (description, étapes, objectifs, mots-clés et PDF associé s’il existe) pour proposer une famille parmi les 12 catégories Wukong. Les vidéos ne sont jamais analysées. Les propositions restent vérifiables avant application.</p>
           <div class="title-repair-actions"><button class="primary-btn" id="applyCategoriesBtn" disabled>Valider les catégories sélectionnées</button></div><div class="repair-job-controls"><button type="button" class="secondary-btn" id="scanCategoriesBtn">Démarrer / reprendre</button><button type="button" class="secondary-btn" id="pauseCategoriesBtn" disabled>Pause</button><button type="button" class="secondary-btn" id="stopCategoriesBtn" disabled>Arrêter</button><button type="button" class="text-btn" id="resetCategoriesBtn">Réinitialiser</button></div>
           <div id="categoryRepairProgress" class="title-repair-progress" aria-live="polite"></div>
           <div id="categoryRepairList" class="title-repair-list"></div>
