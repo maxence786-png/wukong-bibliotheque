@@ -29,7 +29,7 @@ async function renderLibrary(){const items=await allTech();const q=$("#searchInp
 async function renderFavorites(){const items=(await allTech()).filter(t=>t.favorite);$("#favoritesGrid").innerHTML=items.length?items.map(card).join(""):'<div class="empty"><b>Aucun favori pour le moment.</b>Utilise l’étoile sur une fiche pour la retrouver ici.</div>';}
 async function editTechnique(id){
  const t=(await allTech()).find(x=>x.id===id);if(!t)return;go("add");const f=$("#techForm");f.dataset.editId=id;
- for(const key of ["name","chinese","pinyin","category","difficulty","description","steps","sourceUrl","sourceFederation","sourceGrade","sourceDocument","sourcePage"]){const field=f.elements.namedItem(key);if(field)field.value=t[key]??"";}
+ for(const key of ["name","chinese","pinyin","category","difficulty","description","steps","objectives","technicalCues","commonMistakes","equipment","sourceUrl","sourceFederation","sourceGrade","sourceDocument","sourcePage"]){const field=f.elements.namedItem(key);if(field)field.value=t[key]??"";}
  f.elements.tags.value=(t.tags||[]).join(", ");$("#analysisFeedback").textContent="Modification de la fiche. Les médias existants sont conservés ; les nouveaux fichiers seront ajoutés.";$("#pasteSourceText").value="";f.scrollIntoView({behavior:"smooth",block:"start"});
 }
 async function openDetail(id){const t=(await allTech()).find(x=>x.id===id);if(!t)return;go("detail");const media=(t.media||[]).map((m,i)=>{const url=URL.createObjectURL(m.blob);return `<div class="media-item">${m.type.startsWith("video/")?`<video controls preload="metadata" src="${url}"></video>`:`<img src="${url}" alt="Média ${i+1}" loading="lazy">`}<small>${escapeHTML(m.name)}</small></div>`;}).join("");$("#detailContent").innerHTML=`<div class="detail-head"><div class="eyebrow">${escapeHTML(t.category)} · ${escapeHTML(t.difficulty)}</div><h1>${escapeHTML(t.name)}</h1><div class="pinyin">${escapeHTML(t.chinese||"")}${t.chinese&&t.pinyin?" · ":""}${escapeHTML(t.pinyin||"")}</div><p>${escapeHTML(t.description||"Aucune description renseignée.")}</p><div class="detail-tags">${(t.tags||[]).map(x=>`<span class="tag">${escapeHTML(x)}</span>`).join("")}</div></div><div class="detail-panel"><h3>Déroulement et consignes</h3><p>${escapeHTML(t.steps||"Aucune étape renseignée. Tu peux compléter cette fiche ultérieurement.")}</p></div><div class="detail-panel"><h3>Médias enregistrés sur cet appareil (${t.media?.length||0})</h3>${media?`<div class="media-list">${media}</div>`:'<p>Aucun fichier local. Ajoute une vidéo ou une photo pour la conserver hors ligne.</p>'}</div><div class="detail-panel"><h3>Source originale</h3>${t.sourceUrl?`<a class="source-link" href="${escapeHTML(t.sourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHTML(t.sourceUrl)}</a>`:"<p>Aucune source externe renseignée.</p>"}${t.sourceFederation||t.sourceDocumentTitle?`<div class="source-reference"><b>Référence documentaire</b><br>${escapeHTML(t.sourceFederation||"")} · ${escapeHTML(t.sourceDocumentTitle||"")}<br>${escapeHTML(t.sourceGrade||"")}${t.sourcePage?` · page ${escapeHTML(t.sourcePage)}`:""}</div>`:""}</div><div class="form-actions"><button class="secondary-btn" id="deleteBtn">Supprimer la fiche</button><button class="secondary-btn" id="editDetail">Modifier la fiche</button><button class="primary-btn" id="favoriteDetail">${t.favorite?"Retirer des favoris":"Ajouter aux favoris"}</button></div>`;$("#deleteBtn").onclick=async()=>{if(confirm("Supprimer cette fiche et ses médias locaux ?")){await deleteTech(id);toast("Fiche supprimée");go("library");}};$("#editDetail").onclick=()=>editTechnique(id);$("#favoriteDetail").onclick=async()=>{t.favorite=!t.favorite;await saveTech(t);openDetail(id);};}
@@ -42,7 +42,7 @@ async function handleSubmit(e){
  if(duplicate&&!confirm("Une fiche de même nom existe déjà dans cette catégorie (« "+duplicate.name+" »). Enregistrer malgré tout ?"))return;
  const selectedDoc=(await allDocs()).find(d=>d.id===fd.get("sourceDocument"));
  const media=[...(existing?.media||[]),...[...f.elements.media.files].map(file=>({name:file.name,type:file.type,blob:file}))];
- const record={...(existing||{}),id:editId||crypto.randomUUID(),name,chinese:String(fd.get("chinese")||"").trim(),pinyin:String(fd.get("pinyin")||"").trim(),category,difficulty:fd.get("difficulty"),description:String(fd.get("description")||"").trim(),steps:String(fd.get("steps")||"").trim(),tags:String(fd.get("tags")||"").split(",").map(x=>x.trim()).filter(Boolean),sourceUrl:String(fd.get("sourceUrl")||"").trim(),sourceFederation:fd.get("sourceFederation"),sourceGrade:String(fd.get("sourceGrade")||"").trim(),sourceDocument:fd.get("sourceDocument"),sourceDocumentTitle:selectedDoc?.title||"",sourcePage:String(fd.get("sourcePage")||"").trim(),media,favorite:existing?.favorite||false,createdAt:existing?.createdAt||Date.now(),updatedAt:Date.now(),syncStatus:existing?.syncStatus||"local-only"};
+ const record={...(existing||{}),id:editId||crypto.randomUUID(),name,chinese:String(fd.get("chinese")||"").trim(),pinyin:String(fd.get("pinyin")||"").trim(),category,difficulty:fd.get("difficulty"),description:String(fd.get("description")||"").trim(),steps:String(fd.get("steps")||"").trim(),objectives:String(fd.get("objectives")||"").trim(),technicalCues:String(fd.get("technicalCues")||"").trim(),commonMistakes:String(fd.get("commonMistakes")||"").trim(),equipment:String(fd.get("equipment")||"").trim(),tags:String(fd.get("tags")||"").split(",").map(x=>x.trim()).filter(Boolean),sourceUrl:String(fd.get("sourceUrl")||"").trim(),sourceFederation:fd.get("sourceFederation"),sourceGrade:String(fd.get("sourceGrade")||"").trim(),sourceDocument:fd.get("sourceDocument"),sourceDocumentTitle:selectedDoc?.title||"",sourcePage:String(fd.get("sourcePage")||"").trim(),media,favorite:existing?.favorite||false,createdAt:existing?.createdAt||Date.now(),updatedAt:Date.now(),syncStatus:existing?.syncStatus||"local-only"};
  await saveTech(record);f.reset();delete f.dataset.editId;toast(existing?"Fiche mise à jour":"Fiche enregistrée sur cet appareil");go("library");
 }
 
@@ -68,22 +68,62 @@ async function attachDocumentFile(id,file){if(!file)return;if(file.type!=="appli
 async function openDocument(id){const d=(await allDocs()).find(x=>x.id===id);if(!d?.file?.blob){toast("Importe d'abord le PDF sur cet appareil");return;}const url=URL.createObjectURL(d.file.blob);const view=$("#documentsList");view.innerHTML=`<div class="document-card" style="grid-column:1/-1"><button class="back-btn" id="backToDocs">← Retour aux documents</button><h3>${escapeHTML(d.title)}</h3><p>${escapeHTML(d.federation)} · ${escapeHTML(d.year)}</p><p><a class="pdf-open-link" href="${url}" target="_blank" rel="noopener">Ouvrir le PDF dans un nouvel onglet</a></p><iframe class="pdf-viewer" title="${escapeHTML(d.title)}" src="${url}"></iframe></div>`;$("#backToDocs").onclick=renderDocuments;}
 async function addNewDocument(){const title=$("#newDocTitle").value.trim(),file=$("#newDocFile").files[0];if(!title||!file){toast("Renseigne un titre et sélectionne un PDF");return;}const d={id:crypto.randomUUID(),title,federation:$("#newDocFederation").value,discipline:$("#newDocDiscipline").value.trim(),year:$("#newDocYear").value.trim(),pages:null,summary:"Document ajouté par l'instructeur.",file:{name:file.name,type:file.type||"application/pdf",blob:file},createdAt:Date.now()};await saveDoc(d);$("#newDocTitle").value=$("#newDocDiscipline").value=$("#newDocYear").value=$("#newDocFile").value="";toast("Document ajouté");renderDocuments();}
 
-function parseBatchText(raw,filename){
- const text=String(raw||"").replace(/\r/g,"").replace(/[ \t]+/g," ").trim(),lines=text.split(/\n/).map(x=>x.trim()).filter(Boolean);
- const norm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
- const labels={name:["nom de la technique","nom","technique","intitule","titre"],description:["description","definition","principe","presentation"],steps:["etapes","deroulement","execution","methode","consignes"],objectives:["objectifs","objectif","application martiale","applications martiales","but"],technicalCues:["points cles","cles techniques","reperes techniques","conseils techniques","consignes techniques"],commonMistakes:["erreurs frequentes","erreurs","corrections","points de vigilance"],equipment:["materiel","equipement"],chinese:["nom chinois","chinois","caracteres chinois","caracteres"],pinyin:["pinyin","romanisation"],difficulty:["difficulte","niveau technique","niveau"],category:["categorie","famille","discipline"]};
- const value=(line,group)=>{const index=line.search(/[:：–—-]/);if(index<0)return null;const head=norm(line.slice(0,index).trim());if(group.some(label=>norm(label)===head))return line.slice(index+1).trim();return null;};
- const labelKey=line=>{for(const [key,group] of Object.entries(labels)){const v=value(line,group);if(v!==null)return {key,value:v};}return null;};
- const get=key=>{for(const line of lines){const hit=labelKey(line);if(hit?.key===key&&hit.value)return hit.value;}return "";};
- const isHead=line=>Object.values(labels).some(g=>g.some(l=>norm(line).replace(/[:：–—-]+$/,"").trim()===norm(l)));
- const section=key=>{const start=lines.findIndex(line=>labels[key].some(l=>norm(line).replace(/[:：–—-]+$/,"").trim()===norm(l)));if(start<0)return "";const out=[];for(let i=start+1;i<lines.length;i++){if(isHead(lines[i]))break;const hit=labelKey(lines[i]);if(hit){if(hit.key!==key)break;if(hit.value)out.push(hit.value);continue;}out.push(lines[i]);}return out.join("\n").trim();};
- const first=lines.find(x=>x.length>2&&!/^(page\s+\d+|sommaire|table des matieres|federation|ffk|ffaemc|reglement|uv\s*\d)/i.test(x));
- const description=get("description")||section("description"),steps=get("steps")||section("steps"),objectives=get("objectives")||section("objectives"),technicalCues=get("technicalCues")||section("technicalCues"),commonMistakes=get("commonMistakes")||section("commonMistakes"),equipment=get("equipment")||section("equipment");
- const chinese=get("chinese"),pinyin=get("pinyin"),difficulty=get("difficulty");let category=get("category")||"";
- const all=norm(text+" "+filename);
- if(!category){category="Fondamentaux";if(/projection|balayage|chute|desequilibr|fauchage/.test(all))category="Projections";else if(/cle articulaire|cle de bras|clef|articulation|chin.?na|saisie/.test(all))category="Clés articulaires";else if(/taolu|forme codifiee|enchaînement/.test(all))category="Taolu";else if(/baton|sabre|epee|arme|gun\b/.test(all))category="Armes traditionnelles";else if(/gong fang|fang fa|self defense|attaque|defense|sanshou|combat/.test(all))category="Applications martiales";else if(/souplesse|etirement/.test(all))category="Souplesse";else if(/mobilite/.test(all))category="Mobilité";else if(/echauffement/.test(all))category="Échauffement";else if(/preparation physique|renforcement|endurance/.test(all))category="Préparation physique";}
- const name=get("name")||first||batchStem(filename),hasMartial=!!(description||steps||objectives||technicalCues||commonMistakes||/kung.?fu|wushu|martial|taolu|sanshou|projection|cle articulaire/.test(all));
- return {name,category,difficulty,description,steps,objectives,technicalCues,commonMistakes,equipment,chinese,pinyin,text,hasMartial};
+function parseBatchText(raw,filename=""){
+ const source=String(raw||"").replace(/\r/g,"").replace(/[\u00a0\t]+/g," ").trim();
+ const lines=source.split("\n").map(x=>x.trim()).filter(Boolean);
+ const norm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[’']/g," ").replace(/[^a-z0-9\u3400-\u9fff]+/g," ").replace(/\s+/g," ").trim();
+ const labels={
+  name:["nom de la technique","nom francais","nom français","intitule de la technique","intitulé de la technique","technique","nom","intitule","intitulé","titre de la technique"],
+  chinese:["nom chinois","nom en chinois","caracteres chinois","caractères chinois","ecriture chinoise","écriture chinoise","chinois"],
+  pinyin:["pinyin","romanisation","transcription pinyin"],
+  category:["categorie","catégorie","categorie principale","catégorie principale","famille technique","famille","type de technique"],
+  difficulty:["difficulte","difficulté","niveau technique","niveau de difficulte","niveau de difficulté"],
+  description:["description","definition","définition","presentation","présentation","principe","role technique","rôle technique"],
+  steps:["etapes","étapes","deroulement","déroulement","execution","exécution","deroule technique","déroulé technique","mise en oeuvre","mise en œuvre","progression","enchaînement","enchainement"],
+  objectives:["objectifs pedagogiques","objectifs pédagogiques","objectifs","objectif","but","application martiale","applications martiales","application","applications","finalite","finalité"],
+  technicalCues:["points cles","points clés","points techniques","cles techniques","clés techniques","reperes techniques","repères techniques","conseils techniques","consignes techniques","criteres de reussite","critères de réussite"],
+  commonMistakes:["erreurs frequentes","erreurs fréquentes","erreurs courantes","erreurs","corrections","fautes frequentes","fautes fréquentes","points de vigilance","points d attention","points d'attention"],
+  equipment:["materiel necessaire","matériel nécessaire","materiel","matériel","equipement","équipement","armes et materiel","armes et matériel"]
+ };
+ const aliases={};for(const [key,arr] of Object.entries(labels))for(const alias of arr)aliases[norm(alias)]=key;
+ const parseHead=line=>{
+  const clean=line.replace(/^\s*(?:[-*•▪◦]+|\d+[.)-])\s*/,"").trim();
+  const m=clean.match(/^(.{2,65}?)(?:\s*[:：–—]\s*|\s{2,})(.*)$/);
+  if(m){const key=aliases[norm(m[1])];if(key)return {key,value:m[2].trim()};}
+  const key=aliases[norm(clean.replace(/[:：–—]+$/,""))];return key?{key,value:""}:null;
+ };
+ const fields={};let current=null;
+ for(const line of lines){
+  const hit=parseHead(line);
+  if(hit){current=hit.key;if(hit.value)fields[current]=fields[current]?[fields[current],hit.value].join("\n"):hit.value;else if(fields[current]===undefined)fields[current]="";continue;}
+  if(current){const value=line.replace(/^\s*(?:[-*•▪◦]+|\d+[.)-])\s*/,"").trim();if(value)fields[current]=fields[current]?[fields[current],value].join("\n"):value;}
+ }
+ const cleanValue=k=>String(fields[k]||"").trim();
+ let name=cleanValue("name");
+ const stem=String(filename||"").split(/[\\/]/).pop().replace(/\.[^.]+$/,"").replace(/[_-]+/g," ").trim();
+ if(!name&&stem&&!/^(video|vid|clip|export|fiche|document|scan|img|image|whatsapp|telegram)(\s*\d+)?$/i.test(stem))name=stem;
+ const chinese=cleanValue("chinese"),pinyin=cleanValue("pinyin");
+ const difficultyRaw=cleanValue("difficulty"),difficultyNorm=norm(difficultyRaw);
+ let difficulty="";
+ if(/\b(debutant|beginner|initiation)\b/.test(difficultyNorm))difficulty="Débutant";
+ else if(/\b(intermediaire|intermediate|moyen)\b/.test(difficultyNorm))difficulty="Intermédiaire";
+ else if(/\b(avance|advanced|expert)\b/.test(difficultyNorm))difficulty="Avancé";
+ let category=cleanValue("category"),categoryNorm=norm(category);
+ const known=["Combat","Projections","Clés articulaires","Taolu","Fondamentaux","Exercices techniques","Échauffement","Préparation physique","Souplesse","Mobilité","Applications martiales","Armes traditionnelles"];
+ category=known.find(c=>norm(c)===categoryNorm)||"";
+ const nameNorm=norm(name);
+ if(!category){
+  if(/projection|balayage|chute|desequilibr|fauchage/.test(nameNorm))category="Projections";
+  else if(/cle articulaire|cle de bras|clef|articulation|chin na|saisie/.test(nameNorm))category="Clés articulaires";
+  else if(/taolu|forme codifiee|encha[iî]nement/.test(nameNorm))category="Taolu";
+  else if(/baton|sabre|epee|arme|gun/.test(nameNorm))category="Armes traditionnelles";
+  else if(/gong fang|fang fa|self defense|attaque|defense|sanshou|combat/.test(nameNorm))category="Applications martiales";
+  else if(/souplesse|etirement/.test(nameNorm))category="Souplesse";
+  else if(/mobilite/.test(nameNorm))category="Mobilité";
+  else if(/echauffement/.test(nameNorm))category="Échauffement";
+  else if(/preparation physique|renforcement|endurance/.test(nameNorm))category="Préparation physique";
+ }
+ return {name,category,difficulty,description:cleanValue("description"),steps:cleanValue("steps"),objectives:cleanValue("objectives"),technicalCues:cleanValue("technicalCues"),commonMistakes:cleanValue("commonMistakes"),equipment:cleanValue("equipment"),chinese,pinyin,text:source,hasMartial:!!(cleanValue("name")||cleanValue("description")||cleanValue("steps")||cleanValue("objectives")||cleanValue("technicalCues")||cleanValue("commonMistakes")||cleanValue("equipment")||chinese||pinyin)};
 }
 function batchStem(n){return String(n).split(/[\\/]/).pop().replace(/\.[^.]+$/,"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();}
 function batchPathKey(file){return String(file.webkitRelativePath||file.name).replace(/\.[^.]+$/,"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\\/g,"/").replace(/[^a-z0-9/]+/g," ").replace(/\/+/g,"/").trim();}
@@ -104,13 +144,22 @@ async function extractPdfText(file){
  for(let n=1;n<=pdf.numPages;n++){const page=await pdf.getPage(n),content=await page.getTextContent(),rows=[];for(const item of content.items){if(!item.str||!item.str.trim())continue;const y=Math.round(item.transform[5]);let row=rows.find(r=>Math.abs(r.y-y)<=2);if(!row){row={y,parts:[]};rows.push(row);}row.parts.push({x:item.transform[4],text:item.str});}rows.sort((a,b)=>b.y-a.y);pages.push(rows.map(r=>r.parts.sort((a,b)=>a.x-b.x).map(p=>p.text).join(" ").replace(/\s+/g," ").trim()).filter(Boolean).join("\n"));}
  return pages.join("\n\n");
 }
-const PDF_MARTIAL_PROMPT="Lis uniquement le PDF de fiche technique fourni. Extrais les informations explicites d'une technique martiale et restitue un JSON avec name, category, difficulty, description, steps, objectives, technicalCues, commonMistakes, equipment, chinese, pinyin. N'invente aucune information : laisse les champs inconnus vides. Les champs steps, objectives, technicalCues, commonMistakes et equipment doivent être des tableaux. N'analyse ni ne demande de vidéo.";
+const PDF_MARTIAL_PROMPT="Tu es un assistant de structuration de fiches de kung-fu/wushu. Lis le PDF fourni et extrais uniquement les informations explicitement présentes pour UNE technique. Retourne un JSON strict avec les clés name, category, difficulty, description, steps, objectives, technicalCues, commonMistakes, equipment, chinese, pinyin. Règles impératives : ne déduis pas une information à partir du contexte général du document ; ne transforme pas un grade, un numéro d'UV, une fédération ou un titre de chapitre en nom de technique ; ne confonds jamais description (ce que la technique est) et steps (comment elle s'exécute), ni objectives (pourquoi/à quoi elle sert), technicalCues (points d'attention), commonMistakes (erreurs et corrections) et equipment (matériel). Conserve les formulations utiles et leur ordre. Les champs steps, objectives, technicalCues, commonMistakes et equipment sont des tableaux de chaînes. Les autres champs sont des chaînes. Si l'information n'est pas clairement présente, renvoie une chaîne vide ou un tableau vide. Ne traduis pas et n'invente pas de nom chinois ou de pinyin. Ne classe la catégorie que si elle est explicite. N'analyse ni ne demande de vidéo.";
 function parseAIJson(raw){let s=String(raw||"").replace(/^\s*\x60\x60\x60(?:json)?\s*/i,"").replace(/\s*\x60\x60\x60\s*$/,"").trim();const i=s.indexOf("{"),j=s.lastIndexOf("}");if(i<0||j<=i)throw Error("La réponse Gemini ne contient pas de JSON exploitable");return JSON.parse(s.slice(i,j+1));}
 function aiText(result){return result?.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("\n")||result?.output_text||"";}
 async function geminiUploadPdf(file,key){const init=await fetch("https://generativelanguage.googleapis.com/upload/v1beta/files?key="+encodeURIComponent(key),{method:"POST",headers:{"X-Goog-Upload-Protocol":"resumable","X-Goog-Upload-Command":"start","X-Goog-Upload-Header-Content-Length":String(file.size),"X-Goog-Upload-Header-Content-Type":"application/pdf","Content-Type":"application/json"},body:JSON.stringify({file:{display_name:file.name}})});if(!init.ok)throw Error("Gemini initialisation upload HTTP "+init.status);const url=init.headers.get("x-goog-upload-url");if(!url)throw Error("Adresse de transfert Gemini absente");const sent=await fetch(url,{method:"POST",headers:{"X-Goog-Upload-Offset":"0","X-Goog-Upload-Command":"upload, finalize","Content-Type":"application/pdf"},body:file});const body=await sent.json(),f=body.file||body;if(!sent.ok||!f.name||!f.uri)throw Error("Transfert PDF Gemini HTTP "+sent.status);let ready=f;for(let n=0;n<30&&ready.state!=="ACTIVE";n++){if(ready.state==="FAILED")throw Error("Gemini n’a pas réussi à traiter le PDF");await new Promise(r=>setTimeout(r,2000));const poll=await fetch("https://generativelanguage.googleapis.com/v1beta/"+ready.name+"?key="+encodeURIComponent(key)),meta=await poll.json();if(!poll.ok)throw Error("Statut PDF Gemini HTTP "+poll.status);ready=meta.file||meta;}if(ready.state!=="ACTIVE")throw Error("Délai dépassé pendant le traitement du PDF");return ready;}
 async function geminiDeletePdf(file,key){if(file?.name)try{await fetch("https://generativelanguage.googleapis.com/v1beta/"+file.name+"?key="+encodeURIComponent(key),{method:"DELETE"});}catch(e){console.warn("Suppression du PDF temporaire Gemini impossible",e);}}
 async function analyzePdfWithGemini(file,key){let uploaded=null;try{uploaded=await geminiUploadPdf(file,key);const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:[{text:PDF_MARTIAL_PROMPT},{fileData:{mimeType:"application/pdf",fileUri:uploaded.uri}}]}],generationConfig:{responseMimeType:"application/json",temperature:0.1}})});const body=await response.json();if(!response.ok)throw Error("Gemini HTTP "+response.status+" : "+(body.error?.message||"requête refusée"));return parseAIJson(aiText(body));}finally{await geminiDeletePdf(uploaded,key);}}
-function applyPdfAI(q,data){const field=v=>Array.isArray(v)?v.join("\n"):(v==null?"":String(v));q.aiResult=data;q.parsed={...q.parsed,...Object.fromEntries(["name","category","difficulty","description","steps","objectives","technicalCues","commonMistakes","equipment","chinese","pinyin"].filter(k=>data[k]!==undefined).map(k=>[k,field(data[k])])),hasMartial:true};}
+function applyPdfAI(q,data){
+ const toText=v=>Array.isArray(v)?v.filter(x=>x!=null&&String(x).trim()).map(String).join("\n"):v==null?"":String(v).trim();
+ const keys=["name","category","difficulty","description","steps","objectives","technicalCues","commonMistakes","equipment","chinese","pinyin"];
+ const next={...q.parsed};
+ for(const k of keys){const value=toText(data?.[k]);if(value)next[k]=value;}
+ const validCats=["Combat","Projections","Clés articulaires","Taolu","Fondamentaux","Exercices techniques","Échauffement","Préparation physique","Souplesse","Mobilité","Applications martiales","Armes traditionnelles"];
+ if(!validCats.includes(next.category))next.category=q.parsed.category||"";
+ if(!["Débutant","Intermédiaire","Avancé"].includes(next.difficulty))next.difficulty=q.parsed.difficulty||"";
+ q.aiResult=data;q.parsed={...next,hasMartial:true};
+}
 async function prepareBatch(){
  const files=[...($("#batchFiles").files||[]),...($("#batchFolder").files||[])],unique=[...new Map(files.map(file=>[(file.webkitRelativePath||file.name)+"|"+file.size+"|"+file.lastModified,file])).values()];
  const videos=unique.filter(file=>file.type.startsWith("video/")||/\.(mp4|mov|m4v|webm|avi|mkv|3gp)$/i.test(file.name)),pdfs=unique.filter(file=>file.type==="application/pdf"||/\.pdf$/i.test(file.name)),texts=unique.filter(file=>/\.(txt|md|json|csv|srt|vtt)$/i.test(file.name));
@@ -135,7 +184,7 @@ async function importBatch(){
  if(!confirm("Enregistrer "+chosen.length+" fiche(s) avec leurs vidéos et PDF associés ? Les vidéos ne seront pas analysées."))return;
  const existing=await allTech();let added=0,duplicates=0,errors=0;const btn=$("#importBatchBtn");btn.disabled=true;
  for(let i=0;i<chosen.length;i++){const q=chosen[i],row=$("#batchPreview").querySelector('[data-batch-row="'+q.id+'"]'),read=key=>row?.querySelector('[data-edit-'+key+'="'+q.id+'"]')?.value.trim()||q.parsed[key]||"";
-  const p={...q.parsed,name:read("name")||batchStem(q.video.name),category:row?.querySelector('[data-edit-category="'+q.id+'"]')?.value||q.parsed.category||"Fondamentaux",chinese:read("chinese"),pinyin:read("pinyin"),difficulty:read("difficulty")||"À déterminer",description:read("description"),steps:read("steps"),objectives:read("objectives"),technicalCues:read("technicalCues"),commonMistakes:read("commonMistakes"),equipment:read("equipment")};q.sourceUrl=row?.querySelector('[data-source-url="'+q.id+'"]')?.value.trim()||"";
+  const p={...q.parsed,name:read("name")||batchStem(q.video.name),category:row?.querySelector('[data-edit-category="'+q.id+'"]')?.value||q.parsed.category||"À déterminer",chinese:read("chinese"),pinyin:read("pinyin"),difficulty:read("difficulty")||"À déterminer",description:read("description"),steps:read("steps"),objectives:read("objectives"),technicalCues:read("technicalCues"),commonMistakes:read("commonMistakes"),equipment:read("equipment")};q.sourceUrl=row?.querySelector('[data-source-url="'+q.id+'"]')?.value.trim()||"";
   $("#batchProgress").textContent="Enregistrement "+(i+1)+"/"+chosen.length+" · "+q.video.name;
   try{if(q.pdfAmbiguous||q.textAmbiguous)throw Error("Association ambiguë : vérifie les fichiers.");const fingerprint=[q.video.name,q.video.size,q.video.lastModified].join("|");if(existing.some(t=>t.importFingerprint===fingerprint)){duplicates++;q.imported=true;const st=row?.querySelector('[data-batch-status="'+q.id+'"]');if(st)st.textContent="Ignoré : cette vidéo est déjà importée.";const ck=row?.querySelector('[data-batch="'+q.id+'"]');if(ck){ck.checked=false;ck.disabled=true;}continue;}
    const media=[{name:q.video.name,type:q.video.type||"video/mp4",blob:q.video,role:"video-original"}];if(q.pdf)media.push({name:q.pdf.name,type:"application/pdf",blob:q.pdf,role:"pdf-original"});if(q.descriptor)media.push({name:q.descriptor.name,type:q.descriptor.type||"text/plain",blob:q.descriptor,role:"source-descriptor"});
@@ -148,24 +197,15 @@ async function importBatch(){
 
 function analyzePastedText(){
  const raw=$("#pasteSourceText").value.trim();if(!raw){toast("Colle d'abord un texte à analyser");return;}
- const lines=raw.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
- const val=labels=>{const re=new RegExp("^(?:"+labels.join("|")+")\\\\s*[:：-]\\\\s*(.*)$","i");const line=lines.find(x=>re.test(x));return line?line.match(re)?.[1]?.trim():"";};
- const section=(labels,next)=>{const start=lines.findIndex(x=>new RegExp("^(?:"+labels.join("|")+")\\\\s*[:：-]?\\\\s*$","i").test(x));if(start<0)return "";const out=[];for(let i=start+1;i<lines.length;i++){if(new RegExp("^(?:"+next.join("|")+")\\\\s*[:：-]?\\\\s*$","i").test(lines[i]))break;out.push(lines[i]);}return out.join("\\n").trim();};
- const name=val(["nom","technique","intitulé","intitule"])||lines.find(x=>x.length>2&&!/^(uv|examen|règlement|reglement|page|fédération|federation)/i.test(x))||"";
- const description=val(["description","définition","definition","principe"])||section(["description","définition","definition","principe"],["étapes","etapes","déroulement","deroulement","consignes","objectifs","erreurs","corrections","matériel","materiel"]);
- const steps=val(["étapes","etapes","déroulement","deroulement","consignes","exécution","execution"])||section(["étapes","etapes","déroulement","deroulement","consignes","exécution","execution"],["objectifs","points clés","points cles","erreurs","corrections","matériel","materiel","description"]);
- const chinese=val(["nom chinois","chinois","caractères","caracteres"]),pinyin=val(["pinyin","romanisation"]),grade=val(["grade","niveau","duan","dan"]),page=val(["page"]),difficulty=val(["difficulté","difficulte","niveau technique"]);
- const objectives=val(["objectifs","objectif"])||section(["objectifs","objectif"],["points clés","points cles","erreurs","corrections","matériel","materiel","description","étapes","etapes"]);
- const cues=val(["points clés","points cles","consignes techniques","repères techniques","reperes techniques"]);
- const mistakes=val(["erreurs fréquentes","erreurs frequentes","erreurs","corrections"]),equipment=val(["matériel","materiel","équipement","equipement"]);
- const all=raw.toLowerCase();let category="Fondamentaux";
- if(/projection|balayage|chute|déséquilibr|deséquilibr/.test(all))category="Projections";else if(/clé|clef|articulation|chin.?na|saisie/.test(all))category="Clés articulaires";else if(/taolu|forme codifiée|enchaînement/.test(all))category="Taolu";else if(/bâton|sabre|épée|arme|gun\\b/.test(all))category="Armes traditionnelles";else if(/gong fang|fang fa|self défense|self defense|attaque|défense|defense|sanshou/.test(all))category="Applications martiales";else if(/souplesse|étirement/.test(all))category="Souplesse";else if(/mobilité|mobilite/.test(all))category="Mobilité";else if(/échauffement|echauffement/.test(all))category="Échauffement";else if(/préparation physique|preparation physique|renforcement|endurance/.test(all))category="Préparation physique";
- const set=(selector,value)=>{if(value)$(selector).value=value;};
- set("[name=name]",name);set("[name=chinese]",chinese);set("[name=pinyin]",pinyin);set("[name=description]",description);set("[name=steps]",steps);set("[name=sourceGrade]",grade);set("[name=sourcePage]",page);set("[name=category]",category);
- if(["Débutant","Intermédiaire","Avancé"].includes(difficulty))set("[name=difficulty]",difficulty);
- const extras=[objectives&&"Objectifs : "+objectives,cues&&"Points clés : "+cues,mistakes&&"Erreurs/corrections : "+mistakes,equipment&&"Matériel : "+equipment].filter(Boolean);
- $("#analysisFeedback").textContent="Informations repérées : "+[name&&"nom",description&&"description",steps&&"étapes",objectives&&"objectifs",cues&&"points clés",mistakes&&"erreurs/corrections",equipment&&"matériel"].filter(Boolean).join(", ")+". "+(extras.length?"À reporter dans les notes ou champs complémentaires : "+extras.join(" | "):"Les champs absents restent inchangés. Vérifie le résultat avant l'enregistrement.");
- toast("Analyse terminée : vérifie les champs");
+ const p=parseBatchText(raw,"");
+ const set=(selector,value)=>{const el=$(selector);if(el&&value)el.value=value;};
+ const mapped=["name","chinese","pinyin","category","difficulty","description","steps","objectives","technicalCues","commonMistakes","equipment"];
+ for(const key of mapped){if(p[key])set('[name="'+key+'"]',p[key]);}
+ const found=mapped.filter(k=>!!p[k]);
+ $("#analysisFeedback").textContent=found.length
+  ?"Champs explicitement repérés : "+found.map(k=>({name:"nom",chinese:"nom chinois",pinyin:"pinyin",category:"catégorie",difficulty:"difficulté",description:"description",steps:"étapes",objectives:"objectifs / applications",technicalCues:"points techniques",commonMistakes:"erreurs / corrections",equipment:"matériel"}[k])).join(", ")+". Les informations non repérées restent inchangées."
+  :"Aucun champ clairement identifiable. Le texte n'a pas été réparti automatiquement ; complète les champs manuellement.";
+ toast(found.length+" champ(s) repéré(s) — vérifie avant validation");
 }
 async function renderStorage(){const items=await allTech(),docs=await allDocs();let bytes=0;items.forEach(t=>(t.media||[]).forEach(m=>bytes+=m.blob?.size||0));docs.forEach(d=>bytes+=d.file?.blob?.size||0);$("#storageCount").textContent=`${items.length} fiche(s) · ${docs.filter(d=>d.file?.blob).length} PDF importé(s) · ${formatBytes(bytes)} au total`;$("#storageText").textContent="Fiches, documents et médias sont conservés dans le stockage local de ce navigateur. Les données ne sont pas encore synchronisées entre instructeurs.";}
 function formatBytes(n){if(n<1024)return n+" o";if(n<1048576)return (n/1024).toFixed(1)+" Ko";return (n/1048576).toFixed(1)+" Mo";}
