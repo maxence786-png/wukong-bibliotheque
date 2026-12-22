@@ -318,29 +318,30 @@ function techniqueContextText(t){
  const fields=[["Titre actuel",t.name],["Catégorie",t.category],["Nom chinois",t.chinese],["Pinyin",t.pinyin],["Description",t.description],["Déroulement",t.steps],["Objectifs / applications",t.objectives],["Points techniques",t.technicalCues],["Erreurs / corrections",t.commonMistakes],["Matériel",t.equipment],["Mots-clés",Array.isArray(t.tags)?t.tags.join(", "):""],["Texte PDF extrait",t.pdfExtractedText],["Texte source",t.sourceDescriptorText],["Noms des documents associés",(t.media||[]).map(m=>m.name).filter(Boolean).join(" ; ")]];
  return fields.filter(x=>String(x[1]||"").trim()).map(x=>x[0]+" : "+String(x[1]).trim()).join("\n").slice(0,24000);
 }
+function techniqueEvidenceText(t){
+ return [t.chinese,t.pinyin,t.description,t.steps,t.objectives,t.technicalCues,t.commonMistakes,t.equipment,Array.isArray(t.tags)?t.tags.join(" "):"",t.pdfExtractedText,t.sourceDescriptorText].map(x=>String(x||"").trim()).filter(Boolean).join("\n").slice(0,24000);
+}
 async function reviewTechniqueTitle(t,key){
- const context=techniqueContextText(t),pdfMedia=(t.media||[]).find(m=>(m.type||"").toLowerCase().includes("pdf")||/\.pdf$/i.test(m.name||""));
- let parts=[{text:TITLE_REVIEW_PROMPT+"\nFiche à examiner :\n"+context+"\nPropose un titre seulement si les informations écrites permettent d'identifier clairement la technique. Ne t'appuie jamais sur la vidéo."}],uploaded=null;
+ const context=techniqueContextText(t),evidence=techniqueEvidenceText(t),pdfMedia=(t.media||[]).find(m=>(m.type||"").toLowerCase().includes("pdf")||/\.pdf$/i.test(m.name||""));
+ let parts=[{text:TITLE_REVIEW_PROMPT+"\nFiche à examiner :\n"+context+"\nInformations techniques disponibles :\n"+evidence+"\nUtilise la description, les étapes, les objectifs, les noms chinois/pinyin et les mots-clés s’ils existent. Ne t’appuie jamais sur la vidéo."}],uploaded=null;
  try{
-  if(!context.replace(/Titre actuel :[^\n]*/,"").trim()&&pdfMedia?.blob){
+  if(!evidence&&pdfMedia?.blob){
    uploaded=await geminiUploadPdf(restoreFile(pdfMedia.blob),key);
    parts=[{text:TITLE_REVIEW_PROMPT+"\nFiche actuelle : "+String(t.name||"(sans titre)")+"\nVérifie le titre à partir du PDF joint. Ne t'appuie jamais sur la vidéo."},{fileData:{mimeType:"application/pdf",fileUri:uploaded.uri}}];
-  }else if(!context||context.length<20){return {skip:true,reason:"La fiche ne contient pas assez d'informations écrites pour identifier la technique."};}
+  }else if(!evidence){return {skip:true,reason:"Aucune description, étape, information technique ou PDF disponible."};}
   const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+getGeminiModel()+":generateContent?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:"application/json",temperature:0.1}})});
   const body=await response.json();if(!response.ok)throw Error("Gemini HTTP "+response.status+" : "+(body.error?.message||"requête refusée"));
   return parseAIJson(aiText(body));
  }finally{await geminiDeletePdf(uploaded,key);}
 }
-
-const CATEGORY_REVIEW_PROMPT="Tu classes des techniques d'arts martiaux pour une bibliothèque de kung-fu. Choisis UNE SEULE catégorie parmi cette liste fermée, sans en créer : Combat (attaques, défenses, esquives, échanges de combat) ; Projections (déséquilibres, balayages, fauchages, amenées au sol, chutes provoquées) ; Clés articulaires (contrôles et contraintes articulaires : poignets, coudes, épaules) ; Taolu (formes, tao, enchaînements codifiés) ; Fondamentaux (postures, déplacements de base, poings, jambes, blocages isolés) ; Exercices techniques (coordination, répétitions, drills techniques sans famille dominante) ; Échauffement (activation et préparation avant pratique) ; Préparation physique (force, endurance, puissance, cardio) ; Souplesse (étirements et développement des amplitudes) ; Mobilité (mobilisation articulaire et contrôle actif des amplitudes) ; Applications martiales (mise en application d'une technique, travail à deux, scénarios) ; Armes traditionnelles (techniques avec bâton, sabre, épée ou autre arme traditionnelle). Classe le geste réellement décrit, pas les mots accessoires du document. Si plusieurs familles sont évoquées, choisis celle qui correspond à l'objectif principal de l'exercice. N'invente pas : si le document ne permet pas de trancher, renvoie category vide et confidence low. Réponds en JSON strict : category, confidence (high, medium, low), reason. ";
 async function classifyTechniqueCategory(t,key){
- const context=techniqueContextText(t),pdfMedia=(t.media||[]).find(m=>(m.type||"").toLowerCase().includes("pdf")||/\.pdf$/i.test(m.name||""));
- let parts=[{text:CATEGORY_REVIEW_PROMPT+"\nClasse cette fiche à partir des informations écrites disponibles :\n"+context+"\nN'analyse pas la vidéo. Si les informations ne suffisent pas, renvoie une catégorie vide."}],uploaded=null;
+ const context=techniqueContextText(t),evidence=techniqueEvidenceText(t),pdfMedia=(t.media||[]).find(m=>(m.type||"").toLowerCase().includes("pdf")||/\.pdf$/i.test(m.name||""));
+ let parts=[{text:CATEGORY_REVIEW_PROMPT+"\nClasse cette fiche à partir des informations écrites disponibles :\n"+context+"\nInformations techniques :\n"+evidence+"\nUtilise en priorité la description, les étapes, les objectifs et les mots-clés. N'analyse pas la vidéo. Si les informations ne suffisent pas, renvoie une catégorie vide."}],uploaded=null;
  try{
-  if(!context&&pdfMedia?.blob){
+  if(!evidence&&pdfMedia?.blob){
    uploaded=await geminiUploadPdf(restoreFile(pdfMedia.blob),key);
    parts=[{text:CATEGORY_REVIEW_PROMPT+"\nClasse le contenu du PDF joint. N'analyse pas la vidéo."},{fileData:{mimeType:"application/pdf",fileUri:uploaded.uri}}];
-  }else if(!context||context.length<12){return {skip:true,reason:"Aucune information écrite exploitable pour classer cette fiche."};}
+  }else if(!evidence){return {skip:true,reason:"Aucune description, étape, information technique ou PDF disponible."};}
   const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+getGeminiModel()+":generateContent?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:"application/json",temperature:0.1}})});
   const body=await response.json();if(!response.ok)throw Error("Gemini HTTP "+response.status+" : "+(body.error?.message||"requête refusée"));
   return parseAIJson(aiText(body));
