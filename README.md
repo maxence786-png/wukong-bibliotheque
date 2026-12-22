@@ -5,7 +5,7 @@
 - Les clés API sont saisies dans l'application et conservées dans le stockage local du navigateur ; elles ne sont jamais intégrées au dépôt GitHub.
 - Analyse directe depuis le navigateur : aucun Worker ou hébergeur intermédiaire n'est requis.
 - Les fichiers vidéo et PDF sont envoyés au fournisseur sélectionné pour l'analyse ; les copies temporaires sont supprimées via l'API lorsque cela est possible.
-- En mode comparaison, Gemini sert de préremplissage principal et les deux réponses structurées sont conservées dans la fiche importée.
+- En mode comparaison, Gemini sert de préremplissage principal ; un panneau affiche les deux réponses côte à côte avant import et les résultats sont conservés dans la fiche importée.
 - Les champs restent à vérifier par l'instructeur avant validation.
 
 ## Limites et sécurité
