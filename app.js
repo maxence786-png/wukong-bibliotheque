@@ -158,7 +158,7 @@ function applyPdfAI(q,data){
  const validCats=["Combat","Projections","Clés articulaires","Taolu","Fondamentaux","Exercices techniques","Échauffement","Préparation physique","Souplesse","Mobilité","Applications martiales","Armes traditionnelles"];
  if(!validCats.includes(next.category))next.category=q.parsed.category||"";
  if(!["Débutant","Intermédiaire","Avancé"].includes(next.difficulty))next.difficulty=q.parsed.difficulty||"";
- q.aiResult=data;q.parsed={...next,hasMartial:true};
+ q.aiResult=data;q.parsed={...next,hasMartial:!!(next.name||next.description||next.steps||next.objectives||next.technicalCues||next.commonMistakes||next.equipment||next.chinese||next.pinyin)};
 }
 async function prepareBatch(){
  const files=[...($("#batchFiles").files||[]),...($("#batchFolder").files||[])],unique=[...new Map(files.map(file=>[(file.webkitRelativePath||file.name)+"|"+file.size+"|"+file.lastModified,file])).values()];
@@ -183,8 +183,8 @@ async function importBatch(){
  const chosen=batchQueue.filter(q=>!q.imported&&$("#batchPreview").querySelector('[data-batch="'+q.id+'"]')?.checked);if(!chosen.length){toast("Aucun élément restant sélectionné");return;}
  if(!confirm("Enregistrer "+chosen.length+" fiche(s) avec leurs vidéos et PDF associés ? Les vidéos ne seront pas analysées."))return;
  const existing=await allTech();let added=0,duplicates=0,errors=0;const btn=$("#importBatchBtn");btn.disabled=true;
- for(let i=0;i<chosen.length;i++){const q=chosen[i],row=$("#batchPreview").querySelector('[data-batch-row="'+q.id+'"]'),read=key=>row?.querySelector('[data-edit-'+key+'="'+q.id+'"]')?.value.trim()||q.parsed[key]||"";
-  const p={...q.parsed,name:read("name")||batchStem(q.video.name),category:row?.querySelector('[data-edit-category="'+q.id+'"]')?.value||q.parsed.category||"À déterminer",chinese:read("chinese"),pinyin:read("pinyin"),difficulty:read("difficulty")||"À déterminer",description:read("description"),steps:read("steps"),objectives:read("objectives"),technicalCues:read("technicalCues"),commonMistakes:read("commonMistakes"),equipment:read("equipment")};q.sourceUrl=row?.querySelector('[data-source-url="'+q.id+'"]')?.value.trim()||"";
+ for(let i=0;i<chosen.length;i++){const q=chosen[i],row=$("#batchPreview").querySelector('[data-batch-row="'+q.id+'"]'),read=key=>{const el=row?.querySelector('[data-edit-'+key+'="'+q.id+'"]');return el?el.value.trim():(q.parsed[key]||"");};
+  const categoryEl=row?.querySelector('[data-edit-category="'+q.id+'"]');const p={...q.parsed,name:read("name")||batchStem(q.video.name),category:categoryEl?(categoryEl.value||"À déterminer"):(q.parsed.category||"À déterminer"),chinese:read("chinese"),pinyin:read("pinyin"),difficulty:read("difficulty")||"À déterminer",description:read("description"),steps:read("steps"),objectives:read("objectives"),technicalCues:read("technicalCues"),commonMistakes:read("commonMistakes"),equipment:read("equipment")};q.sourceUrl=row?.querySelector('[data-source-url="'+q.id+'"]')?.value.trim()||"";
   $("#batchProgress").textContent="Enregistrement "+(i+1)+"/"+chosen.length+" · "+q.video.name;
   try{if(q.pdfAmbiguous||q.textAmbiguous)throw Error("Association ambiguë : vérifie les fichiers.");const fingerprint=[q.video.name,q.video.size,q.video.lastModified].join("|");if(existing.some(t=>t.importFingerprint===fingerprint)){duplicates++;q.imported=true;const st=row?.querySelector('[data-batch-status="'+q.id+'"]');if(st)st.textContent="Ignoré : cette vidéo est déjà importée.";const ck=row?.querySelector('[data-batch="'+q.id+'"]');if(ck){ck.checked=false;ck.disabled=true;}continue;}
    const media=[{name:q.video.name,type:q.video.type||"video/mp4",blob:q.video,role:"video-original"}];if(q.pdf)media.push({name:q.pdf.name,type:"application/pdf",blob:q.pdf,role:"pdf-original"});if(q.descriptor)media.push({name:q.descriptor.name,type:q.descriptor.type||"text/plain",blob:q.descriptor,role:"source-descriptor"});
