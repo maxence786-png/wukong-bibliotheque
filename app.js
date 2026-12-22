@@ -78,7 +78,7 @@ function parseBatchText(raw,filename=""){
   pinyin:["pinyin","romanisation","transcription pinyin"],
   category:["categorie","catégorie","categorie principale","catégorie principale","famille technique","famille","type de technique"],
   difficulty:["difficulte","difficulté","niveau technique","niveau de difficulte","niveau de difficulté"],
-  description:["description","definition","définition","presentation","présentation","principe","role technique","rôle technique"],
+  description:["description technique","description du geste","principe technique","mecanisme technique","mécanisme technique","description","definition","définition","role technique","rôle technique"],
   steps:["etapes","étapes","deroulement","déroulement","execution","exécution","deroule technique","déroulé technique","mise en oeuvre","mise en œuvre","progression","enchaînement","enchainement"],
   objectives:["objectifs pedagogiques","objectifs pédagogiques","objectifs","objectif","but","application martiale","applications martiales","application","applications","finalite","finalité"],
   technicalCues:["points cles","points clés","points techniques","cles techniques","clés techniques","reperes techniques","repères techniques","conseils techniques","consignes techniques","criteres de reussite","critères de réussite"],
@@ -88,6 +88,8 @@ function parseBatchText(raw,filename=""){
  const aliases={};for(const [key,arr] of Object.entries(labels))for(const alias of arr)aliases[norm(alias)]=key;
  const parseHead=line=>{
   const clean=line.replace(/^\s*(?:[-*•▪◦]+|\d+[.)-])\s*/,"").trim();
+  const heading=norm(clean.replace(/[:：–—]+$/,""));
+  if(["presentation","contexte","description du lieu","environnement","usage dans la collection","ce que la source ne precise pas","fidelite","commentaires","reactions","metadonnees","credits","credit","informations sur la publication","musique"].includes(heading))return {ignored:true};
   const m=clean.match(/^(.{2,65}?)(?:\s*[:：–—]\s*|\s{2,})(.*)$/);
   if(m){const key=aliases[norm(m[1])];if(key)return {key,value:m[2].trim()};}
   const key=aliases[norm(clean.replace(/[:：–—]+$/,""))];return key?{key,value:""}:null;
@@ -95,7 +97,9 @@ function parseBatchText(raw,filename=""){
  const fields={};let current=null;
  for(const line of lines){
   const hit=parseHead(line);
+  if(hit?.ignored){current=null;continue;}
   if(hit){current=hit.key;if(hit.value)fields[current]=fields[current]?[fields[current],hit.value].join("\n"):hit.value;else if(fields[current]===undefined)fields[current]="";continue;}
+  if(/réception en commentaires|commentaires? lus|traduit et attribué|simsek mustafa|will royster|selon les métadonnées audio|musique instrumentale|crédit\s*@|crédits?\s*@/i.test(line))continue;
   if(current){const value=line.replace(/^\s*(?:[-*•▪◦]+|\d+[.)-])\s*/,"").trim();if(value)fields[current]=fields[current]?[fields[current],value].join("\n"):value;}
  }
  const cleanValue=k=>String(fields[k]||"").trim();
@@ -113,7 +117,7 @@ function parseBatchText(raw,filename=""){
  category=known.find(c=>norm(c)===categoryNorm)||"";
  const nameNorm=norm(name);
  if(!category){
-  if(/projection|balayage|chute|desequilibr|fauchage/.test(nameNorm))category="Projections";
+  if(/projection|balayage|chute|desequilibr|fauchage|roulade|sacrifice/.test(nameNorm))category="Projections";
   else if(/cle articulaire|cle de bras|clef|articulation|chin na|saisie/.test(nameNorm))category="Clés articulaires";
   else if(/taolu|forme codifiee|encha[iî]nement/.test(nameNorm))category="Taolu";
   else if(/baton|sabre|epee|arme|gun/.test(nameNorm))category="Armes traditionnelles";
@@ -123,7 +127,7 @@ function parseBatchText(raw,filename=""){
   else if(/echauffement/.test(nameNorm))category="Échauffement";
   else if(/preparation physique|renforcement|endurance/.test(nameNorm))category="Préparation physique";
  }
- return {name,category,difficulty,description:cleanValue("description"),steps:cleanValue("steps"),objectives:cleanValue("objectives"),technicalCues:cleanValue("technicalCues"),commonMistakes:cleanValue("commonMistakes"),equipment:cleanValue("equipment"),chinese,pinyin,text:source,hasMartial:!!(cleanValue("name")||cleanValue("description")||cleanValue("steps")||cleanValue("objectives")||cleanValue("technicalCues")||cleanValue("commonMistakes")||cleanValue("equipment")||chinese||pinyin)};
+ return {name,category,difficulty,description:cleanValue("description"),steps:cleanValue("steps"),objectives:cleanValue("objectives"),technicalCues:cleanValue("technicalCues"),commonMistakes:cleanValue("commonMistakes"),equipment:cleanValue("equipment"),chinese,pinyin,text:source,hasMartial:!!(cleanValue("name")||cleanValue("steps")||cleanValue("objectives")||cleanValue("technicalCues")||cleanValue("commonMistakes")||chinese||pinyin)};
 }
 function batchStem(n){return String(n).split(/[\\/]/).pop().replace(/\.[^.]+$/,"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();}
 function batchPathKey(file){return String(file.webkitRelativePath||file.name).replace(/\.[^.]+$/,"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\\/g,"/").replace(/[^a-z0-9/]+/g," ").replace(/\/+/g,"/").trim();}
@@ -144,7 +148,7 @@ async function extractPdfText(file){
  for(let n=1;n<=pdf.numPages;n++){const page=await pdf.getPage(n),content=await page.getTextContent(),rows=[];for(const item of content.items){if(!item.str||!item.str.trim())continue;const y=Math.round(item.transform[5]);let row=rows.find(r=>Math.abs(r.y-y)<=2);if(!row){row={y,parts:[]};rows.push(row);}row.parts.push({x:item.transform[4],text:item.str});}rows.sort((a,b)=>b.y-a.y);pages.push(rows.map(r=>r.parts.sort((a,b)=>a.x-b.x).map(p=>p.text).join(" ").replace(/\s+/g," ").trim()).filter(Boolean).join("\n"));}
  return pages.join("\n\n");
 }
-const PDF_MARTIAL_PROMPT="Tu es un assistant de structuration de fiches de kung-fu/wushu. Lis le PDF fourni et extrais uniquement les informations explicitement présentes pour UNE technique. Retourne un JSON strict avec les clés name, category, difficulty, description, steps, objectives, technicalCues, commonMistakes, equipment, chinese, pinyin. Règles impératives : ne déduis pas une information à partir du contexte général du document ; ne transforme pas un grade, un numéro d'UV, une fédération ou un titre de chapitre en nom de technique ; ne confonds jamais description (ce que la technique est) et steps (comment elle s'exécute), ni objectives (pourquoi/à quoi elle sert), technicalCues (points d'attention), commonMistakes (erreurs et corrections) et equipment (matériel). Conserve les formulations utiles et leur ordre. Les champs steps, objectives, technicalCues, commonMistakes et equipment sont des tableaux de chaînes. Les autres champs sont des chaînes. Si l'information n'est pas clairement présente, renvoie une chaîne vide ou un tableau vide. Ne traduis pas et n'invente pas de nom chinois ou de pinyin. Ne classe la catégorie que si elle est explicite. N'analyse ni ne demande de vidéo.";
+const PDF_MARTIAL_PROMPT="Tu es un assistant qui prépare des fiches techniques pour une bibliothèque d'arts martiaux. Lis le PDF et conserve UNIQUEMENT les informations utiles à la compréhension, à l'exécution et à l'enseignement de la technique martiale. IGNORE systématiquement : description du lieu, salle, tapis, décor, couleurs, affiches, personnes en arrière-plan, vêtements sans intérêt technique, ambiance, musique, durée/poids/résolution du fichier, métadonnées, légende promotionnelle, crédits détaillés, commentaires des internautes, réactions, classement dans une collection, comparaison avec d'autres vidéos, historique du lot, mentions de traitement/analyse, et paragraphes expliquant ce que la source ne précise pas. N'utilise jamais ces éléments pour remplir description, étapes ou points techniques. Garde seulement un crédit court et le lien source dans les champs de source de l'application, pas dans la fiche technique. Retourne un JSON strict avec les clés name, category, difficulty, description, steps, objectives, technicalCues, commonMistakes, equipment, chinese, pinyin. name = nom de la technique seulement ; si le nom officiel n'est pas donné, propose un intitulé descriptif court uniquement si le geste est clairement identifiable, sans le présenter comme nom officiel. category = famille martiale pertinente uniquement si elle est certaine ; sinon vide. description = une ou deux phrases maximum décrivant le geste, le principe ou le mécanisme martial, sans décor ni contexte extérieur. steps = étapes concrètes et ordonnées du mouvement, en formulations courtes. objectives = finalité martiale explicitement présente, sinon vide. technicalCues = placements, saisies, directions, déséquilibres, timing, appuis et points d'attention utiles à l'exécution. commonMistakes = erreurs et corrections uniquement si elles sont réellement documentées ; une critique de commentaire utilisateur n'est pas une erreur technique établie. equipment = matériel indispensable à l'exercice uniquement, pas le matériel visible dans la salle. Les champs steps, objectives, technicalCues, commonMistakes et equipment sont des tableaux de chaînes ; les autres champs sont des chaînes. Si un élément n'est pas clairement visible ou écrit, renvoie une chaîne vide ou un tableau vide. Ne complète jamais avec des connaissances générales et n'invente aucune saisie, position des pieds, nom chinois, pinyin, niveau ou correction. Distingue clairement les faits observés des interprétations ; si un intitulé est déduit, indique-le brièvement dans description ou name sans le présenter comme officiel. Ne traite et n'analyse jamais la vidéo : seul le PDF est fourni.";
 function parseAIJson(raw){let s=String(raw||"").replace(/^\s*\x60\x60\x60(?:json)?\s*/i,"").replace(/\s*\x60\x60\x60\s*$/,"").trim();const i=s.indexOf("{"),j=s.lastIndexOf("}");if(i<0||j<=i)throw Error("La réponse Gemini ne contient pas de JSON exploitable");return JSON.parse(s.slice(i,j+1));}
 function aiText(result){return result?.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("\n")||result?.output_text||"";}
 async function geminiUploadPdf(file,key){const init=await fetch("https://generativelanguage.googleapis.com/upload/v1beta/files?key="+encodeURIComponent(key),{method:"POST",headers:{"X-Goog-Upload-Protocol":"resumable","X-Goog-Upload-Command":"start","X-Goog-Upload-Header-Content-Length":String(file.size),"X-Goog-Upload-Header-Content-Type":"application/pdf","Content-Type":"application/json"},body:JSON.stringify({file:{display_name:file.name}})});if(!init.ok)throw Error("Gemini initialisation upload HTTP "+init.status);const url=init.headers.get("x-goog-upload-url");if(!url)throw Error("Adresse de transfert Gemini absente");const sent=await fetch(url,{method:"POST",headers:{"X-Goog-Upload-Offset":"0","X-Goog-Upload-Command":"upload, finalize","Content-Type":"application/pdf"},body:file});const body=await sent.json(),f=body.file||body;if(!sent.ok||!f.name||!f.uri)throw Error("Transfert PDF Gemini HTTP "+sent.status);let ready=f;for(let n=0;n<30&&ready.state!=="ACTIVE";n++){if(ready.state==="FAILED")throw Error("Gemini n’a pas réussi à traiter le PDF");await new Promise(r=>setTimeout(r,2000));const poll=await fetch("https://generativelanguage.googleapis.com/v1beta/"+ready.name+"?key="+encodeURIComponent(key)),meta=await poll.json();if(!poll.ok)throw Error("Statut PDF Gemini HTTP "+poll.status);ready=meta.file||meta;}if(ready.state!=="ACTIVE")throw Error("Délai dépassé pendant le traitement du PDF");return ready;}
@@ -154,11 +158,11 @@ function applyPdfAI(q,data){
  const toText=v=>Array.isArray(v)?v.filter(x=>x!=null&&String(x).trim()).map(String).join("\n"):v==null?"":String(v).trim();
  const keys=["name","category","difficulty","description","steps","objectives","technicalCues","commonMistakes","equipment","chinese","pinyin"];
  const next={...q.parsed};
- for(const k of keys){const value=toText(data?.[k]);if(value)next[k]=value;}
+ for(const k of keys){if(Object.prototype.hasOwnProperty.call(data||{},k))next[k]=toText(data[k]);}
  const validCats=["Combat","Projections","Clés articulaires","Taolu","Fondamentaux","Exercices techniques","Échauffement","Préparation physique","Souplesse","Mobilité","Applications martiales","Armes traditionnelles"];
  if(!validCats.includes(next.category))next.category=q.parsed.category||"";
- if(!["Débutant","Intermédiaire","Avancé"].includes(next.difficulty))next.difficulty=q.parsed.difficulty||"";
- q.aiResult=data;q.parsed={...next,hasMartial:!!(next.name||next.description||next.steps||next.objectives||next.technicalCues||next.commonMistakes||next.equipment||next.chinese||next.pinyin)};
+ if(!["Débutant","Intermédiaire","Avancé"].includes(next.difficulty))next.difficulty="";
+ q.aiResult=data;q.parsed={...next,hasMartial:!!(next.name||next.steps||next.objectives||next.technicalCues||next.commonMistakes||next.chinese||next.pinyin)};
 }
 async function prepareBatch(){
  const files=[...($("#batchFiles").files||[]),...($("#batchFolder").files||[])],unique=[...new Map(files.map(file=>[(file.webkitRelativePath||file.name)+"|"+file.size+"|"+file.lastModified,file])).values()];
