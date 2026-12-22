@@ -177,3 +177,9 @@
 .repair-progress-count{font-size:11px;color:#777064;font-variant-numeric:tabular-nums}
 @keyframes repair-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.repair-spinner{animation:none}}
+
+/* V9.3 — centre de contrôle et choix du moteur Gemini */
+.control-intro{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 17px;margin:18px 0;background:#20232a;color:#fff;border-radius:10px}
+.control-intro b,.control-intro span{display:block}.control-intro b{font-size:12px}.control-intro span{font-size:11px;color:#d2b783;margin-top:5px}.control-intro button{background:#fff;color:#514536;border:0}
+.settings-card select{width:100%;padding:12px;border:1px solid #dedfe3;border-radius:7px;background:#fff;color:#242832;font-size:13px}
+@media(max-width:600px){.control-intro{align-items:flex-start;flex-direction:column}.control-intro button{width:100%}}
