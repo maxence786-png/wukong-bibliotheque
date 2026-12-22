@@ -143,6 +143,15 @@
         <div class="page-heading"><div class="eyebrow">DONNÉES DE L'APPAREIL</div><h1>Stockage local</h1><p>Les médias locaux restent sur cet appareil et ne sont pas automatiquement transférés aux autres instructeurs.</p></div>
         <div class="storage-card"><div class="storage-icon">▣</div><div><b id="storageCount">Calcul du stockage…</b><p id="storageText">Chargement des informations locales.</p></div></div>
         <div class="storage-actions"><button class="secondary-btn" id="exportBtn">Exporter une sauvegarde JSON</button><label class="secondary-btn import-backup">Importer une sauvegarde JSON<input type="file" id="backupInput" accept="application/json"></label></div>
+        <div class="title-repair-card">
+          <div class="eyebrow">ENTRETIEN DE LA BIBLIOTHÈQUE</div>
+          <h2>Vérifier et corriger les titres</h2>
+          <p>Recherche les titres douteux dans les anciennes fiches à partir du texte PDF et des analyses déjà enregistrées. Les vidéos et les autres informations ne seront pas modifiées.</p>
+          <div class="title-repair-actions"><button class="secondary-btn" id="scanTitlesBtn">1 · Analyser les titres existants</button><button class="primary-btn" id="applyTitlesBtn" disabled>2 · Appliquer les corrections sélectionnées</button></div>
+          <div id="titleRepairProgress" class="title-repair-progress" aria-live="polite"></div>
+          <div id="titleRepairList" class="title-repair-list"></div>
+          <p class="fine-print">Chaque proposition est vérifiable et modifiable avant validation. Les titres sans source suffisamment claire ne seront pas remplacés automatiquement.</p>
+        </div>
         <p class="fine-print">Le navigateur peut appliquer ses propres limites de stockage. Une sauvegarde externe régulière est recommandée. L'export JSON contient les fiches et leurs médias sous forme de données intégrées ; le fichier peut donc être volumineux.</p>
       </section>
 
