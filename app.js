@@ -320,7 +320,7 @@ async function reviewTechniqueTitle(t,key){
  let parts=[{text:TITLE_REVIEW_PROMPT+String(t.name||"(vide)")+"\\n\\nContenu source :\\n"+pdfText.slice(0,24000)}],uploaded=null;
  try{
   if(!pdfText&&pdfMedia?.blob){
-   const file=restoreFile(pdfMedia.blob);file.name=pdfMedia.name||"document.pdf";
+   const file=restoreFile(pdfMedia.blob);
    uploaded=await geminiUploadPdf(file,key);
    parts=[{text:TITLE_REVIEW_PROMPT+String(t.name||"(vide)")+"\\nAnalyse le PDF fourni et vérifie le titre."},{fileData:{mimeType:"application/pdf",fileUri:uploaded.uri}}];
   }else if(!pdfText){return {skip:true,reason:"Aucun texte PDF ni PDF associé exploitable."};}
