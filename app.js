@@ -313,23 +313,52 @@ function titleCandidateFromTechnique(t){
  for(const s of sources){const candidate=cleanTechniqueTitle(s.value);if(candidate&&!isWeakSavedTitle(candidate)&&candidate.toLowerCase()!==String(t.name||"").trim().toLowerCase())return {name:candidate,source:s.source};}
  return null;
 }
-async function scanExistingTitles(){
- const btn=$("#scanTitlesBtn"),out=$("#titleRepairList"),progress=$("#titleRepairProgress");
- btn.disabled=true;$("#applyTitlesBtn").disabled=true;out.innerHTML="";progress.textContent="Lecture des fiches existantes…";
+const TITLE_REVIEW_PROMPT="Tu es spécialiste de l'identification des techniques d'arts martiaux à partir d'un document source. Ta tâche est uniquement de vérifier si le titre actuel correspond réellement à la technique décrite dans le PDF. Ignore les descriptions de lieux, les métadonnées, les noms de fichiers, les noms d'auteurs et les légendes sans rapport. N'utilise que les informations explicites du document. Ne déduis pas un nom chinois, un pinyin ou un nom officiel. Si le document ne permet pas d'identifier clairement la technique, conserve suggested_title vide et confidence low. Si un nom officiel est explicitement écrit, propose-le. Sinon, tu peux proposer un intitulé français descriptif très court, en le signalant comme descriptif et non officiel. Réponds uniquement en JSON strict avec les clés suggested_title, title_type (official ou descriptive ou unknown), confidence (high, medium ou low), reason. Le titre doit être court, précis et martial. Titre actuel : ";
+async function reviewTechniqueTitle(t,key){
+ const pdfText=String(t.pdfExtractedText||t.sourceDescriptorText||"").trim();
+ const pdfMedia=(t.media||[]).find(m=>(m.type||"").includes("pdf")||/\\.pdf$/i.test(m.name||""));
+ let parts=[{text:TITLE_REVIEW_PROMPT+String(t.name||"(vide)")+"\\n\\nContenu source :\\n"+pdfText.slice(0,24000)}],uploaded=null;
  try{
-  const items=await allTech(),candidates=[];
-  for(let i=0;i<items.length;i++){
-   const t=items[i];if(!isWeakSavedTitle(t.name))continue;
-   const candidate=titleCandidateFromTechnique(t);
-   candidates.push({id:t.id,current:t.name||"",suggested:candidate?.name||"",source:candidate?.source||"Aucune source assez claire",selected:!!candidate});
-   if(i%30===0)progress.textContent="Vérification des titres : "+(i+1)+"/"+items.length;
+  if(!pdfText&&pdfMedia?.blob){
+   const file=restoreFile(pdfMedia.blob);file.name=pdfMedia.name||"document.pdf";
+   uploaded=await geminiUploadPdf(file,key);
+   parts=[{text:TITLE_REVIEW_PROMPT+String(t.name||"(vide)")+"\\nAnalyse le PDF fourni et vérifie le titre."},{fileData:{mimeType:"application/pdf",fileUri:uploaded.uri}}];
+  }else if(!pdfText){return {skip:true,reason:"Aucun texte PDF ni PDF associé exploitable."};}
+  const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:"application/json",temperature:0.1}})});
+  const body=await response.json();if(!response.ok)throw Error("Gemini HTTP "+response.status+" : "+(body.error?.message||"requête refusée"));
+  return parseAIJson(aiText(body));
+ }finally{await geminiDeletePdf(uploaded,key);}
+}
+async function scanExistingTitles(){
+ const btn=$("#scanTitlesBtn"),out=$("#titleRepairList"),progress=$("#titleRepairProgress"),key=localStorage.getItem("wukong-gemini-api-key")||"";
+ if(!key){progress.textContent="Ajoute d'abord ta clé Gemini dans ⚙ Configuration IA.";return;}
+ btn.disabled=true;$("#applyTitlesBtn").disabled=true;out.innerHTML="";progress.textContent="Lecture des fiches et recherche des PDF…";
+ try{
+  const items=await allTech(),eligible=items.filter(t=>String(t.pdfExtractedText||t.sourceDescriptorText||"").trim()||(t.media||[]).some(m=>(m.type||"").includes("pdf")||/\\.pdf$/i.test(m.name||"")));
+  const candidates=[],errors=[];
+  if(!eligible.length){progress.textContent="Aucune fiche avec texte PDF ou PDF associé n'a été trouvée.";return;}
+  for(let i=0;i<eligible.length;i++){
+   const t=eligible[i];progress.textContent="Vérification Gemini "+(i+1)+"/"+eligible.length+" · "+String(t.name||"Fiche sans titre").slice(0,55);
+   try{
+    const result=await reviewTechniqueTitle(t,key);
+    if(result?.skip){continue;}
+    const suggested=cleanTechniqueTitle(result?.suggested_title||"");
+    const confidence=String(result?.confidence||"low").toLowerCase();
+    const reason=String(result?.reason||"").slice(0,300);
+    const current=String(t.name||"");
+    if(suggested&&suggested.toLowerCase()!==current.trim().toLowerCase()){
+     candidates.push({id:t.id,current,suggested,source:result.title_type==="official"?"Nom explicite dans le PDF":"Intitulé descriptif proposé par Gemini",confidence,reason,selected:confidence==="high"||confidence==="medium"});
+    }else if(confidence==="low"&&reason){
+     candidates.push({id:t.id,current,suggested:"",source:"Titre non vérifiable",confidence,reason,selected:false});
+    }
+   }catch(e){errors.push(String(t.name||"Fiche")+": "+e.message);}
   }
   window.__wukongTitleCandidates=candidates;
-  out.innerHTML=candidates.length?candidates.map((c,i)=>'<article class="title-repair-row" data-title-row="'+i+'"><label class="title-repair-check"><input type="checkbox" data-title-check="'+i+'" '+(c.selected?"checked":"")+' '+(!c.suggested?"disabled":"")+'><span>Corriger</span></label><div class="title-repair-fields"><small>Ancien titre : '+escapeHTML(c.current||"vide")+'</small><input data-title-value="'+i+'" value="'+escapeHTML(c.suggested)+'" placeholder="Aucune proposition fiable"><small>Source : '+escapeHTML(c.source)+'</small></div></article>').join(""):'<div class="empty">Aucun titre douteux détecté.</div>';
-  progress.textContent=candidates.length+" titre(s) à vérifier sur "+items.length+" fiche(s). Seules les propositions fiables sont présélectionnées.";
-  $("#applyTitlesBtn").disabled=!candidates.some(c=>c.selected);
+  out.innerHTML=candidates.length?candidates.map((c,i)=>'<article class="title-repair-row" data-title-row="'+i+'"><label class="title-repair-check"><input type="checkbox" data-title-check="'+i+'" '+(c.selected?"checked":"")+' '+(!c.suggested?"disabled":"")+'><span>Valider</span></label><div class="title-repair-fields"><small>Ancien titre : '+escapeHTML(c.current||"vide")+'</small><input data-title-value="'+i+'" value="'+escapeHTML(c.suggested)+'" placeholder="Aucune proposition fiable"><small>'+escapeHTML(c.source)+' · confiance '+escapeHTML(c.confidence)+'</small><small>'+escapeHTML(c.reason)+'</small></div></article>').join(""):'<div class="empty">Aucune incohérence de titre détectée dans les PDF analysés.</div>';
+  progress.textContent="Analyse terminée : "+eligible.length+" PDF/source(s) vérifié(s), "+candidates.filter(c=>c.suggested).length+" proposition(s) de titre, "+errors.length+" erreur(s). Les vidéos n'ont jamais été envoyées à Gemini."+(errors.length?" Détail : "+errors.slice(0,3).join(" · "):"");
+  $("#applyTitlesBtn").disabled=!candidates.some(c=>c.selected&&c.suggested);
  }catch(e){progress.textContent="Impossible d’analyser les titres : "+(e.message||e);}
- btn.disabled=false;
+ finally{btn.disabled=false;}
 }
 async function applyExistingTitleRepairs(){
  const candidates=window.__wukongTitleCandidates||[],chosen=candidates.filter((c,i)=>$("#titleRepairList").querySelector('[data-title-check="'+i+'"]')?.checked);
