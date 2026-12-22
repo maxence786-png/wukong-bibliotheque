@@ -55,3 +55,6 @@
 .batch-item-main .batch-edit-field textarea{min-height:64px;line-height:1.5}
 .batch-item-main .batch-edit-field input,.batch-item-main .batch-edit-field select{min-height:40px}
 .batch-match-warning{display:block;color:#9a6a37}
+
+/* V8.0 — file d’import persistante et commandes de reprise */
+.batch-actions [hidden]{display:none!important}.batch-progress{white-space:pre-line}.batch-item{min-width:0}.batch-item-main{overflow-wrap:anywhere}.batch-item-main [data-batch-status]{line-height:1.5}
