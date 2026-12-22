@@ -183,3 +183,7 @@
 .control-intro b,.control-intro span{display:block}.control-intro b{font-size:12px}.control-intro span{font-size:11px;color:#d2b783;margin-top:5px}.control-intro button{background:#fff;color:#514536;border:0}
 .settings-card select{width:100%;padding:12px;border:1px solid #dedfe3;border-radius:7px;background:#fff;color:#242832;font-size:13px}
 @media(max-width:600px){.control-intro{align-items:flex-start;flex-direction:column}.control-intro button{width:100%}}
+
+.control-shortcut{display:inline-flex;align-items:center;gap:6px;border:1px solid #dedfe3;background:#fff;color:#5d4b34;border-radius:6px;padding:9px 11px;font-size:12px;font-weight:700}
+.control-shortcut:hover{border-color:#c39d64;background:#faf8f4}
+@media(max-width:700px){.control-shortcut{width:35px;height:35px;justify-content:center;padding:0;font-size:15px}.control-shortcut span{display:none}}
