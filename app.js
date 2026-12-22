@@ -36,6 +36,44 @@ async function editTechnique(id){
  for(const key of ["name","chinese","pinyin","category","difficulty","description","steps","objectives","technicalCues","commonMistakes","equipment","sourceUrl","sourceFederation","sourceGrade","sourceDocument","sourcePage"]){const field=f.elements.namedItem(key);if(field)field.value=t[key]??"";}
  f.elements.tags.value=(t.tags||[]).join(", ");$("#analysisFeedback").textContent="Modification de la fiche. Les médias existants sont conservés ; les nouveaux fichiers seront ajoutés.";$("#pasteSourceText").value="";f.scrollIntoView({behavior:"smooth",block:"start"});
 }
+async function mountPdfViewer(host,blob,title="Document PDF"){
+ if(!host||!blob)return;
+ const fallback='<div class="pdf-reader-error">Le lecteur PDF intégré n’est pas disponible. <a class="detail-file-link" target="_blank" rel="noopener" href="'+URL.createObjectURL(blob)+'">Ouvrir le PDF séparément</a></div>';
+ if(!window.pdfjsLib){host.innerHTML=fallback;return;}
+ try{
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  const data=await blob.arrayBuffer(),pdf=await window.pdfjsLib.getDocument({data}).promise;
+  let page=1,scale=1,renderTask=null,renderToken=0;
+  host.innerHTML='<div class="pdf-reader-toolbar"><button type="button" data-pdf-prev aria-label="Page précédente">‹</button><span data-pdf-page>Page 1 / '+pdf.numPages+'</span><button type="button" data-pdf-next aria-label="Page suivante">›</button><span class="pdf-reader-spacer"></span><button type="button" data-pdf-zoom-out aria-label="Réduire">−</button><button type="button" data-pdf-zoom-in aria-label="Agrandir">＋</button><button type="button" data-pdf-fit>Adapter</button></div><div class="pdf-reader-canvas-wrap"><canvas class="pdf-reader-canvas" aria-label="'+escapeHTML(title)+'"></canvas></div><div class="pdf-reader-foot" data-pdf-foot>'+pdf.numPages+' page(s) · Chargement…</div>';
+  const canvas=host.querySelector("canvas"),ctx=canvas.getContext("2d"),pageLabel=host.querySelector("[data-pdf-page]"),foot=host.querySelector("[data-pdf-foot]");
+  async function draw(){
+   const token=++renderToken;
+   if(renderTask){try{renderTask.cancel();}catch(e){}renderTask=null;}
+   pageLabel.textContent="Page "+page+" / "+pdf.numPages;
+   host.querySelector("[data-pdf-prev]").disabled=page<=1;host.querySelector("[data-pdf-next]").disabled=page>=pdf.numPages;
+   foot.textContent="Rendu de la page "+page+"…";
+   try{
+    const p=await pdf.getPage(page);if(token!==renderToken)return;
+    const base=p.getViewport({scale:1}),wrap=host.querySelector(".pdf-reader-canvas-wrap");
+    const fit=Math.max(.5,Math.min(2.2,(wrap.clientWidth-20)/base.width));
+    const viewport=p.getViewport({scale:fit*scale});
+    const ratio=Math.min(window.devicePixelRatio||1,1.5);
+    canvas.width=Math.floor(viewport.width*ratio);canvas.height=Math.floor(viewport.height*ratio);
+    canvas.style.width=Math.floor(viewport.width)+"px";canvas.style.height=Math.floor(viewport.height)+"px";
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+    renderTask=p.render({canvasContext:ctx,viewport});
+    await renderTask.promise;if(token!==renderToken)return;
+    foot.textContent="Page "+page+" sur "+pdf.numPages;
+   }catch(e){if(e?.name!=="RenderingCancelledException")foot.textContent="Impossible d’afficher cette page : "+(e.message||"erreur PDF");}
+  }
+  host.querySelector("[data-pdf-prev]").onclick=()=>{if(page>1){page--;draw();}};
+  host.querySelector("[data-pdf-next]").onclick=()=>{if(page<pdf.numPages){page++;draw();}};
+  host.querySelector("[data-pdf-zoom-in]").onclick=()=>{scale=Math.min(2.5,scale+.2);draw();};
+  host.querySelector("[data-pdf-zoom-out]").onclick=()=>{scale=Math.max(.6,scale-.2);draw();};
+  host.querySelector("[data-pdf-fit]").onclick=()=>{scale=1;draw();};
+  await draw();
+ }catch(e){host.innerHTML=fallback;console.error("Lecture PDF impossible",e);}
+}
 async function openDetail(id){
  const t=(await allTech()).find(x=>x.id===id);if(!t)return;
  go("detail");
@@ -49,13 +87,15 @@ async function openDetail(id){
  const panel=(title,value)=>value?'<section class="detail-panel"><h3>'+title+'</h3><p>'+escapeHTML(value).replace(/\\n/g,"<br>")+'</p></section>':"";
  const otherVideos=videos.slice(1).map((m,i)=>{const u=URL.createObjectURL(m.blob);return '<div class="extra-media"><video controls playsinline preload="metadata" src="'+u+'"></video><small>'+escapeHTML(m.name||("Vidéo "+(i+2)))+'</small></div>';}).join("");
  const otherImages=images.filter(m=>m!==primaryImage).map((m,i)=>{const u=URL.createObjectURL(m.blob);return '<div class="extra-media"><img loading="lazy" src="'+u+'" alt="Illustration '+(i+1)+'"><small>'+escapeHTML(m.name||("Image "+(i+1)))+'</small></div>';}).join("");
- const pdfLinks=pdfs.map(m=>{const u=URL.createObjectURL(m.blob);return '<a class="detail-file-link" href="'+u+'" target="_blank" rel="noopener">'+escapeHTML(m.name||"Ouvrir le PDF")+'</a>';}).join("");
+ const pdfViewerIds=pdfs.map((m,i)=>({m,id:"pdf-"+crypto.randomUUID().replace(/-/g,"")+i}));
+ const pdfLinks=pdfViewerIds.map(({m,id})=>'<div class="embedded-pdf-card"><div class="embedded-pdf-title">'+escapeHTML(m.name||"Document PDF")+'</div><div class="embedded-pdf-viewer" id="'+id+'"></div></div>').join("");
  const nonVisual=media.filter(m=>!videos.includes(m)&&!images.includes(m)&&!pdfs.includes(m));
  const otherFiles=nonVisual.map(m=>{const u=URL.createObjectURL(m.blob);return '<a class="detail-file-link" href="'+u+'" download="'+escapeHTML(m.name||"document")+'">'+escapeHTML(m.name||"Document associé")+'</a>';}).join("");
  const extraMedia=otherVideos+otherImages+pdfLinks+otherFiles;
  const hasExtra=!!(t.chinese||t.pinyin||t.description||t.steps||t.objectives||t.technicalCues||t.commonMistakes||t.equipment||(t.tags||[]).length||t.sourceUrl||t.sourceFederation||t.sourceDocumentTitle||extraMedia);
  const mediaMain=primaryVideo?'<div class="exercise-video-wrap"><video class="exercise-video" controls playsinline preload="metadata" src="'+videoUrl+'"></video></div>':primaryImage?'<div class="exercise-video-wrap exercise-image-wrap"><img class="exercise-main-image" src="'+imageUrl+'" alt="'+escapeHTML(t.name)+'"></div>':'<div class="exercise-no-media">Aucune vidéo enregistrée pour cet exercice.<br><small>Tu peux ajouter une vidéo en modifiant la fiche.</small></div>';
  $("#detailContent").innerHTML='<div class="exercise-detail-head"><div class="eyebrow">'+escapeHTML(t.category||"Technique")+(t.difficulty?' · '+escapeHTML(t.difficulty):"")+'</div><h1>'+escapeHTML(t.name)+'</h1></div>'+mediaMain+(hasExtra?'<details class="exercise-extra"><summary><span>Afficher les informations complémentaires</span><span class="extra-chevron">＋</span></summary><div class="exercise-extra-content">'+(t.chinese||t.pinyin?'<div class="exercise-language">'+escapeHTML(t.chinese||"")+(t.chinese&&t.pinyin?' · ':"")+escapeHTML(t.pinyin||"")+'</div>':"")+panel("Description",t.description)+panel("Déroulement et consignes",t.steps)+panel("Objectifs / applications martiales",t.objectives)+panel("Points techniques / consignes",t.technicalCues)+panel("Erreurs fréquentes / corrections",t.commonMistakes)+panel("Matériel nécessaire",t.equipment)+((t.tags||[]).length?'<div class="detail-tags">'+t.tags.map(x=>'<span class="tag">'+escapeHTML(x)+'</span>').join("")+'</div>':"")+(extraMedia?'<section class="detail-panel"><h3>Autres médias et documents ('+media.length+')</h3><div class="extra-media-grid">'+extraMedia+'</div></section>':"")+'<section class="detail-panel"><h3>Source originale</h3>'+(t.sourceUrl?'<a class="source-link" href="'+escapeHTML(t.sourceUrl)+'" target="_blank" rel="noopener noreferrer">'+escapeHTML(t.sourceUrl)+'</a>':'<p>Aucune source externe renseignée.</p>')+(t.sourceFederation||t.sourceDocumentTitle?'<div class="source-reference"><b>Référence documentaire</b><br>'+escapeHTML(t.sourceFederation||"")+' · '+escapeHTML(t.sourceDocumentTitle||"")+'<br>'+escapeHTML(t.sourceGrade||"")+(t.sourcePage?' · page '+escapeHTML(t.sourcePage):"")+'</div>':"")+'</section></div></details>':'')+'<div class="form-actions exercise-actions"><button class="secondary-btn" id="deleteBtn">Supprimer la fiche</button><button class="secondary-btn" id="editDetail">Modifier la fiche</button><button class="primary-btn" id="favoriteDetail">'+(t.favorite?"Retirer des favoris":"Ajouter aux favoris")+'</button></div>';
+ for(const entry of pdfViewerIds){const host=$("#"+entry.id);if(host)await mountPdfViewer(host,entry.m.blob,entry.m.name||t.name);}
  $("#deleteBtn").onclick=async()=>{if(confirm("Supprimer cette fiche et ses médias locaux ?")){await deleteTech(id);toast("Fiche supprimée");go("library");}};
  $("#editDetail").onclick=()=>editTechnique(id);
  $("#favoriteDetail").onclick=async()=>{t.favorite=!t.favorite;await saveTech(t);openDetail(id);};
@@ -92,7 +132,12 @@ function prefillExtract(index){const x=SOURCE_EXTRACTS[index];if(!x)return;go("a
 async function seedDocs(){const docs=await allDocs();for(const d of SEED_DOCS)if(!docs.some(x=>x.id===d.id))await saveDoc({...d,file:null,createdAt:Date.now()});}
 async function renderDocuments(){const docs=await allDocs();$("#documentsList").innerHTML=docs.map(d=>`<article class="document-card"><div class="eyebrow">${escapeHTML(d.federation)}</div><h3>${escapeHTML(d.title)}</h3><div class="document-meta"><span>${escapeHTML(d.year)}</span><span>${d.pages?d.pages+" pages":"PDF"}</span><span>${escapeHTML(d.discipline||"")}</span></div><p>${escapeHTML(d.summary||"")}</p><p class="document-status">${d.file?"PDF enregistré sur cet appareil":"PDF à importer sur cet appareil"}</p><div class="document-actions">${d.file?`<button class="secondary-btn" data-open-doc="${escapeHTML(d.id)}">Consulter le PDF</button>`:""}<label class="secondary-btn">${d.file?"Remplacer le PDF":"Importer le PDF"}<input type="file" accept="application/pdf,.pdf" data-doc-file="${escapeHTML(d.id)}"></label></div></article>`).join("");const q=($("#extractSearch")?.value||"").toLowerCase();const found=SOURCE_EXTRACTS.map((x,i)=>({...x,index:i})).filter(x=>!q||[x.name,x.pinyin,x.description,x.steps,x.grade,x.category,x.document,x.federation].join(" ").toLowerCase().includes(q));$("#extractMeta").textContent=found.length+" extrait(s) visibles · "+SOURCE_EXTRACTS.length+" référence(s) intégrée(s)";$("#sourceExtracts").innerHTML=found.map(x=>`<article class="extract-card"><span class="extract-source">${escapeHTML(x.federation)} · ${escapeHTML(x.document)} · p. ${x.page}</span><h3>${escapeHTML(x.name)}</h3><p>${escapeHTML(x.description)}</p><small>${escapeHTML(x.grade)} · ${escapeHTML(x.category)}</small><button class="secondary-btn" data-prefill-extract="${x.index}">Préparer une fiche →</button></article>`).join("")||"<div class=empty>Aucun extrait correspondant.</div>";await setupDocumentOptions();}
 async function attachDocumentFile(id,file){if(!file)return;if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf")){toast("Choisis un fichier PDF");return;}const d=(await allDocs()).find(x=>x.id===id);if(!d)return;d.file={name:file.name,type:file.type||"application/pdf",blob:file};d.updatedAt=Date.now();await saveDoc(d);toast("PDF enregistré sur cet appareil");renderDocuments();}
-async function openDocument(id){const d=(await allDocs()).find(x=>x.id===id);if(!d?.file?.blob){toast("Importe d'abord le PDF sur cet appareil");return;}const url=URL.createObjectURL(d.file.blob);const view=$("#documentsList");view.innerHTML=`<div class="document-card" style="grid-column:1/-1"><button class="back-btn" id="backToDocs">← Retour aux documents</button><h3>${escapeHTML(d.title)}</h3><p>${escapeHTML(d.federation)} · ${escapeHTML(d.year)}</p><p><a class="pdf-open-link" href="${url}" target="_blank" rel="noopener">Ouvrir le PDF dans un nouvel onglet</a></p><iframe class="pdf-viewer" title="${escapeHTML(d.title)}" src="${url}"></iframe></div>`;$("#backToDocs").onclick=renderDocuments;}
+async function openDocument(id){
+ const d=(await allDocs()).find(x=>x.id===id);if(!d?.file?.blob){toast("Importe d'abord le PDF sur cet appareil");return;}
+ const view=$("#documentsList"),viewerId="federal-pdf-"+crypto.randomUUID().replace(/-/g,"");
+ view.innerHTML='<div class="document-card document-reader-card" style="grid-column:1/-1"><button class="back-btn" id="backToDocs">← Retour aux documents</button><h3>'+escapeHTML(d.title)+'</h3><p>'+escapeHTML(d.federation)+' · '+escapeHTML(d.year)+'</p><div class="embedded-pdf-viewer" id="'+viewerId+'"></div></div>';
+ $("#backToDocs").onclick=renderDocuments;await mountPdfViewer($("#"+viewerId),d.file.blob,d.title);
+}
 async function addNewDocument(){const title=$("#newDocTitle").value.trim(),file=$("#newDocFile").files[0];if(!title||!file){toast("Renseigne un titre et sélectionne un PDF");return;}const d={id:crypto.randomUUID(),title,federation:$("#newDocFederation").value,discipline:$("#newDocDiscipline").value.trim(),year:$("#newDocYear").value.trim(),pages:null,summary:"Document ajouté par l'instructeur.",file:{name:file.name,type:file.type||"application/pdf",blob:file},createdAt:Date.now()};await saveDoc(d);$("#newDocTitle").value=$("#newDocDiscipline").value=$("#newDocYear").value=$("#newDocFile").value="";toast("Document ajouté");renderDocuments();}
 
 function cleanTechniqueTitle(value){
