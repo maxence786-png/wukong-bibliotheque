@@ -1,4 +1,10 @@
-# Wukong — Bibliothèque technique (V7.1)
+# Wukong — Bibliothèque technique (V7.2)
+
+## Préremplissage automatique des fiches
+- Les descriptifs TXT, MD, JSON, CSV, SRT et VTT sont analysés localement lors de la préparation du lot.
+- Les champs détectés (nom, catégorie, description, étapes, objectifs, points techniques, erreurs, matériel, chinois et pinyin lorsqu'ils sont explicitement présents) sont préremplis avant validation.
+- Le PDF associé est conservé avec la vidéo. Son extraction complète et l'analyse visuelle de la vidéo nécessitent le service Muse sécurisé : le bouton d'analyse envoie la vidéo, le PDF et le descriptif au backend configuré.
+- Aucune traduction ou donnée chinoise absente n'est inventée.
 
 ## Import massif
 - Sélection multiple de vidéos, PDF et fiches texte, y compris via sélection de dossier.
