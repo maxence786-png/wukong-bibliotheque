@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111318">
-  <meta name="description" content="Bibliothèque technique de l’école Wukong — version 7.5.">
+  <meta name="description" content="Bibliothèque technique de l’école Wukong — version 7.6.">
   <title>Wukong — Bibliothèque technique</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -26,7 +26,7 @@
       <button class="nav-link" data-view="add"><span>＋</span> Ajouter une technique</button>
       <div class="sidebar-bottom">
         <div class="sync-state"><i></i><span id="connectionText">Vérification de la connexion…</span></div>
-        <div class="profile"><div class="avatar">W</div><span><b>Espace instructeur</b><small>Version 7.5.2 · Import PDF + vidéo</small></span></div>
+        <div class="profile"><div class="avatar">W</div><span><b>Espace instructeur</b><small>Version 7.6 · Import PDF + vidéo</small></span></div>
       </div>
     </aside>
 
@@ -100,7 +100,11 @@
             <label class="field">Catégorie principale *<select name="category" id="formCategory" required></select></label>
             <label class="field">Difficulté<select name="difficulty"><option>À déterminer</option><option>Débutant</option><option>Intermédiaire</option><option>Avancé</option></select></label>
             <label class="field full">Description<textarea name="description" rows="3" placeholder="Décris brièvement la technique…"></textarea></label>
-            <label class="field full">Étapes / consignes techniques<textarea name="steps" rows="4" placeholder="1. Position de départ…&#10;2. Exécution…&#10;3. Retour…"></textarea></label>
+            <label class="field full">Étapes / déroulement<textarea name="steps" rows="4" placeholder="Décris l'exécution dans l'ordre…"></textarea></label>
+            <label class="field full">Objectifs / applications martiales<textarea name="objectives" rows="3" placeholder="Objectif ou application explicitement indiquée…"></textarea></label>
+            <label class="field full">Points techniques / consignes<textarea name="technicalCues" rows="3" placeholder="Repères, critères de réussite, points d'attention…"></textarea></label>
+            <label class="field full">Erreurs fréquentes / corrections<textarea name="commonMistakes" rows="3" placeholder="Erreurs observées et corrections…"></textarea></label>
+            <label class="field full">Matériel nécessaire<input name="equipment" placeholder="Arme, équipement ou matériel requis…"></label>
             <label class="field full">Mots-clés<input name="tags" placeholder="Ex. jambe, équilibre, distance (séparés par des virgules)"></label>
             <label class="field">Fédération source<select name="sourceFederation"><option value="">Non renseignée</option><option>FFKDA</option><option>FFAEMC</option><option>Autre</option></select></label>
             <label class="field">Grade / niveau de référence<input name="sourceGrade" placeholder="Ex. 1er Duan / 2e Dan"></label>
