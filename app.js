@@ -347,27 +347,29 @@ async function classifyTechniqueCategory(t,key){
 }
 async function scanExistingCategories(){
  const btn=$("#scanCategoriesBtn"),out=$("#categoryRepairList"),progress=$("#categoryRepairProgress"),key=localStorage.getItem("wukong-gemini-api-key")||"";
- if(!key){progress.textContent="Ajoute d'abord ta clé Gemini dans ⚙ Configuration IA.";return;}
- btn.disabled=true;$("#applyCategoriesBtn").disabled=true;out.innerHTML="";progress.textContent="Recherche des exercices dont la catégorie reste à déterminer…";
+ if(!key){progress.textContent="Aucune clé Gemini enregistrée sur cet appareil. Ouvre ⚙ Configuration IA et enregistre ta clé.";return;}
+ btn.disabled=true;$("#applyCategoriesBtn").disabled=true;out.innerHTML="";progress.textContent="Lecture des fiches locales…";
  try{
   const items=await allTech(),unknown=items.filter(t=>!CATEGORIES.some(c=>c[0]===String(t.category||"").trim()));
-  const candidates=[],errors=[];
-  if(!unknown.length){progress.textContent="Toutes les fiches ont déjà une catégorie reconnue.";return;}
+  const candidates=[],errors=[],skipped=[];
+  if(!unknown.length){progress.textContent="Aucune catégorie indéterminée détectée.";return;}
   for(let i=0;i<unknown.length;i++){
-   const t=unknown[i];progress.textContent="Classement Gemini "+(i+1)+"/"+unknown.length+" · "+String(t.name||"Fiche sans titre").slice(0,48);
+   const t=unknown[i];progress.textContent="Classement "+(i+1)+"/"+unknown.length+" · "+String(t.name||"Fiche sans titre").slice(0,48);
    try{
-    const result=await classifyTechniqueCategory(t,key);if(result?.skip)continue;
-    const category=String(result?.category||"").trim(),confidence=String(result?.confidence||"low").toLowerCase(),reason=String(result?.reason||"").slice(0,260);
-    if(CATEGORIES.some(c=>c[0]===category))candidates.push({id:t.id,name:String(t.name||"Fiche sans titre"),current:String(t.category||"À déterminer"),category,confidence,reason,selected:confidence==="high"});
+    const result=await classifyTechniqueCategory(t,key);
+    if(result?.skip){skipped.push(String(t.name||"Fiche")+": "+result.reason);continue;}
+    const category=String(result?.category||"").trim(),confidence=String(result?.confidence||"low").toLowerCase(),reason=String(result?.reason||"Aucune justification fournie.").slice(0,260);
+    candidates.push({id:t.id,name:String(t.name||"Fiche sans titre"),current:String(t.category||"À déterminer"),category:CATEGORIES.some(c=>c[0]===category)?category:"",confidence,reason,selected:CATEGORIES.some(c=>c[0]===category)&&confidence==="high"});
    }catch(e){errors.push(String(t.name||"Fiche")+": "+e.message);}
   }
   window.__wukongCategoryCandidates=candidates;
-  out.innerHTML=candidates.length?candidates.map((c,i)=>'<article class="title-repair-row"><label class="title-repair-check"><input type="checkbox" data-category-check="'+i+'" '+(c.selected?"checked":"")+'><span>Classer</span></label><div class="title-repair-fields"><b>'+escapeHTML(c.name)+'</b><small>Catégorie actuelle : '+escapeHTML(c.current)+'</small><select data-category-value="'+i+'">'+CATEGORIES.map(x=>'<option value="'+escapeHTML(x[0])+'" '+(x[0]===c.category?"selected":"")+'>'+escapeHTML(x[0])+'</option>').join("")+'</select><small>Proposition Gemini · confiance '+escapeHTML(c.confidence)+'</small><small>'+escapeHTML(c.reason)+'</small></div></article>').join(""):'<div class="empty">Aucune catégorie fiable proposée. Les fiches restent inchangées.</div>';
-  progress.textContent="Analyse terminée : "+unknown.length+" fiche(s) à classer, "+candidates.length+" proposition(s), "+errors.length+" erreur(s). Les vidéos n'ont jamais été envoyées à Gemini."+(errors.length?" Détail : "+errors.slice(0,3).join(" · "):"");
-  $("#applyCategoriesBtn").disabled=!candidates.some(c=>c.selected);
- }catch(e){progress.textContent="Impossible de classer les exercices : "+(e.message||e);}
+  out.innerHTML=candidates.length?candidates.map((c,i)=>'<article class="title-repair-row"><label class="title-repair-check"><input type="checkbox" data-category-check="'+i+'" '+(c.selected?"checked":"")+' '+(!c.category?"disabled":"")+'><span>Classer</span></label><div class="title-repair-fields"><b>'+escapeHTML(c.name)+'</b><small>Catégorie actuelle : '+escapeHTML(c.current)+'</small>'+(c.category?'<select data-category-value="'+i+'">'+CATEGORIES.map(x=>'<option value="'+escapeHTML(x[0])+'" '+(x[0]===c.category?"selected":"")+'>'+escapeHTML(x[0])+'</option>').join("")+'</select>':'<small>Aucune catégorie suffisamment fiable proposée.</small>')+'<small>Confiance : '+escapeHTML(c.confidence)+'</small><small>'+escapeHTML(c.reason)+'</small></div></article>').join(""):'<div class="empty">Gemini n’a proposé aucune catégorie.</div>';
+  progress.textContent="Terminé : "+unknown.length+" fiche(s) examinée(s), "+candidates.filter(c=>c.category).length+" proposition(s), "+skipped.length+" sans source exploitable, "+errors.length+" erreur(s)."+(errors.length?" Détail : "+errors.slice(0,3).join(" · "):"")+(skipped.length?" Sans source : "+skipped.slice(0,3).join(" · "):"");
+  $("#applyCategoriesBtn").disabled=!candidates.some(c=>c.category&&c.confidence==="high");
+ }catch(e){progress.textContent="Erreur pendant le classement : "+(e.message||e);}
  finally{btn.disabled=false;}
 }
+
 async function applyExistingCategoryRepairs(){
  const candidates=window.__wukongCategoryCandidates||[],chosen=candidates.filter((c,i)=>$("#categoryRepairList").querySelector('[data-category-check="'+i+'"]')?.checked);
  const updates=chosen.map(c=>({id:c.id,category:$("#categoryRepairList").querySelector('[data-category-value="'+candidates.indexOf(c)+'"]')?.value||c.category})).filter(x=>CATEGORIES.some(c=>c[0]===x.category));
@@ -382,35 +384,29 @@ async function applyExistingCategoryRepairs(){
 
 async function scanExistingTitles(){
  const btn=$("#scanTitlesBtn"),out=$("#titleRepairList"),progress=$("#titleRepairProgress"),key=localStorage.getItem("wukong-gemini-api-key")||"";
- if(!key){progress.textContent="Ajoute d'abord ta clé Gemini dans ⚙ Configuration IA.";return;}
- btn.disabled=true;$("#applyTitlesBtn").disabled=true;out.innerHTML="";progress.textContent="Lecture des fiches et recherche des PDF…";
+ if(!key){progress.textContent="Aucune clé Gemini enregistrée sur cet appareil. Ouvre ⚙ Configuration IA et enregistre ta clé.";return;}
+ btn.disabled=true;$("#applyTitlesBtn").disabled=true;out.innerHTML="";progress.textContent="Recherche des fiches contenant un PDF ou du texte source…";
  try{
-  const items=await allTech(),eligible=items.filter(t=>String(t.pdfExtractedText||t.sourceDescriptorText||"").trim()||(t.media||[]).some(m=>(m.type||"").includes("pdf")||/\\.pdf$/i.test(m.name||"")));
-  const candidates=[],errors=[];
-  if(!eligible.length){progress.textContent="Aucune fiche avec texte PDF ou PDF associé n'a été trouvée.";return;}
+  const items=await allTech(),eligible=items.filter(t=>String(t.pdfExtractedText||t.sourceDescriptorText||"").trim()||(t.media||[]).some(m=>(m.type||"").toLowerCase().includes("pdf")||/\.pdf$/i.test(m.name||"")));
+  const candidates=[],errors=[],skipped=[];
+  if(!eligible.length){progress.textContent="Aucune fiche avec texte extrait ou PDF associé. Vérifie que le PDF est bien joint aux fiches.";return;}
   for(let i=0;i<eligible.length;i++){
-   const t=eligible[i];progress.textContent="Vérification Gemini "+(i+1)+"/"+eligible.length+" · "+String(t.name||"Fiche sans titre").slice(0,55);
+   const t=eligible[i];progress.textContent="Vérification du titre "+(i+1)+"/"+eligible.length+" · "+String(t.name||"Fiche sans titre").slice(0,48);
    try{
     const result=await reviewTechniqueTitle(t,key);
-    if(result?.skip){continue;}
-    const suggested=cleanTechniqueTitle(result?.suggested_title||"");
-    const confidence=String(result?.confidence||"low").toLowerCase();
-    const reason=String(result?.reason||"").slice(0,300);
-    const current=String(t.name||"");
-    if(suggested&&suggested.toLowerCase()!==current.trim().toLowerCase()){
-     candidates.push({id:t.id,current,suggested,source:result.title_type==="official"?"Nom explicite dans le PDF":"Intitulé descriptif proposé par Gemini",confidence,reason,selected:confidence==="high"||confidence==="medium"});
-    }else if(confidence==="low"&&reason){
-     candidates.push({id:t.id,current,suggested:"",source:"Titre non vérifiable",confidence,reason,selected:false});
-    }
+    if(result?.skip){skipped.push(String(t.name||"Fiche")+": "+result.reason);continue;}
+    const suggested=cleanTechniqueTitle(result?.suggested_title||""),confidence=String(result?.confidence||"low").toLowerCase(),reason=String(result?.reason||"Gemini n'a pas expliqué sa réponse.").slice(0,300),current=String(t.name||"");
+    candidates.push({id:t.id,current,suggested,source:result.title_type==="official"?"Nom explicitement indiqué dans le PDF":result.title_type==="descriptive"?"Intitulé descriptif":"À vérifier",confidence,reason,selected:!!suggested&&confidence==="high"&&suggested.toLowerCase()!==current.trim().toLowerCase()});
    }catch(e){errors.push(String(t.name||"Fiche")+": "+e.message);}
   }
   window.__wukongTitleCandidates=candidates;
-  out.innerHTML=candidates.length?candidates.map((c,i)=>'<article class="title-repair-row" data-title-row="'+i+'"><label class="title-repair-check"><input type="checkbox" data-title-check="'+i+'" '+(c.selected?"checked":"")+' '+(!c.suggested?"disabled":"")+'><span>Valider</span></label><div class="title-repair-fields"><small>Ancien titre : '+escapeHTML(c.current||"vide")+'</small><input data-title-value="'+i+'" value="'+escapeHTML(c.suggested)+'" placeholder="Aucune proposition fiable"><small>'+escapeHTML(c.source)+' · confiance '+escapeHTML(c.confidence)+'</small><small>'+escapeHTML(c.reason)+'</small></div></article>').join(""):'<div class="empty">Aucune incohérence de titre détectée dans les PDF analysés.</div>';
-  progress.textContent="Analyse terminée : "+eligible.length+" PDF/source(s) vérifié(s), "+candidates.filter(c=>c.suggested).length+" proposition(s) de titre, "+errors.length+" erreur(s). Les vidéos n'ont jamais été envoyées à Gemini."+(errors.length?" Détail : "+errors.slice(0,3).join(" · "):"");
+  out.innerHTML=candidates.length?candidates.map((c,i)=>'<article class="title-repair-row" data-title-row="'+i+'"><label class="title-repair-check"><input type="checkbox" data-title-check="'+i+'" '+(c.selected?"checked":"")+' '+(!c.suggested?"disabled":"")+'><span>Valider</span></label><div class="title-repair-fields"><small>Ancien titre : '+escapeHTML(c.current||"vide")+'</small><input data-title-value="'+i+'" value="'+escapeHTML(c.suggested)+'" placeholder="Aucune proposition fiable" '+(!c.suggested?'disabled':"")+'><small>'+escapeHTML(c.source)+' · confiance '+escapeHTML(c.confidence)+'</small><small>'+escapeHTML(c.reason)+'</small></div></article>').join(""):'<div class="empty">Gemini n’a proposé aucun nouveau titre.</div>';
+  progress.textContent="Terminé : "+eligible.length+" fiche(s) examinée(s), "+candidates.filter(c=>c.suggested).length+" proposition(s), "+skipped.length+" sans source exploitable, "+errors.length+" erreur(s)."+(errors.length?" Détail : "+errors.slice(0,3).join(" · "):"")+(skipped.length?" Sans source : "+skipped.slice(0,3).join(" · "):"");
   $("#applyTitlesBtn").disabled=!candidates.some(c=>c.selected&&c.suggested);
- }catch(e){progress.textContent="Impossible d’analyser les titres : "+(e.message||e);}
+ }catch(e){progress.textContent="Erreur pendant la vérification des titres : "+(e.message||e);}
  finally{btn.disabled=false;}
 }
+
 async function applyExistingTitleRepairs(){
  const candidates=window.__wukongTitleCandidates||[],chosen=candidates.filter((c,i)=>$("#titleRepairList").querySelector('[data-title-check="'+i+'"]')?.checked);
  const updates=chosen.map(c=>({id:c.id,name:cleanTechniqueTitle($("#titleRepairList").querySelector('[data-title-value="'+candidates.indexOf(c)+'"]')?.value)})).filter(x=>x.name);
