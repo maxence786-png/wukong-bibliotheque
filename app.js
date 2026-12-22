@@ -374,7 +374,7 @@ async function applyExistingCategoryRepairs(){
  if(!updates.length){toast("Aucun classement valide sélectionné");return;}
  if(!confirm("Attribuer une catégorie à "+updates.length+" exercice(s) ? Seul le champ catégorie sera modifié. Les vidéos, PDF, titres et autres informations seront conservés."))return;
  const all=await allTech();let done=0;
- for(const u of updates){const t=all.find(x=>x.id===u.id);if(!t)continue;t.category=u.category;t.tags=[...new Set([...(t.tags||[]).filter(x=>!CATEGORIES.some(c=>c[0]===x)),u.category])];t.updatedAt=Date.now();await saveTech(t);done++;}
+ for(const u of updates){const t=all.find(x=>x.id===u.id);if(!t)continue;t.category=u.category;t.updatedAt=Date.now();await saveTech(t);done++;}
  $("#categoryRepairProgress").textContent=done+" exercice(s) classé(s). Les autres informations ont été conservées.";
  $("#categoryRepairList").innerHTML="";window.__wukongCategoryCandidates=[];$("#applyCategoriesBtn").disabled=true;toast(done+" exercice(s) classé(s)");
  await renderHome();if(currentView==="library")await renderLibrary();if(currentView==="favorites")await renderFavorites();await renderStorage();
