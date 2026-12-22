@@ -79,7 +79,7 @@ function parseBatchText(raw,filename=""){
   category:["categorie","catégorie","categorie principale","catégorie principale","famille technique","famille","type de technique"],
   difficulty:["difficulte","difficulté","niveau technique","niveau de difficulte","niveau de difficulté"],
   description:["description technique","description du geste","principe technique","mecanisme technique","mécanisme technique","description","definition","définition","role technique","rôle technique"],
-  steps:["etapes","étapes","deroulement","déroulement","execution","exécution","deroule technique","déroulé technique","mise en oeuvre","mise en œuvre","progression","enchaînement","enchainement"],
+  steps:["etapes","étapes","deroulement","déroulement","execution","exécution","deroule technique","déroulé technique","mise en oeuvre","mise en œuvre","progression","séquence","sequence","enchaînement","enchainement"],
   objectives:["objectifs pedagogiques","objectifs pédagogiques","objectifs","objectif","but","application martiale","applications martiales","application","applications","finalite","finalité"],
   technicalCues:["points cles","points clés","points techniques","cles techniques","clés techniques","reperes techniques","repères techniques","conseils techniques","consignes techniques","criteres de reussite","critères de réussite"],
   commonMistakes:["erreurs frequentes","erreurs fréquentes","erreurs courantes","erreurs","corrections","fautes frequentes","fautes fréquentes","points de vigilance","points d attention","points d'attention"],
@@ -100,10 +100,11 @@ function parseBatchText(raw,filename=""){
   if(hit?.ignored){current=null;continue;}
   if(hit){current=hit.key;if(hit.value)fields[current]=fields[current]?[fields[current],hit.value].join("\n"):hit.value;else if(fields[current]===undefined)fields[current]="";continue;}
   if(/réception en commentaires|commentaires? lus|traduit et attribué|simsek mustafa|will royster|selon les métadonnées audio|musique instrumentale|crédit\s*@|crédits?\s*@/i.test(line))continue;
-  if(current){const value=line.replace(/^\s*(?:[-*•▪◦]+|\d+[.)-])\s*/,"").trim();if(value)fields[current]=fields[current]?[fields[current],value].join("\n"):value;}
+  if(current){const value=line.replace(/^\s*(?:[-*•▪◦]+|\d+[.)-])\s*/,"").replace(/\s*\((?:images? vérifiées?|analyse stockée|geste déduit)[^)]*\)/gi,"").trim();if(value)fields[current]=fields[current]?[fields[current],value].join("\n"):value;}
  }
  const cleanValue=k=>String(fields[k]||"").trim();
  let name=cleanValue("name");
+ if(!name){const title=lines.slice(0,5).join(" ");const match=title.match(/(?:encha[iî]nement\\s+en|technique\\s+de|technique\\s+du|technique\\s+des)\\s+(.+?)(?:\\s+r[ée]p[ée]t[ée].*|,\\s*cr[ée]dit.*|\\s+cr[ée]dit.*|$)/i);if(match)name=match[1].replace(/[.,;:]+$/,"").trim();}
  const stem=String(filename||"").split(/[\\/]/).pop().replace(/\.[^.]+$/,"").replace(/[_-]+/g," ").trim();
  if(!name&&stem&&!/^(video|vid|clip|export|fiche|document|scan|img|image|whatsapp|telegram)(\s*\d+)?$/i.test(stem))name=stem;
  const chinese=cleanValue("chinese"),pinyin=cleanValue("pinyin");
