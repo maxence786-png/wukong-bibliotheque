@@ -104,7 +104,7 @@ function parseBatchText(raw,filename=""){
  }
  const cleanValue=k=>String(fields[k]||"").trim();
  let name=cleanValue("name");
- if(!name){const title=lines.slice(0,5).join(" ");const match=title.match(/(?:encha[iî]nement\\s+en|technique\\s+de|technique\\s+du|technique\\s+des)\\s+(.+?)(?:\\s+r[ée]p[ée]t[ée].*|,\\s*cr[ée]dit.*|\\s+cr[ée]dit.*|$)/i);if(match)name=match[1].replace(/[.,;:]+$/,"").trim();}
+ if(!name){const title=lines.slice(0,5).join(" ");const match=title.match(/(?:encha[iî]nement\s+en|technique\s+de|technique\s+du|technique\s+des)\s+(.+?)(?:\s+r[ée]p[ée]t[ée].*|,\s*cr[ée]dit.*|\s+cr[ée]dit.*|$)/i);if(match)name=match[1].replace(/[.,;:]+$/,"").trim();}
  const stem=String(filename||"").split(/[\\/]/).pop().replace(/\.[^.]+$/,"").replace(/[_-]+/g," ").trim();
  if(!name&&stem&&!/^(video|vid|clip|export|fiche|document|scan|img|image|whatsapp|telegram)(\s*\d+)?$/i.test(stem))name=stem;
  const chinese=cleanValue("chinese"),pinyin=cleanValue("pinyin");
