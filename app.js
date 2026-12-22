@@ -183,6 +183,7 @@ async function prepareBatch(){
  const files=[...($("#batchFiles").files||[]),...($("#batchFolder").files||[])],unique=[...new Map(files.map(file=>[(file.webkitRelativePath||file.name)+"|"+file.size+"|"+file.lastModified,file])).values()];
  const videos=unique.filter(file=>file.type.startsWith("video/")||/\.(mp4|mov|m4v|webm|avi|mkv|3gp)$/i.test(file.name)),pdfs=unique.filter(file=>file.type==="application/pdf"||/\.pdf$/i.test(file.name)),texts=unique.filter(file=>/\.(txt|md|json|csv|srt|vtt)$/i.test(file.name));
  if(!videos.length){toast("Aucune vidéo trouvée dans la sélection");return;}
+ const previous=await allJobs();if(previous.length){if(!confirm("Une ancienne file d’import contient "+previous.length+" élément(s). La supprimer pour préparer ce nouveau lot ? Les fiches déjà enregistrées ne seront pas touchées."))return;for(const old of previous)await deleteJob(old.id);batchQueue=[];}
  const total=unique.reduce((n,f)=>n+f.size,0),estimate=navigator.storage?.estimate?await navigator.storage.estimate():null,free=estimate?.quota?estimate.quota-estimate.usage:null;
  if(free!==null&&total>free*0.85){toast("Espace disponible insuffisant pour préparer ce lot. Réduis le nombre de fichiers.");return;}
  if(!confirm("Préparer "+videos.length+" vidéo(s), "+pdfs.length+" PDF et "+texts.length+" descriptif(s) ?\nTaille totale : "+(total/1073741824).toFixed(2)+" Go. Les fichiers seront copiés dans la file locale pour pouvoir reprendre après fermeture. Vérifie l’espace disponible sur ton appareil."))return;
