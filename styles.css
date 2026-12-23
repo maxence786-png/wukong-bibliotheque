@@ -233,3 +233,15 @@
 .bulk-card-select{position:absolute;z-index:2;top:9px;left:9px;display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border-radius:999px;background:rgba(255,255,255,.94);box-shadow:0 1px 5px #0002;color:#292d34;font-size:11px;font-weight:650;cursor:pointer}
 .bulk-card-select input{width:16px;height:16px;margin:0;accent-color:var(--accent,#3757a6)}
 @media(max-width:600px){.bulk-tools-actions{display:grid;grid-template-columns:1fr}.bulk-tools-actions button{width:100%}.bulk-difficulty-row{align-items:stretch;flex-direction:column}.bulk-difficulty-row button{width:100%}.bulk-card-select{font-size:10px;padding:5px 7px}}
+
+
+/* V10.22 — archivage réversible et contrôle qualité */
+.archive-toggle{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:var(--muted,#687080)}
+.archive-toggle input{width:17px;height:17px;accent-color:var(--accent,#3757a6)}
+.library-quality-results{margin:12px 0 18px;padding:14px;border:1px solid var(--line,#d8dce3);border-radius:12px;background:var(--surface,#fff)}
+.library-quality-results[hidden]{display:none}
+.quality-scan-summary{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.quality-scan-summary span,.quality-scan-row small{font-size:12px;color:var(--muted,#687080);line-height:1.5}
+.library-quality-results h4{margin:14px 0 7px;font-size:13px}
+.quality-scan-row{display:flex;flex-direction:column;gap:4px;padding:9px 0;border-top:1px solid var(--line,#e7e8eb)}
+.quality-scan-row .text-btn{align-self:flex-start;padding:4px 0}
