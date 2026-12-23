@@ -1,3 +1,11 @@
+## V10.23 — Assistant d'amélioration des fiches
+- Sélectionner des fiches dans la bibliothèque puis demander une préparation de corrections Gemini (8 fiches maximum par lancement).
+- L'IA propose des améliorations de titre, description, étapes, objectifs, points techniques, erreurs fréquentes, matériel, difficulté et mots-clés.
+- Chaque champ est présenté avec sa valeur actuelle et sa proposition ; seuls les champs cochés sont enregistrés après validation.
+- Aucune modification automatique : les fiches originales restent intactes si l'analyse échoue ou ne trouve pas de preuve suffisante.
+- Les médias ne sont pas transmis dans cette analyse ; le texte technique déjà disponible est utilisé.
+- Version visible et cache PWA V10.23.
+
 ## V10.22 — Archivage réversible et contrôle qualité
 - Archivage groupé des fiches sélectionnées, sans suppression des données ou médias.
 - Filtre pour afficher les fiches archivées et possibilité de les restaurer en lot.
