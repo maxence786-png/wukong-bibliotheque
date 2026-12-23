@@ -114,7 +114,7 @@ async function applyQualitySuggestion(id){
 }
 async function runLibraryQualityScan(){
  const items=(await allTech()).filter(t=>!t.archivedAt),groups=new Map(),incomplete=[],mediaIssues=[],similarPairs=[];
- const norm=s=>normalizeSearchText(s).replace(/\\s+/g," ").trim();
+ const norm=s=>normalizeSearchText(s).replace(/\s+/g," ").trim();
  for(const t of items){
   const key=norm(t.name);
   if(key){if(!groups.has(key))groups.set(key,[]);groups.get(key).push(t);}
@@ -249,7 +249,7 @@ async function openDetail(id){
 async function toggleFavorite(id){const t=(await allTech()).find(x=>x.id===id);if(!t)return;t.favorite=!t.favorite;await saveTech(t);if(currentView==="library")renderLibrary();else if(currentView==="favorites")renderFavorites();else renderHome();}
 function techniqueSimilarityText(t){
  const parts=[t.name,t.chinese,t.pinyin,t.description,t.steps,t.objectives,t.technicalCues,t.commonMistakes,t.equipment,Array.isArray(t.tags)?t.tags.join(" "):t.tags].filter(Boolean);
- return normalizeSearchText(parts.join(" ")).split(/\\s+/).filter(w=>w.length>2&&!["avec","dans","pour","sur","une","des","les","par","the","and","from","this","that"].includes(w));
+ return normalizeSearchText(parts.join(" ")).split(/\s+/).filter(w=>w.length>2&&!["avec","dans","pour","sur","une","des","les","par","the","and","from","this","that"].includes(w));
 }
 function mediaIdentity(m){return normalizeSearchText(m?.name||"")+"|"+Number(m?.blob?.size||m?.size||0)+"|"+String(m?.type||"");}
 function findSimilarTechnique(items,candidate,mediaFile=null){
