@@ -307,3 +307,19 @@
  #libraryView .toolbar .searchbox{grid-column:1/-1}
  #libraryView .toolbar select{width:100%;min-width:0}
 }
+/* V10.43 — raccourcis de recherche et techniques liées */
+.search-quick-suggestions{margin:10px 0 4px;display:flex;flex-direction:column;gap:8px}
+.quick-suggest-title{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.quick-suggest-row{display:flex;gap:7px;flex-wrap:wrap}
+.quick-chip{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:7px 11px;font-size:12px}
+.quick-chip:hover,.quick-chip:focus-visible{border-color:var(--gold);background:#fbf7ef}
+.quick-chip small{color:var(--muted);margin-left:3px}
+.related-techniques{margin:24px 0 8px;padding:18px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.related-heading h2{font-size:17px;margin:0 0 4px}
+.related-heading p{font-size:12px;color:var(--muted);margin:0 0 13px}
+.related-tech-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:9px}
+.related-tech-card{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fafaf8;color:var(--ink);min-height:84px}
+.related-tech-card:hover,.related-tech-card:focus-visible{border-color:var(--gold);background:#fbf7ef}
+.related-tech-card b{font-size:13px}
+.related-tech-card span,.related-tech-card small{font-size:11px;color:var(--muted)}
+@media(max-width:640px){.quick-suggest-row{flex-wrap:nowrap;overflow-x:auto;padding-bottom:5px}.quick-chip{white-space:nowrap;flex:0 0 auto}.related-tech-grid{grid-template-columns:1fr 1fr}.related-techniques{padding:13px}}
