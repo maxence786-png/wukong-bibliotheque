@@ -669,7 +669,9 @@ async function classifyTechniqueCategory(t,key,signal){
  const context=techniqueContextText(t),evidence=techniqueEvidenceText(t),pdfMedia=(t.media||[]).find(m=>(m.type||"").toLowerCase().includes("pdf")||/\.pdf$/i.test(m.name||""));
  let uploaded=null;
  try{
-  const currentCategories=techniqueCategories(t);\n  const comparisonInstruction="\nCLASSEMENT ACTUEL : "+(currentCategories.join(", ")||"Aucune catégorie")+". Compare explicitement le classement actuel au contenu réel. Retourne aussi misclassified (true/false), severity (high/medium/low) et reason (explication courte, fondée sur les éléments observés). Signale une erreur seulement si une catégorie est inadaptée ou s’il manque une catégorie essentielle ; une catégorie complémentaire facultative ne suffit pas. Les catégories proposées doivent être le classement final recommandé.\n";\n  const parts=[{text:CATEGORY_REVIEW_PROMPT+comparisonInstruction+"\nFiche à classer :\n"+context+"\nInformations techniques :\n"+(evidence||"Aucune information textuelle extraite.")}];
+  const currentCategories=techniqueCategories(t);
+  const comparisonInstruction="\nCLASSEMENT ACTUEL : "+(currentCategories.join(", ")||"Aucune catégorie")+". Compare explicitement le classement actuel au contenu réel. Retourne aussi misclassified (true/false), severity (high/medium/low) et reason (explication courte, fondée sur les éléments observés). Signale une erreur seulement si une catégorie est inadaptée ou s’il manque une catégorie essentielle ; une catégorie complémentaire facultative ne suffit pas. Les catégories proposées doivent être le classement final recommandé.\n";
+  const parts=[{text:CATEGORY_REVIEW_PROMPT+comparisonInstruction+"\nFiche à classer :\n"+context+"\nInformations techniques :\n"+(evidence||"Aucune information textuelle extraite.")}];
   if(pdfMedia?.blob){uploaded=await geminiUploadPdf(restoreFile(pdfMedia.blob),key,signal);parts.push({fileData:{mimeType:"application/pdf",fileUri:uploaded.uri}});}
   else if(!evidence)return {categories:[],confidence:"low",reason:"Aucune description, étape, information technique ou PDF disponible."};
   async function ask(partsToSend){
