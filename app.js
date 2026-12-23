@@ -238,7 +238,7 @@ function findSimilarTechnique(items,candidate,mediaFile=null){
   const sameCategory=techniqueCategories(item).some(c=>techniqueCategories(candidate).includes(c));
   let score=0,reason="";
   if(sameMedia){score=1;reason="même fichier média";}
-  else if(exactName){score=sameCategory?.99:.94;reason="même titre";}
+  else if(exactName){score=sameCategory ? 0.99 : 0.94;reason="même titre";}
   else if(candidateTokens.size>=5&&itemTokens.size>=5&&contentRatio>=.78){score=.82+Math.min(.15,contentRatio*.15);reason="contenu technique très proche";}
   else if(nameRatio>=.8&&contentRatio>=.22&&candidateTokens.size>=5){score=.76;reason="titre proche et contenu commun";}
   if(score&&(!best||score>best.score))best={item,score,reason};
