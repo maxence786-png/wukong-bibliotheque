@@ -1,3 +1,10 @@
+## V10.25 — Contrôle qualité et intégrité de la bibliothèque
+- Le contrôle local repère les titres strictement identiques, les exercices dont le contenu paraît proche, les fiches incomplètes et les anomalies de médias (fichier manquant/illisible, média sans nom, média répété dans une fiche).
+- Les paires similaires affichent une proximité indicative et deux liens pour examiner chaque fiche ; ce résultat est une aide au tri, pas une décision de fusion.
+- Les fiches incomplètes et les anomalies médias peuvent être ouvertes directement pour vérification.
+- Le contrôle est local, sans appel Gemini, et ne modifie ni ne supprime aucune fiche ou média.
+- Version visible et cache PWA renouvelés en V10.25.
+
 ## V10.24 — Détection prudente des exercices similaires et association des médias
 - À l'ajout manuel et à l'import vidéo en lot, comparaison locale des titres, du contenu technique, des catégories et de l'identité des fichiers.
 - Les correspondances potentielles sont signalées avant toute action ; l'instructeur choisit de conserver une fiche distincte ou d'associer uniquement les nouveaux médias à une fiche existante.
