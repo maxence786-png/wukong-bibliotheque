@@ -98,6 +98,13 @@ check("Délais et reprises des appels Gemini", () => {
   assert.match(app, /async function analyzePdfWithGemini\(file,key,signal\)/, "Analyse PDF avec interruption absente");
   assert.match(app, /async function geminiDeletePdf\(file,key\)/, "Nettoyage des fichiers PDF temporaires absent");
 });
+check("Validation de signature des PDF avant stockage", () => {
+  assert.match(app, /async function validatePdfFile\(file\)/, "Validation PDF absente");
+  assert.match(app, /header\.includes\("%PDF-"\)/, "Contrôle de signature PDF absent");
+  assert.match(app, /const validation=await validatePdfFile\(file\)/, "Import de document fédéral non protégé");
+  assert.match(app, /for\(const pdf of pdfs\)\{const validation=await validatePdfFile\(pdf\)/, "Préparation de lot non protégée");
+  assert.match(app, /const validation=await validatePdfFile\(q\.pdf\)/, "Rattachement PDF isolé non protégé");
+});
 check("Récupération des erreurs de démarrage", () => {
   assert.match(app, /function showStartupError\(error\)/, "Gestionnaire d'erreur de démarrage absent");
   assert.match(app, /showStartupError\(err\)/, "Erreur init non présentée à l'utilisateur");
