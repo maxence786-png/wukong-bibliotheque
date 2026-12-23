@@ -438,6 +438,9 @@ async function addLearningLink(sourceId){
  if(!source||!target||source.archivedAt||target.archivedAt){toast("Cette technique n’est plus disponible.");return;}
  source.learningLinks=Array.isArray(source.learningLinks)?source.learningLinks:[];
  if(source.learningLinks.some(x=>String(x.id)===String(targetId))){toast("Ce lien existe déjà.");return;}
+ const visited=new Set();
+ const reachesSource=(id)=>{if(String(id)===String(sourceId))return true;if(visited.has(String(id)))return false;visited.add(String(id));const node=all.find(x=>String(x.id)===String(id));return (Array.isArray(node?.learningLinks)?node.learningLinks:[]).some(link=>reachesSource(link.id));};
+ if(reachesSource(targetId)){toast("Ce lien créerait une boucle dans le parcours. Choisis une autre relation.");return;}
  source.learningLinks.push({id:target.id,kind:["foundation","application","variant"].includes(kind)?kind:"foundation",createdAt:Date.now()});
  source.updatedAt=Date.now();await saveTech(source);toast("Lien pédagogique ajouté.");openDetail(source.id);
 }
