@@ -960,7 +960,7 @@ async function renderBatchPreview(){
  });
  $("#batchPreview").innerHTML='<div class="batch-summary"><b>'+pending+' vidéo(s) à traiter</b><span>'+done+' enregistrée(s) · '+videoJobs.length+' vidéo(s) · '+batchQueue.filter(q=>q.kind==="orphan-pdf").length+' PDF isolé(s)</span></div>'+(rows.join("")||'<div class="empty">Aucun élément en attente.</div>');
  $("#analyzePDFButton").disabled=!batchQueue.some(q=>q.kind!=="orphan-pdf"&&!q.imported&&q.pdf&&!q.pdfAmbiguous);
- $("#importBatchBtn").disabled=!batchQueue.some(q=>!q.imported);
+ $("#importBatchBtn").disabled=!batchQueue.some(q=>q.kind!=="orphan-pdf"&&!q.imported);
 }
 async function prepareBatch(){
  const files=[...($("#batchFiles").files||[]),...($("#batchFolder").files||[])],unique=[...new Map(files.map(file=>[(file.webkitRelativePath||file.name)+"|"+file.size+"|"+file.lastModified,file])).values()];
