@@ -426,3 +426,8 @@
 ## V10.64 — Accessibilité du lecteur PDF
 - Les changements de page et états de rendu sont annoncés aux lecteurs d’écran.
 - La navigation PDF conserve ses boutons avec libellés accessibles.
+
+
+## V10.65 — Erreurs du lecteur PDF accessibles
+- Les erreurs d’ouverture PDF sont exposées comme alertes accessibles.
+- L’action d’ouverture externe reste proposée après un échec du lecteur intégré.
