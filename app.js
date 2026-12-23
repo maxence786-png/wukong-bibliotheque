@@ -314,7 +314,7 @@ function titleCandidateFromTechnique(t){
  for(const s of sources){const candidate=cleanTechniqueTitle(s.value);if(candidate&&!isWeakSavedTitle(candidate)&&candidate.toLowerCase()!==String(t.name||"").trim().toLowerCase())return {name:candidate,source:s.source};}
  return null;
 }
-const TITLE_REVIEW_PROMPT="Tu es spécialiste des arts martiaux et rédacteur français. Pour chaque fiche, propose un titre court, simple, précis et facile à rechercher. Le titre doit nommer l'action ET, lorsque les informations le permettent, le contexte ou la cible : action + situation/saisie/cible. Exemples : Projection sur saisie de coup de pied circulaire ; Clé de poignet sur saisie ; Clé d'épaule arrière ; Coup de pied circulaire ; Balayage intérieur ; Dégagement sur saisie de poignet ; Contrôle au sol après projection. Évite les titres trop vagues comme Projection, Clé, Coup de pied ou Technique 1 si un détail utile est présent dans la fiche. N'ajoute une précision que si elle est réellement confirmée par le texte ; n'invente ni prise, ni cible, ni direction, ni contexte. Garde une formulation naturelle en français, généralement 3 à 8 mots, sans phrase longue ni détail d'exécution. Reste cohérent : même geste et même contexte doivent recevoir le même type de formulation. Les noms chinois, pinyin, noms de style et noms officiels longs restent dans leurs champs dédiés, pas dans le titre. Détecte la langue du titre actuel. PRIORITÉ ABSOLUE : si le titre actuel est en anglais, fais uniquement une traduction française simple, directe et fidèle ; ne l'enrichis pas, ne le reformule pas en titre descriptif et n'ajoute aucun contexte absent du titre anglais. Exemples : Front Kick → Coup de pied de face ; Roundhouse Kick → Coup de pied circulaire ; Wrist Lock → Clé de poignet ; Armbar → Clé de bras ; Footwork Drill → Exercice de déplacement. Pour un titre déjà en français, conserve-le à l'identique s'il est compréhensible et fidèle ; ne le précise que si une information écrite confirme clairement cette précision. Examine chaque fiche individuellement. Si le contenu écrit ou le PDF ne permet pas de confirmer une technique ou une précision, renvoie suggested_title vide, confidence low et explique ce qui manque ; la fiche doit néanmoins rester visible pour une saisie manuelle. N'ignore aucune fiche et ne renvoie jamais un résultat vide pour toute la fiche. Ignore les lieux, métadonnées, noms de fichiers, auteurs et légendes sans rapport. Base-toi sur les informations écrites et PDF uniquement, jamais sur la vidéo. Si le titre actuel est déjà clair, français, assez précis et fidèle au contenu, renvoie-le à l'identique avec title_type unchanged et confidence high. Réponds uniquement en JSON strict avec les clés suggested_title, title_type (official, descriptive, unchanged ou unknown), confidence (high, medium ou low), reason. Titre actuel : ";
+const TITLE_REVIEW_PROMPT="Tu es spécialiste des arts martiaux et rédacteur français. Ta mission prioritaire est de trouver un titre exploitable pour chaque fiche, pas de laisser le titre vide par prudence excessive. Examine dans cet ordre : 1) description, 2) points techniques / consignes, 3) déroulement / étapes, 4) objectifs / applications martiales, 5) erreurs et corrections, 6) mots-clés, 7) titre actuel et autres champs. Si le titre actuel est vide, générique ou en anglais, exploite obligatoirement ces champs pour identifier le geste. Déduis un intitulé descriptif simple à partir des informations confirmées : action + contexte/cible lorsque c’est présent. Exemples : Projection sur saisie de coup de pied circulaire ; Clé de poignet sur saisie ; Clé d’épaule arrière ; Coup de pied circulaire ; Balayage intérieur ; Dégagement sur saisie de poignet ; Contrôle au sol après projection. Si la description ou les points techniques décrivent clairement le mouvement, formule un titre même si aucun champ name n’est renseigné. Ne renvoie un titre vide que si aucun champ ne permet réellement d’identifier une action ou une famille technique. N’invente jamais une saisie, cible, direction ou précision absente. Un titre généralement de 3 à 8 mots, naturel, simple et facile à rechercher. Si le titre actuel est anglais, traduis-le simplement et fidèlement ; si la description ou les points techniques donnent un contexte confirmé, tu peux préciser le titre à partir de ces éléments. Exemples : Front Kick → Coup de pied de face ; Roundhouse Kick → Coup de pied circulaire ; Wrist Lock → Clé de poignet ; Armbar → Clé de bras ; Footwork Drill → Exercice de déplacement. Conserve un titre français déjà clair et fidèle, sauf si les champs techniques permettent de le préciser utilement. Les noms chinois, pinyin et noms officiels longs restent dans leurs champs dédiés. Ignore les lieux, métadonnées, noms de fichiers, auteurs et légendes sans rapport. Base-toi sur les informations écrites et PDF uniquement, jamais sur la vidéo. Réponds uniquement en JSON strict avec les clés suggested_title, title_type (official, descriptive, unchanged ou unknown), confidence (high, medium ou low), reason. Titre actuel : "
 function techniqueContextText(t){
  const fields=[["Titre actuel",t.name],["Catégorie",t.category],["Nom chinois",t.chinese],["Pinyin",t.pinyin],["Description",t.description],["Déroulement",t.steps],["Objectifs / applications",t.objectives],["Points techniques",t.technicalCues],["Erreurs / corrections",t.commonMistakes],["Matériel",t.equipment],["Mots-clés",Array.isArray(t.tags)?t.tags.join(", "):""],["Texte PDF extrait",t.pdfExtractedText],["Texte source",t.sourceDescriptorText],["Noms des documents associés",(t.media||[]).map(m=>m.name).filter(Boolean).join(" ; ")]];
  return fields.filter(x=>String(x[1]||"").trim()).map(x=>x[0]+" : "+String(x[1]).trim()).join("\n").slice(0,24000);
@@ -330,9 +330,33 @@ async function reviewTechniqueTitle(t,key,signal){
    uploaded=await geminiUploadPdf(restoreFile(pdfMedia.blob),key,signal);
    parts=[{text:TITLE_REVIEW_PROMPT+"\nFiche actuelle : "+String(t.name||"(sans titre)")+"\nVérifie le titre à partir du PDF joint. Ne t'appuie jamais sur la vidéo."},{fileData:{mimeType:"application/pdf",fileUri:uploaded.uri}}];
   }else if(!evidence){return {suggested_title:"",title_type:"unknown",confidence:"low",reason:"Aucune information écrite ou PDF exploitable. Titre à compléter manuellement."};}
-  const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+getGeminiModel()+":generateContent?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:"application/json",temperature:0.1}}),signal});
-  const body=await response.json();if(!response.ok)throw Error("Gemini HTTP "+response.status+" : "+(body.error?.message||"requête refusée"));
-  return parseAIJson(aiText(body));
+  async function askGemini(requestParts){
+   let lastError;
+   for(let attempt=0;attempt<4;attempt++){
+    if(signal?.aborted)throw new DOMException("Analyse interrompue","AbortError");
+    try{
+     const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+getGeminiModel()+":generateContent?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:requestParts}],generationConfig:{responseMimeType:"application/json",temperature:0.1}}),signal});
+     const body=await response.json();
+     if(response.ok)return parseAIJson(aiText(body));
+     const message=body.error?.message||"requête refusée";
+     if(![429,500,502,503,504].includes(response.status))throw Error("Gemini HTTP "+response.status+" : "+message);
+     lastError=Error("Gemini HTTP "+response.status+" : "+message);
+    }catch(error){if(error?.name==="AbortError"||signal?.aborted)throw error;lastError=error;if(!/HTTP (429|500|502|503|504)/.test(String(error.message||"")))throw error;}
+    if(attempt<3)await new Promise((resolve,reject)=>{const timer=setTimeout(resolve,1200*Math.pow(2,attempt));if(signal){const abort=()=>{clearTimeout(timer);reject(new DOMException("Analyse interrompue","AbortError"));};if(signal.aborted)abort();else signal.addEventListener("abort",abort,{once:true});}});
+   }
+   throw lastError||Error("Échec temporaire de Gemini");
+  }
+  let result=await askGemini(parts);
+  let title=cleanTechniqueTitle(result?.suggested_title||"");
+  if(!title){
+   const focused=[["Description",t.description],["Points techniques",t.technicalCues],["Déroulement",t.steps],["Objectifs / applications",t.objectives],["Erreurs / corrections",t.commonMistakes],["Mots-clés",Array.isArray(t.tags)?t.tags.join(", "):""]].filter(x=>String(x[1]||"").trim()).map(x=>x[0]+" : "+String(x[1]).trim()).join("\\n");
+   if(focused){
+    const fallbackPrompt="Tu dois trouver un titre français à partir des éléments techniques ci-dessous. Cherche d’abord l’action décrite dans la DESCRIPTION et les POINTS TECHNIQUES, puis les étapes et objectifs. Même si le nom de la technique n’est pas écrit, crée un titre descriptif simple si le mouvement est identifiable. Ne laisse le titre vide que si aucun geste/action n’est identifiable. N’invente aucun détail. Réponds en JSON strict : suggested_title, title_type, confidence, reason.\n"+focused;
+    const fallback=await askGemini([{text:fallbackPrompt}]);
+    if(cleanTechniqueTitle(fallback?.suggested_title||""))result=fallback;
+   }
+  }
+  return result;
  }finally{await geminiDeletePdf(uploaded,key);}
 }
 async function classifyTechniqueCategory(t,key,signal){
@@ -375,7 +399,7 @@ async function scanLibraryQuality(){
 
 const REPAIR_STATE_PREFIX="wukong-repair-job-v10-";
 const TITLE_REVIEW_STATE_PREFIX="wukong-repair-job-v12-";
-const TITLE_REVIEW_VERSION=8;
+const TITLE_REVIEW_VERSION=9;
 function repairStateKey(kind){return (kind==="titles"?TITLE_REVIEW_STATE_PREFIX:REPAIR_STATE_PREFIX)+kind;}
 function titleReviewFingerprint(t){return JSON.stringify([t.name,t.category,t.chinese,t.pinyin,t.description,t.steps,t.objectives,t.technicalCues,t.commonMistakes,t.equipment,(t.tags||[]).join("|"),t.pdfExtractedText,t.sourceDescriptorText,t.sourceDocumentTitle,(t.media||[]).map(m=>m.name||"").join("|")]);}
 function needsTitleReview(t){const fingerprint=titleReviewFingerprint(t);if(t.titleReviewIgnoredFingerprint===fingerprint)return false;return Number(t.titleReviewVersion||0)<TITLE_REVIEW_VERSION||t.titleReviewFingerprint!==fingerprint;}
