@@ -1,3 +1,10 @@
+## V10.31 — Détection des doublons dans les imports massifs vidéo + PDF
+- Les vidéos déjà présentes sont repérées par nom normalisé et taille, avec recours à l'empreinte d'import enregistrée.
+- L'utilisateur peut compléter la fiche existante avec les nouveaux médias sans remplacer son contenu, ou choisir de créer une fiche distincte.
+- Les PDF associés sont comparés par empreinte SHA-256 aux documents déjà conservés, même si leur nom a changé.
+- Un PDF déjà présent n'est pas ajouté une seconde fois ; l'application indique dans quelle fiche il est conservé.
+- Le traitement reste local ; aucune vidéo n'est envoyée à Gemini.
+
 ## V10.30 — Détection des PDF identiques par empreinte SHA-256
 - Avant de rattacher un PDF isolé, l’application compare son empreinte au contenu des PDF déjà présents dans les fiches locales.
 - Si le même document est déjà dans la fiche choisie, il n’est pas ajouté une seconde fois.
