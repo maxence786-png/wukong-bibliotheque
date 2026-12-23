@@ -364,3 +364,8 @@
 - La navigation vérifie qu'une vue cible existe avant de modifier l'état de l'interface ; un lien obsolète affiche un message au lieu de provoquer une erreur JavaScript.
 - Ajout de contrôles automatiques vérifiant les destinations de tous les liens de navigation et le typage explicite des boutons à l'intérieur des formulaires.
 - Aucun changement des fiches ou médias.
+
+
+## Correctif du contrôle qualité
+- Les assertions IndexedDB vérifient maintenant les constantes réellement utilisées par l'application (`DB_NAME`, `STORE`, `DOC_STORE`, `JOB_STORE`) au lieu d'attendre des chaînes littérales dans l'appel `indexedDB.open`.
+- Le workflow automatique est limité aux push sur `main` : une seule vérification après intégration, sans doublon à chaque mise à jour d'une pull request.

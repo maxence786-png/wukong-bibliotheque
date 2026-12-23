@@ -57,10 +57,12 @@ check("Manifest PWA cohérent", () => {
   for (const icon of manifest.icons) assert.ok(existsSync(resolve(root, icon.src)), "Icône absente : " + icon.src);
 });
 check("Protection des données IndexedDB", () => {
-  assert.match(app, /indexedDB\.open\(["']wukong-local-v1["'],\s*3\)/, "Base ou version IndexedDB inattendue");
-  assert.match(app, /createObjectStore\(["']techniques["']/, "Magasin des techniques absent");
-  assert.match(app, /createObjectStore\(["']documents["']/, "Magasin des documents absent");
-  assert.match(app, /createObjectStore\(["']importJobs["']/, "Magasin des imports absent");
+  assert.match(app, /const DB_NAME = ["']wukong-local-v1["']/, "Nom de base IndexedDB inattendu");
+  assert.match(app, /const CATEGORIES[\s\S]*?const DB_NAME = ["']wukong-local-v1["'], STORE = ["']techniques["'], DOC_STORE = ["']documents["'], JOB_STORE = ["']importJobs["']/, "Noms des magasins IndexedDB inattendus");
+  assert.match(app, /indexedDB\.open\(DB_NAME,3\)/, "Ouverture de la base IndexedDB absente");
+  assert.match(app, /createObjectStore\(STORE,\{keyPath:["']id["']\}\)/, "Création du magasin des techniques absente");
+  assert.match(app, /createObjectStore\(DOC_STORE,\{keyPath:["']id["']\}\)/, "Création du magasin des documents absente");
+  assert.match(app, /createObjectStore\(JOB_STORE,\{keyPath:["']id["']\}\)/, "Création du magasin des imports absente");
   assert.doesNotMatch(app, /indexedDB\.deleteDatabase\s*\(/, "Suppression globale de la base détectée");
   assert.doesNotMatch(app, /objectStore\(["'][^"']+["']\)\.clear\s*\(/, "Effacement global d'un magasin détecté");
 });
