@@ -1,4 +1,4 @@
-## V10.45 — Vue d’ensemble des parcours techniques
+## V10.46 — Créateur visuel de parcours pédagogiques\n- Création d’un parcours nommé, sélection de techniques et organisation de leur ordre avec des commandes simples.\n- Modification et suppression d’un parcours sans supprimer les fiches ni leurs médias.\n- Les parcours personnalisés sont enregistrés dans les fiches locales ; les relations fondamentales/applications/variantes existantes restent inchangées.\n- Cache PWA et version visible renouvelés en V10.46.\n\n## V10.45 — Vue d’ensemble des parcours techniques
 - Nouvel écran « Parcours techniques » accessible depuis le menu principal.
 - Regroupe les fiches reliées et affiche les relations sous forme d’arborescence à partir des liens pédagogiques définis manuellement.
 - Affiche les compteurs de parcours, techniques et relations, avec une recherche par nom ou catégorie.
