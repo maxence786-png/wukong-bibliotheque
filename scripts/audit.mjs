@@ -98,6 +98,12 @@ check("Délais et reprises des appels Gemini", () => {
   assert.match(app, /async function analyzePdfWithGemini\(file,key,signal\)/, "Analyse PDF avec interruption absente");
   assert.match(app, /async function geminiDeletePdf\(file,key\)/, "Nettoyage des fichiers PDF temporaires absent");
 });
+check("Récupération des erreurs de démarrage", () => {
+  assert.match(app, /function showStartupError\(error\)/, "Gestionnaire d'erreur de démarrage absent");
+  assert.match(app, /showStartupError\(err\)/, "Erreur init non présentée à l'utilisateur");
+  assert.match(html, /id="startupError"/, "Panneau d'erreur de démarrage absent");
+  assert.match(html, /onclick="location.reload\(\)"/, "Action de reprise absente");
+});
 check("Diagnostic de stockage non destructif", () => {
   assert.match(app, /async function renderStorage\(\)[\s\S]*navigator\.storage\?\.estimate/, "Estimation du stockage absente");
   assert.match(app, /navigator\.storage\?\.persisted/, "État de conservation persistante absent");

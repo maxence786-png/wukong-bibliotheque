@@ -376,3 +376,8 @@
 - Compte les médias associés et signale les références de fichiers absentes dans les fiches et documents.
 - Affiche la file d'import et propose une actualisation manuelle du diagnostic.
 - Diagnostic strictement en lecture seule : aucune demande de permission, suppression, déplacement ou réécriture de données.
+
+## V10.55 — Récupération en cas d'échec au démarrage
+- Une erreur d'initialisation affiche un panneau explicite avec le détail technique et une action de rechargement.
+- Les erreurs de demande de conservation persistante sont journalisées sans interrompre le fonctionnement général.
+- Le rechargement reprend le démarrage depuis le début ; aucune réinitialisation de la base ni suppression de données n'est effectuée.
