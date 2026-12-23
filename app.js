@@ -364,7 +364,7 @@ async function mountPdfViewer(host,blob,title="Document PDF"){
   host.querySelector("[data-pdf-zoom-out]").onclick=()=>{scale=Math.max(.6,scale-.2);draw();};
   host.querySelector("[data-pdf-fit]").onclick=()=>{scale=1;draw();};
   await draw();
- }catch(e){host.innerHTML=fallback;console.error("Lecture PDF impossible",e);}
+ }catch(e){host.innerHTML=fallback;const errorText=host.querySelector(".pdf-reader-error");if(errorText)errorText.setAttribute("role","alert");console.error("Lecture PDF impossible",e);}
 }
 async function renderPathEditor(){
  const host=$("#pathEditor"),saved=$("#pathSavedList");if(!host||!saved)return;
