@@ -401,7 +401,7 @@ async function runRepairJob(kind){
  try{
   let state=getRepairState(kind);
   if(!state||(!state.pendingIds?.length&&!state.doneIds?.length)){
-   const all=await allTech(),eligible=kind==="titles"?all.filter(t=>Number(t.titleReviewVersion)<2||isLikelyEnglishTitle(t.name)):all.filter(t=>!CATEGORIES.some(c=>c[0]===String(t.category||"").trim()));
+   const all=await allTech(),eligible=kind==="titles"?all.filter(t=>Number(t.titleReviewVersion)<TITLE_REVIEW_VERSION||isLikelyEnglishTitle(t.name)):all.filter(t=>!CATEGORIES.some(c=>c[0]===String(t.category||"").trim()));
    state={kind,pendingIds:eligible.map(t=>t.id),doneIds:[],candidates:[],errors:[],skipped:[],running:false,paused:false,stopped:false,createdAt:Date.now()};putRepairState(kind,state);
   }
   if(!state.pendingIds.length){renderRepairJob(kind,state);el.progress.textContent="Toutes les fiches éligibles ont déjà été traitées. Examine les résultats ou réinitialise pour refaire l'analyse.";return;}
