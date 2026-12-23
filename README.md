@@ -1,3 +1,9 @@
+## V10.28 — Retrait individuel des éléments de la file d'import
+- Chaque vidéo préparée dispose maintenant d'une action « Retirer » pour l'enlever seule de la file locale.
+- Le retrait supprime uniquement l'entrée temporaire correspondante ; les autres éléments de la file restent disponibles.
+- Les fiches déjà enregistrées et leurs médias ne sont jamais supprimés par cette action.
+- Les compteurs, boutons de reprise et d'effacement sont actualisés après le retrait.
+
 ## V10.27 — Association vidéo / PDF plus fiable
 - L'import en lot essaie désormais, dans l'ordre, le chemin exact, le nom exact puis une correspondance de nom proche fondée sur les mots communs.
 - Les correspondances approximatives ne sont proposées que si le score est suffisamment élevé et distinct des autres candidats ; en cas d'ambiguïté, aucun PDF n'est associé automatiquement.
