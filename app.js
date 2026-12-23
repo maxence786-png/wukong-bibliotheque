@@ -129,7 +129,7 @@ async function handleSubmit(e){
  if(duplicate&&!confirm("Une fiche de même nom existe déjà dans cette catégorie (« "+duplicate.name+" »). Enregistrer malgré tout ?"))return;
  const selectedDoc=(await allDocs()).find(d=>d.id===fd.get("sourceDocument"));
  const media=[...(existing?.media||[]),...[...f.elements.media.files].map(file=>({name:file.name,type:file.type,blob:file}))];
- const record={...(existing||{}),id:editId||crypto.randomUUID(),name,chinese:String(fd.get("chinese")||"").trim(),pinyin:String(fd.get("pinyin")||"").trim(),category,difficulty:fd.get("difficulty"),description:String(fd.get("description")||"").trim(),steps:String(fd.get("steps")||"").trim(),objectives:String(fd.get("objectives")||"").trim(),technicalCues:String(fd.get("technicalCues")||"").trim(),commonMistakes:String(fd.get("commonMistakes")||"").trim(),equipment:String(fd.get("equipment")||"").trim(),tags:String(fd.get("tags")||"").split(",").map(x=>x.trim()).filter(Boolean),sourceUrl:String(fd.get("sourceUrl")||"").trim(),sourceFederation:fd.get("sourceFederation"),sourceGrade:String(fd.get("sourceGrade")||"").trim(),sourceDocument:fd.get("sourceDocument"),sourceDocumentTitle:selectedDoc?.title||"",sourcePage:String(fd.get("sourcePage")||"").trim(),media,favorite:existing?.favorite||false,createdAt:existing?.createdAt||Date.now(),updatedAt:Date.now(),syncStatus:existing?.syncStatus||"local-only"};
+ const record={...(existing||{}),id:editId||crypto.randomUUID(),name,titleReviewVersion:name===existing?.name?(existing?.titleReviewVersion||0):0,chinese:String(fd.get("chinese")||"").trim(),pinyin:String(fd.get("pinyin")||"").trim(),category,difficulty:fd.get("difficulty"),description:String(fd.get("description")||"").trim(),steps:String(fd.get("steps")||"").trim(),objectives:String(fd.get("objectives")||"").trim(),technicalCues:String(fd.get("technicalCues")||"").trim(),commonMistakes:String(fd.get("commonMistakes")||"").trim(),equipment:String(fd.get("equipment")||"").trim(),tags:String(fd.get("tags")||"").split(",").map(x=>x.trim()).filter(Boolean),sourceUrl:String(fd.get("sourceUrl")||"").trim(),sourceFederation:fd.get("sourceFederation"),sourceGrade:String(fd.get("sourceGrade")||"").trim(),sourceDocument:fd.get("sourceDocument"),sourceDocumentTitle:selectedDoc?.title||"",sourcePage:String(fd.get("sourcePage")||"").trim(),media,favorite:existing?.favorite||false,createdAt:existing?.createdAt||Date.now(),updatedAt:Date.now(),syncStatus:existing?.syncStatus||"local-only"};
  await saveTech(record);f.reset();delete f.dataset.editId;toast(existing?"Fiche mise à jour":"Fiche enregistrée sur cet appareil");go("library");
 }
 
@@ -313,7 +313,7 @@ function titleCandidateFromTechnique(t){
  for(const s of sources){const candidate=cleanTechniqueTitle(s.value);if(candidate&&!isWeakSavedTitle(candidate)&&candidate.toLowerCase()!==String(t.name||"").trim().toLowerCase())return {name:candidate,source:s.source};}
  return null;
 }
-const TITLE_REVIEW_PROMPT="Tu es spécialiste de l'identification des techniques d'arts martiaux à partir d'un document source. Ta tâche est uniquement de vérifier si le titre actuel correspond réellement à la technique décrite dans le PDF. Ignore les descriptions de lieux, les métadonnées, les noms de fichiers, les noms d'auteurs et les légendes sans rapport. N'utilise que les informations explicites du document. Ne déduis pas un nom chinois, un pinyin ou un nom officiel. Si le document ne permet pas d'identifier clairement la technique, conserve suggested_title vide et confidence low. Si un nom officiel est explicitement écrit, propose-le. Sinon, tu peux proposer un intitulé français descriptif très court, en le signalant comme descriptif et non officiel. Réponds uniquement en JSON strict avec les clés suggested_title, title_type (official ou descriptive ou unknown), confidence (high, medium ou low), reason. Le titre doit être court, précis et martial. Titre actuel : ";
+const TITLE_REVIEW_PROMPT="Tu es spécialiste des arts martiaux chinois et de la rédaction française. Vérifie si le titre actuel désigne réellement la technique décrite. Le titre final DOIT être en français naturel, clair et court. Si le titre actuel est anglais ou dans une autre langue, traduis-le en français en conservant uniquement les noms propres, termes chinois/pinyin reconnus et appellations officielles indispensables. Pour un terme chinois sans équivalent français connu, ajoute un descriptif français bref (ex. « Balayage extérieur (Wai Gua) »), sans inventer de traduction officielle. Ne renvoie jamais un titre entièrement anglais. Ignore les lieux, métadonnées, noms de fichiers, auteurs et légendes sans rapport. Base-toi uniquement sur les informations écrites de la fiche ou du PDF, jamais sur la vidéo. Si un nom officiel est explicitement écrit, conserve-le mais ajoute une formulation française si nécessaire. Si le titre actuel est déjà exact et en français, renvoie-le à l’identique. Si la technique ne peut pas être identifiée avec suffisamment de certitude, renvoie suggested_title vide et confidence low. Réponds uniquement en JSON strict avec les clés suggested_title, title_type (official, descriptive, unchanged ou unknown), confidence (high, medium ou low), reason. Titre actuel : ";
 function techniqueContextText(t){
  const fields=[["Titre actuel",t.name],["Catégorie",t.category],["Nom chinois",t.chinese],["Pinyin",t.pinyin],["Description",t.description],["Déroulement",t.steps],["Objectifs / applications",t.objectives],["Points techniques",t.technicalCues],["Erreurs / corrections",t.commonMistakes],["Matériel",t.equipment],["Mots-clés",Array.isArray(t.tags)?t.tags.join(", "):""],["Texte PDF extrait",t.pdfExtractedText],["Texte source",t.sourceDescriptorText],["Noms des documents associés",(t.media||[]).map(m=>m.name).filter(Boolean).join(" ; ")]];
  return fields.filter(x=>String(x[1]||"").trim()).map(x=>x[0]+" : "+String(x[1]).trim()).join("\n").slice(0,24000);
@@ -372,7 +372,9 @@ async function scanLibraryQuality(){
  }catch(e){progress.classList.remove("is-running");progress.textContent="Erreur pendant le contrôle : "+e.message;}finally{btn.disabled=false;}
 }
 
-const REPAIR_STATE_PREFIX="wukong-repair-job-v10-";
+const REPAIR_STATE_PREFIX="wukong-repair-job-v11-";
+const TITLE_REVIEW_VERSION=2;
+function isLikelyEnglishTitle(value){const words=String(value||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");return /\b(front kick|roundhouse kick|side kick|back kick|hook punch|straight punch|wrist lock|arm bar|armbar|leg lock|shoulder lock|hip throw|single leg|double leg|take down|takedown|sweep|guard pass|mount escape|stance|drill|warm up|warmup|workout|exercise|training|block|strike|punch|kick|throw|grip|hold|lock)\b/.test(words);}
 const repairRuntime={titles:false,categories:false};
 function getRepairState(kind){try{return JSON.parse(localStorage.getItem(REPAIR_STATE_PREFIX+kind)||"null");}catch{return null;}}
 function putRepairState(kind,state){localStorage.setItem(REPAIR_STATE_PREFIX+kind,JSON.stringify(state));}
@@ -397,7 +399,7 @@ async function runRepairJob(kind){
  try{
   let state=getRepairState(kind);
   if(!state||(!state.pendingIds?.length&&!state.doneIds?.length)){
-   const all=await allTech(),eligible=kind==="titles"?all.filter(t=>isWeakSavedTitle(t.name)):all.filter(t=>!CATEGORIES.some(c=>c[0]===String(t.category||"").trim()));
+   const all=await allTech(),eligible=kind==="titles"?all.filter(t=>Number(t.titleReviewVersion)!==TITLE_REVIEW_VERSION):all.filter(t=>!CATEGORIES.some(c=>c[0]===String(t.category||"").trim()));
    state={kind,pendingIds:eligible.map(t=>t.id),doneIds:[],candidates:[],errors:[],skipped:[],running:false,paused:false,stopped:false,createdAt:Date.now()};putRepairState(kind,state);
   }
   if(!state.pendingIds.length){renderRepairJob(kind,state);el.progress.textContent="Toutes les fiches éligibles ont déjà été traitées. Examine les résultats ou réinitialise pour refaire l'analyse.";return;}
@@ -411,7 +413,7 @@ async function runRepairJob(kind){
    try{
     const result=kind==="titles"?await reviewTechniqueTitle(t,key):await classifyTechniqueCategory(t,key);
     if(result?.skip)state.skipped.push({id,name:String(t.name||"Fiche"),reason:String(result.reason||"Source insuffisante")});
-    else if(kind==="titles"){const suggested=cleanTechniqueTitle(result?.suggested_title||""),confidence=String(result?.confidence||"low").toLowerCase(),current=String(t.name||"");state.candidates.push({id:t.id,current,suggested,source:result.title_type==="official"?"Nom explicitement indiqué dans le PDF":result.title_type==="descriptive"?"Intitulé descriptif":"À vérifier",confidence,reason:String(result?.reason||"Aucune justification fournie.").slice(0,300),selected:!!suggested&&confidence==="high"&&suggested.toLowerCase()!==current.trim().toLowerCase(),ignored:false,applied:false});}
+    else if(kind==="titles"){let suggested=cleanTechniqueTitle(result?.suggested_title||""),confidence=String(result?.confidence||"low").toLowerCase(),current=String(t.name||"");let reason=String(result?.reason||"Aucune justification fournie.");if(suggested&&isLikelyEnglishTitle(suggested)){suggested="";confidence="low";reason="Proposition écartée : le titre proposé n’est pas formulé en français. Complète les informations de la fiche puis relance le contrôle.";}if(suggested&&suggested.toLocaleLowerCase("fr-FR")===current.trim().toLocaleLowerCase("fr-FR")&&confidence==="high"){t.titleReviewVersion=TITLE_REVIEW_VERSION;t.titleReviewedAt=Date.now();await saveTech(t);}else{state.candidates.push({id:t.id,current,suggested,source:result.title_type==="official"?"Nom officiel reformulé en français":result.title_type==="descriptive"?"Intitulé descriptif français":result.title_type==="unchanged"?"Titre vérifié":"À vérifier",confidence,reason:reason.slice(0,300),selected:!!suggested&&confidence==="high"&&suggested.toLocaleLowerCase("fr-FR")!==current.trim().toLocaleLowerCase("fr-FR"),ignored:false,applied:false});}}
     else{const category=String(result?.category||"").trim(),confidence=String(result?.confidence||"low").toLowerCase();state.candidates.push({id:t.id,name:String(t.name||"Fiche sans titre"),current:String(t.category||"À déterminer"),category:CATEGORIES.some(c=>c[0]===category)?category:"",confidence,reason:String(result?.reason||"Aucune justification fournie.").slice(0,260),selected:CATEGORIES.some(c=>c[0]===category)&&confidence==="high",ignored:false,applied:false});}
     state.doneIds.push(id);
    }catch(e){state.errors.push({id,name:String(t.name||"Fiche"),reason:String(e.message||e)});}
@@ -445,8 +447,8 @@ async function scanExistingTitles(){return runRepairJob("titles");}
 async function applyExistingTitleRepairs(){
  const state=getRepairState("titles");if(!state)return;const candidates=state.candidates||[],chosen=candidates.filter((c,i)=>!c.ignored&&!c.applied&&$("#titleRepairList").querySelector('[data-title-check="'+i+'"]')?.checked),updates=chosen.map(c=>({id:c.id,name:cleanTechniqueTitle($("#titleRepairList").querySelector('[data-title-value="'+candidates.indexOf(c)+'"]')?.value)})).filter(x=>x.name);
  if(!updates.length){toast("Aucune correction valide sélectionnée");return;}if(!confirm("Corriger "+updates.length+" titre(s) ? Seul le titre sera modifié."))return;
- const all=await allTech();let done=0;for(const u of updates){const t=all.find(x=>String(x.id)===String(u.id));if(!t)continue;t.name=u.name;t.updatedAt=Date.now();await saveTech(t);const c=candidates.find(x=>String(x.id)===String(u.id));if(c){c.applied=true;c.selected=false;}done++;}
- state.candidates=candidates;putRepairState("titles",state);renderRepairJob("titles",state);toast(done+" titre(s) corrigé(s)");await renderHome();if(currentView==="library")await renderLibrary();
+ if(updates.some(u=>isLikelyEnglishTitle(u.name))){toast("Correction refusée : les titres doivent être rédigés en français.");return;}const all=await allTech();let done=0;for(const u of updates){const t=all.find(x=>String(x.id)===String(u.id));if(!t)continue;t.name=u.name;t.titleReviewVersion=TITLE_REVIEW_VERSION;t.titleReviewedAt=Date.now();t.updatedAt=Date.now();await saveTech(t);done++;}
+ const changedIds=new Set(updates.map(u=>String(u.id)));state.candidates=candidates.filter(c=>!changedIds.has(String(c.id)));state.doneIds=[...new Set([...(state.doneIds||[]),...updates.map(u=>u.id)])];putRepairState("titles",state);renderRepairJob("titles",state);toast(done+" titre(s) corrigé(s) et retiré(s) de la liste");await renderHome();if(currentView==="library")await renderLibrary();
 }
 async function applyExistingCategoryRepairs(){
  const state=getRepairState("categories");if(!state)return;const candidates=state.candidates||[],chosen=candidates.filter((c,i)=>!c.ignored&&!c.applied&&$("#categoryRepairList").querySelector('[data-category-check="'+i+'"]')?.checked),updates=chosen.map(c=>({id:c.id,category:$("#categoryRepairList").querySelector('[data-category-value="'+candidates.indexOf(c)+'"]')?.value||c.category})).filter(x=>CATEGORIES.some(c=>c[0]===x.category));
@@ -455,17 +457,6 @@ async function applyExistingCategoryRepairs(){
  state.candidates=candidates;putRepairState("categories",state);renderRepairJob("categories",state);toast(done+" exercice(s) classé(s)");await renderHome();if(currentView==="library")await renderLibrary();
 }
 
-async function applyExistingTitleRepairs(){
- const candidates=window.__wukongTitleCandidates||[],chosen=candidates.filter((c,i)=>$("#titleRepairList").querySelector('[data-title-check="'+i+'"]')?.checked);
- const updates=chosen.map(c=>({id:c.id,name:cleanTechniqueTitle($("#titleRepairList").querySelector('[data-title-value="'+candidates.indexOf(c)+'"]')?.value)})).filter(x=>x.name);
- if(!updates.length){toast("Aucune correction valide sélectionnée");return;}
- if(!confirm("Corriger "+updates.length+" titre(s) ? Seul le champ du titre sera modifié. Les vidéos, PDF, médias et autres informations seront conservés."))return;
- const all=await allTech();let done=0;
- for(const u of updates){const t=all.find(x=>x.id===u.id);if(!t)continue;t.name=u.name;t.updatedAt=Date.now();await saveTech(t);done++;}
- $("#titleRepairProgress").textContent=done+" titre(s) corrigé(s). Aucun média ni autre champ n’a été modifié.";
- $("#titleRepairList").innerHTML="";window.__wukongTitleCandidates=[];$("#applyTitlesBtn").disabled=true;toast(done+" titre(s) corrigé(s)");
- await renderHome();if(currentView==="library")await renderLibrary();if(currentView==="favorites")await renderFavorites();
-}
 function restoreFile(value){if(value instanceof File)return value;return new File([value],value.name||"fichier",{type:value.type||"application/octet-stream",lastModified:value.lastModified||Date.now()});}
 function renderBatchPreview(){
  const pending=batchQueue.filter(q=>!q.imported).length,done=batchQueue.length-pending;
