@@ -1,3 +1,11 @@
+## V10.35 — Assistant de correction fiche par fiche
+- Depuis le contrôle qualité, lancement d’une proposition IA sur une fiche précise sans devoir la sélectionner dans la bibliothèque.
+- Les propositions restent comparables et cochables champ par champ ; rien n’est appliqué avant confirmation.
+- Avant validation, chaque champ sélectionné est comparé à sa valeur au moment de l’analyse : si la fiche a changé entre-temps, ce champ est ignoré pour éviter d’écraser une modification récente.
+- Les médias (vidéos, PDF et autres fichiers) ne sont jamais envoyés par cette fonction ni modifiés lors de l’application des champs.
+- La sélection multiple existante pour l’amélioration IA reste disponible.
+- Version visible et cache PWA renouvelés en V10.35.
+
 ## V10.34 — Diagnostic guidé de fiabilité des fiches et médias
 - Le contrôle qualité distingue les champs manquants (titre, catégorie, description, étapes, points techniques) pour aider à compléter chaque fiche.
 - Les médias sont vérifiés pour repérer les fichiers absents, vides, impossibles à lire sur un petit échantillon, les noms manquants et les incohérences entre extension et type MIME.
