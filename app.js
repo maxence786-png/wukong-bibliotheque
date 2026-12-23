@@ -102,7 +102,7 @@ async function applyQualitySuggestion(id){
  if(!checked.length){toast("Coche au moins un champ à appliquer.");return;}
  const all=await allTech(),t=all.find(x=>String(x.id)===String(id));if(!t){toast("Cette fiche n’existe plus.");return;}
  const proposal=entry.proposal,allowed=["name","description","steps","objectives","technicalCues","commonMistakes","equipment","difficulty","tags"];
- const safe=checked.filter(input=>allowed.includes(input.dataset.qualityField)&&String(t[input.dataset.qualityField]??"")===String(entry.source[input.dataset.qualityField]??""));
+ const safe=checked.filter(input=>{const key=input.dataset.qualityField;if(!allowed.includes(key))return false;const current=key==="tags"?JSON.stringify(t.tags||[]):String(t[key]??"");return current===entry.source[key];});
  const conflicts=checked.length-safe.length;
  if(!safe.length){toast("La fiche a changé depuis l’analyse. Relance une proposition avant de valider.");return;}
  const labels=safe.map(input=>input.closest("label")?.querySelector("b")?.textContent||input.dataset.qualityField);
