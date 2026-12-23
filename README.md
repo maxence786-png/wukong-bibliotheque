@@ -1,3 +1,11 @@
+## V10.32 — Audit global des médias vidéo et PDF
+- Le contrôle qualité recherche les PDF identiques entre fiches grâce à leur empreinte SHA-256 lorsque le navigateur le permet.
+- Les vidéos sont comparées par nom normalisé et taille ; ces correspondances restent indicatives et doivent être vérifiées.
+- L'audit inclut aussi les fiches archivées et affiche les fiches et fichiers concernés avec un accès direct à chaque fiche.
+- Aucun média n'est supprimé, déplacé, fusionné ou remplacé : le contrôle est strictement consultatif.
+- Le contrôle existant des titres, contenus similaires, fiches incomplètes et intégrité des médias est conservé.
+- Version visible et cache PWA renouvelés en V10.32.
+
 ## V10.31 — Détection des doublons dans les imports massifs vidéo + PDF
 - Les vidéos déjà présentes sont repérées par nom normalisé et taille, avec recours à l'empreinte d'import enregistrée.
 - L'utilisateur peut compléter la fiche existante avec les nouveaux médias sans remplacer son contenu, ou choisir de créer une fiche distincte.

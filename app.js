@@ -113,48 +113,44 @@ async function applyQualitySuggestion(id){
  if(currentView==="library")await renderLibrary();else await renderHome();
 }
 async function runLibraryQualityScan(){
- const items=(await allTech()).filter(t=>!t.archivedAt),groups=new Map(),incomplete=[],mediaIssues=[],similarPairs=[];
+ const allItems=await allTech(),items=allItems.filter(t=>!t.archivedAt),groups=new Map(),incomplete=[],mediaIssues=[],similarPairs=[],mediaDuplicateGroups=new Map();
  const norm=s=>normalizeSearchText(s).replace(/\s+/g," ").trim();
+ const mediaHashCache=new Map(),panel=$("#libraryQualityResults");
+ panel.hidden=false;panel.innerHTML='<div class="quality-scan-summary"><b>Contrôle de la bibliothèque en cours</b><span>Analyse des fiches et des médias locaux…</span></div>';
  for(const t of items){
-  const key=norm(t.name);
-  if(key){if(!groups.has(key))groups.set(key,[]);groups.get(key).push(t);}
-  const missing=[];
-  if(!t.name||/^(exercice|technique|video|à compléter|a completer)$/i.test(String(t.name).trim()))missing.push("titre");
+  const key=norm(t.name);if(key){if(!groups.has(key))groups.set(key,[]);groups.get(key).push(t);}
+  const missing=[];if(!t.name||/^(exercice|technique|video|à compléter|a completer)$/i.test(String(t.name).trim()))missing.push("titre");
   if(!techniqueCategories(t).length)missing.push("catégorie");
   if(!String(t.description||t.steps||t.technicalCues||"").trim())missing.push("description ou points techniques");
   if(missing.length)incomplete.push({t,missing});
   const media=t.media||[],seen=new Set(),problems=[];
-  for(const m of media){
-   const identity=mediaIdentity(m);
-   if(seen.has(identity))problems.push("média présent plusieurs fois : "+(m.name||"sans nom"));
-   seen.add(identity);
-   if(!m.blob||typeof m.blob.size!=="number")problems.push("fichier média manquant ou illisible : "+(m.name||"sans nom"));
-   if(!m.name)problems.push("média sans nom de fichier");
-  }
+  for(const m of media){const identity=mediaIdentity(m);if(seen.has(identity))problems.push("média présent plusieurs fois : "+(m.name||"sans nom"));seen.add(identity);if(!m.blob||typeof m.blob.size!=="number")problems.push("fichier média manquant ou illisible : "+(m.name||"sans nom"));if(!m.name)problems.push("média sans nom de fichier");}
   if(problems.length)mediaIssues.push({t,problems});
  }
- const duplicates=[...groups.entries()].filter(([key,list])=>key&&list.length>1).map(([key,list])=>list);
- const duplicateIds=new Set(duplicates.flatMap(g=>g.map(t=>String(t.id))));
- for(let i=0;i<items.length;i++){
-  const first=items[i];if(!first.name)continue;
-  for(let j=i+1;j<items.length;j++){
-   const second=items[j];if(!second.name||norm(first.name)===norm(second.name))continue;
-   const a=techniqueCategories(first),b=techniqueCategories(second);
-   if(a.length&&b.length&&!a.some(c=>b.includes(c)))continue;
-   const match=findSimilarTechnique([first],second);
-   if(match&&match.score>=.76&&!duplicateIds.has(String(first.id))&&!duplicateIds.has(String(second.id))){
-    similarPairs.push({a:first,b:second,reason:match.reason,score:match.score});
-   }
-  }
- }
- const panel=$("#libraryQualityResults");
- panel.innerHTML='<div class="quality-scan-summary"><b>Résultat du contrôle qualité</b><span>'+duplicates.length+' groupe(s) de titres identiques · '+similarPairs.length+' paire(s) de contenu proche · '+incomplete.length+' fiche(s) incomplète(s) · '+mediaIssues.length+' fiche(s) avec anomalie média</span></div>'+
+ // PDF : empreinte SHA-256 ; vidéo : nom normalisé + taille (correspondance indicative).
+ let mediaChecked=0;
+ for(const t of allItems){for(const m of t.media||[]){
+  const type=String(m.type||"").toLowerCase(),name=String(m.name||"");
+  const isPdf=type.includes("pdf")||/\.pdf$/i.test(name);
+  const isVideo=type.startsWith("video/")||String(m.role||"").toLowerCase().includes("video")||/\.(mp4|mov|m4v|webm|avi|mkv)$/i.test(name);
+  if(!isPdf&&!isVideo||!m.blob||typeof m.blob.size!=="number")continue;
+  let key="",method="";
+  if(isPdf){let hash=mediaHashCache.get(m.blob);if(!hash){hash=pdfContentHash(m.blob);mediaHashCache.set(m.blob,hash);}try{hash=await hash;}catch{hash="";}
+   if(hash){key="pdf:sha256:"+hash;method="PDF identique (SHA-256)";}else{key="pdf:name-size:"+norm(name)+":"+Number(m.blob.size);method="PDF potentiellement identique (nom + taille)";}}
+  else{const normalizedName=norm(name);if(!normalizedName)continue;key="video:name-size:"+normalizedName+":"+Number(m.blob.size);method="Vidéo potentiellement identique (nom + taille)";}
+  if(!mediaDuplicateGroups.has(key))mediaDuplicateGroups.set(key,{method,entries:[]});mediaDuplicateGroups.get(key).entries.push({t,m});mediaChecked++;
+ }if(mediaChecked&&mediaChecked%20===0)panel.innerHTML='<div class="quality-scan-summary"><b>Contrôle de la bibliothèque en cours</b><span>'+mediaChecked+' médias vidéo/PDF examinés… Aucun fichier n’est modifié.</span></div>';}
+ const mediaDuplicates=[...mediaDuplicateGroups.values()].map(g=>({...g,entries:g.entries.filter((entry,index,array)=>array.findIndex(other=>String(other.t.id)===String(entry.t.id))===index)})).filter(g=>g.entries.length>1);
+ const duplicates=[...groups.entries()].filter(([key,list])=>key&&list.length>1).map(([key,list])=>list),duplicateIds=new Set(duplicates.flatMap(g=>g.map(t=>String(t.id))));
+ for(let i=0;i<items.length;i++){const first=items[i];if(!first.name)continue;for(let j=i+1;j<items.length;j++){const second=items[j];if(!second.name||norm(first.name)===norm(second.name))continue;const a=techniqueCategories(first),b=techniqueCategories(second);if(a.length&&b.length&&!a.some(c=>b.includes(c)))continue;const match=findSimilarTechnique([first],second);if(match&&match.score>=.76&&!duplicateIds.has(String(first.id))&&!duplicateIds.has(String(second.id)))similarPairs.push({a:first,b:second,reason:match.reason,score:match.score});}}
+ const mediaDuplicateHtml=mediaDuplicates.length?'<h4>Doublons de médias entre fiches</h4><p class="quality-scan-note">Les PDF sont comparés par contenu lorsque SHA-256 est disponible. Les vidéos sont repérées par nom et taille : ce sont des correspondances possibles, pas une preuve de contenu identique. Les fiches archivées sont incluses. Aucun média n’a été supprimé ni déplacé.</p>'+mediaDuplicates.map(group=>'<div class="quality-scan-row"><b>'+escapeHTML(group.method)+'</b><small>'+group.entries.map(({t,m})=>escapeHTML((t.name||"Fiche sans titre")+(t.archivedAt?" · archivée":"")+" — "+(m.name||"média sans nom"))).join("<br>")+'</small>'+group.entries.map(({t})=>'<button type="button" class="text-btn" data-quality-edit="'+escapeHTML(String(t.id))+'">Ouvrir « '+escapeHTML(t.name||"Sans titre")+' »</button>').join("")+'</div>').join(""):'<h4>Doublons de médias entre fiches</h4><p>Aucun groupe de médias vidéo/PDF potentiellement répété détecté.</p>';
+ panel.innerHTML='<div class="quality-scan-summary"><b>Résultat du contrôle qualité</b><span>'+duplicates.length+' groupe(s) de titres identiques · '+similarPairs.length+' paire(s) de contenu proche · '+incomplete.length+' fiche(s) incomplète(s) · '+mediaIssues.length+' fiche(s) avec anomalie média · '+mediaDuplicates.length+' groupe(s) de médias répétés</span></div>'+
+ mediaDuplicateHtml+
  (duplicates.length?'<h4>Doublons de titre exacts</h4>'+duplicates.map(group=>'<div class="quality-scan-row"><b>'+escapeHTML(group[0].name||"Sans titre")+'</b><small>'+group.length+' fiches : '+group.map(t=>escapeHTML(t.name||t.id)).join(" · ")+'</small>'+group.map(t=>'<button type="button" class="text-btn" data-quality-edit="'+escapeHTML(String(t.id))+'">Ouvrir cette fiche</button>').join("")+'</div>').join(""):'<p>Aucun doublon de titre exact détecté.</p>')+
  (similarPairs.length?'<h4>Exercices potentiellement similaires à comparer</h4>'+similarPairs.slice(0,100).map(({a,b,reason,score})=>'<div class="quality-scan-row"><b>'+escapeHTML(a.name||"Sans titre")+' ↔ '+escapeHTML(b.name||"Sans titre")+'</b><small>'+escapeHTML(reason)+' · proximité indicative '+Math.round(score*100)+' % · comparaison automatique à confirmer</small><button type="button" class="text-btn" data-quality-edit="'+escapeHTML(String(a.id))+'">Ouvrir la première fiche</button><button type="button" class="text-btn" data-merge-review="'+escapeHTML(String(a.id))+'" data-merge-source="'+escapeHTML(String(b.id))+'">Comparer et compléter A depuis B</button><button type="button" class="text-btn" data-merge-review="'+escapeHTML(String(b.id))+'" data-merge-source="'+escapeHTML(String(a.id))+'">Comparer et compléter B depuis A</button></div>').join("")+(similarPairs.length>100?'<p>100 premières paires affichées sur '+similarPairs.length+'.</p>':""):'<p>Aucune paire de contenu proche détectée dans les catégories comparables.</p>')+
  (incomplete.length?'<h4>Fiches à compléter</h4>'+incomplete.map(({t,missing})=>'<div class="quality-scan-row"><b>'+escapeHTML(t.name||"Sans titre")+'</b><small>'+escapeHTML(missing.join(", "))+'</small><button type="button" class="text-btn" data-quality-edit="'+escapeHTML(String(t.id))+'">Ouvrir la fiche</button></div>').join(""):'<p>Aucune fiche incomplète selon les critères automatiques.</p>')+
  (mediaIssues.length?'<h4>Intégrité des médias à vérifier</h4>'+mediaIssues.map(({t,problems})=>'<div class="quality-scan-row"><b>'+escapeHTML(t.name||"Sans titre")+'</b><small>'+escapeHTML(problems.join(" · "))+'</small><button type="button" class="text-btn" data-quality-edit="'+escapeHTML(String(t.id))+'">Ouvrir la fiche</button></div>').join(""):'<p>Aucune anomalie de fichier média détectée dans les fiches contrôlées.</p>');
- panel.hidden=false;
- toast("Contrôle terminé : "+similarPairs.length+" paire(s) proche(s), "+incomplete.length+" fiche(s) incomplète(s), "+mediaIssues.length+" anomalie(s) média.");
+ panel.hidden=false;toast("Contrôle terminé : "+mediaDuplicates.length+" groupe(s) de médias répétés, "+similarPairs.length+" paire(s) proche(s), "+incomplete.length+" fiche(s) incomplète(s).");
 }
 const MERGEABLE_FIELDS=[
  ["description","Description"],["steps","Étapes techniques"],["objectives","Objectifs"],
