@@ -796,10 +796,16 @@ function dataURLtoBlob(url){const [meta,data]=url.split(",");const mime=meta.mat
 function downloadBlob(blob,name){const a=document.createElement("a");const u=URL.createObjectURL(blob);a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500);}
 async function importBackup(file){
  const obj=JSON.parse(await file.text());if(!Array.isArray(obj.techniques))throw Error("Fichier de sauvegarde invalide");
- const current=await allTech(),ids=new Set(current.map(t=>t.id)),normalize=s=>String(s||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();let added=0,skipped=0;
- for(const source of obj.techniques){const t={...source,media:(source.media||[]).map(m=>({...m,blob:m.blob||dataURLtoBlob(m.data)}))};delete t.data;
-  if(ids.has(t.id)||current.some(x=>normalize(x.name)===normalize(t.name)&&x.category===t.category)){skipped++;continue;}
-  await saveTech(t);ids.add(t.id);current.push(t);added++;
+ const current=await allTech(),ids=new Set(current.map(t=>String(t.id))),normalize=s=>String(s||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();let added=0,skipped=0;
+ const validCategories=source=>[...new Set([...(Array.isArray(source.categories)?source.categories:[]),source.category].filter(x=>CATEGORIES.some(c=>c[0]===x)))];
+ for(const source of obj.techniques){
+  const categories=validCategories(source);
+  const primary=categories.includes(source.category)?source.category:(categories[0]||"À déterminer");
+  const t={...source,category:primary,categories,media:(source.media||[]).map(m=>({...m,blob:m.blob||dataURLtoBlob(m.data)}))};delete t.data;
+  const duplicateById=ids.has(String(t.id));
+  const duplicateByName=current.some(x=>normalize(x.name)===normalize(t.name)&&techniqueCategories(x).some(category=>categories.includes(category)));
+  if(duplicateById||duplicateByName){skipped++;continue;}
+  await saveTech(t);ids.add(String(t.id));current.push(t);added++;
  }
  const docs=await allDocs(),docIds=new Set(docs.map(d=>d.id));let docsAdded=0;
  for(const source of (obj.documents||[])){if(docIds.has(source.id)){skipped++;continue;}const d={...source};if(d.file?.data)d.file={...d.file,blob:dataURLtoBlob(d.file.data)};delete d.data;await saveDoc(d);docIds.add(d.id);docsAdded++;}
