@@ -1,3 +1,10 @@
+## V10.22 — Archivage réversible et contrôle qualité
+- Archivage groupé des fiches sélectionnées, sans suppression des données ou médias.
+- Filtre pour afficher les fiches archivées et possibilité de les restaurer en lot.
+- Contrôle local des doublons potentiels par titre normalisé.
+- Repérage des fiches sans titre exploitable, sans catégorie ou sans description/points techniques, avec accès direct à la fiche.
+- Version visible et cache PWA V10.22.
+
 ## V10.21 — Gestion groupée de la bibliothèque
 - Sélection individuelle des fiches depuis les cartes de la bibliothèque.
 - Sélection en un clic de tous les résultats actuellement filtrés, ou désélection globale.
