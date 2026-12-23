@@ -1,3 +1,10 @@
+## V10.26 — Comparaison et rapprochement sécurisé des fiches
+- Depuis les paires d'exercices similaires du contrôle qualité, comparaison des deux fiches et choix du sens de rapprochement.
+- Transfert au choix des champs absents (description, étapes, objectifs, points techniques, erreurs fréquentes, matériel, noms chinois/pinyin, sources et mots-clés), des catégories manquantes et des médias non déjà associés.
+- Aucun champ déjà renseigné n'est écrasé ; le titre n'est jamais remplacé.
+- La fiche source reste intégralement conservée. Aucune suppression ni fusion destructive.
+- Validation explicite des cases avant transfert ; cache et version PWA renouvelés.
+
 ## V10.25 — Contrôle qualité et intégrité de la bibliothèque
 - Le contrôle local repère les titres strictement identiques, les exercices dont le contenu paraît proche, les fiches incomplètes et les anomalies de médias (fichier manquant/illisible, média sans nom, média répété dans une fiche).
 - Les paires similaires affichent une proximité indicative et deux liens pour examiner chaque fiche ; ce résultat est une aide au tri, pas une décision de fusion.
