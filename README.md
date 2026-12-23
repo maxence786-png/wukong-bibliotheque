@@ -338,3 +338,10 @@
 - Les erreurs et annulations de transaction sont propagées à l'appelant au lieu de signaler prématurément une réussite.
 - La connexion réagit aux changements de version et signale les mises à niveau bloquées sans supprimer ni réinitialiser la base.
 - Version de schéma IndexedDB inchangée : aucune migration destructive et aucune modification des données existantes.
+
+
+## V10.50 — Sauvegardes et restaurations sécurisées
+- Export complet des fiches, vidéos, images, PDF et documents fédéraux, avec comptage des éléments et gestion explicite des erreurs de lecture.
+- Validation intégrale du JSON et des données médias avant toute écriture ; les fichiers mal formés sont refusés.
+- Confirmation récapitulative avant restauration et import atomique des fiches et documents dans une transaction IndexedDB multi-magasins.
+- Les doublons sont ignorés ; les fiches et documents existants ne sont jamais remplacés.
