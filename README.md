@@ -1,4 +1,4 @@
-# Wukong — Bibliothèque technique (V10.8)
+# Wukong — Bibliothèque technique (V10.8.1)
 
 ## Import vidéo + fiche PDF déjà analysée
 - Les vidéos et PDF sont associés automatiquement par chemin ou nom exact.
@@ -51,10 +51,10 @@
 - Le retour depuis la fiche ramène directement au contrôle des titres.
 - Les titres anglais doivent être traduits simplement et fidèlement en français, sans ajout de précision ni reformulation descriptive.
 - Les titres français corrects sont conservés.
-- Version visible et cache PWA renouvelés en V10.8.
+- Version visible et cache PWA renouvelés en V10.8.1.
 
 
-## V10.8 — contrôle des titres simplifié et persistant
+## V10.8.1 — contrôle des titres simplifié et persistant
 - Les fiches examinées sont mémorisées individuellement avec une empreinte de leur titre et de leurs informations techniques.
 - Les titres validés ou ignorés ne réapparaissent plus dans les contrôles suivants tant que la fiche n'a pas changé.
 - Une modification du titre ou des informations techniques rend uniquement cette fiche à nouveau vérifiable.
@@ -62,4 +62,8 @@
 - Les propositions françaises suffisamment fiables sont présélectionnées ; la sélection globale ignore les propositions vides ou anglaises.
 - L'écran ne conserve que l'essentiel : titre actuel, proposition, validation, ouverture de la fiche et possibilité d'ignorer.
 - La réinitialisation de la liste conserve les validations et exclusions déjà mémorisées.
-- Version visible et cache PWA renouvelés en V10.8.
+- Version visible et cache PWA renouvelés en V10.8.1.
+
+
+## V10.8.1 — libellé de relance clarifié
+- Après une analyse terminée, le bouton indique toujours « Analyser les nouvelles fiches » : il ne suggère plus à tort de relancer toute la bibliothèque.
