@@ -1,4 +1,4 @@
-# Wukong — Bibliothèque technique (V10.9)
+# Wukong — Bibliothèque technique (V10.12)
 
 ## Import vidéo + fiche PDF déjà analysée
 - Les vidéos et PDF sont associés automatiquement par chemin ou nom exact.
@@ -93,3 +93,11 @@
 - Une seconde tentative textuelle exploite ensuite les informations récupérées.
 - Les fiches sans proposition restent réexaminables ; les titres français déjà validés restent protégés.
 - Les médias et les données locales ne sont pas supprimés.
+
+
+## V10.12 — réparation du classement automatique des catégories
+- Rétablissement de la consigne Gemini de classement qui manquait et provoquait un arrêt immédiat.
+- Première analyse de toutes les fiches, même si une catégorie est déjà renseignée.
+- Les catégories existantes ne sont pas modifiées automatiquement : les propositions différentes sont présentées pour validation.
+- Mémorisation de l'analyse par contenu pour éviter de retraiter les mêmes fiches ; le bouton de réinitialisation relance un cycle complet.
+- Analyse du PDF associé en complément des champs texte et nouvelle tentative si la catégorie renvoyée n'est pas valide.
