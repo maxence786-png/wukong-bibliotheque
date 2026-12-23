@@ -220,6 +220,36 @@ async function openDetail(id){
  $("#favoriteDetail").onclick=async()=>{t.favorite=!t.favorite;await saveTech(t);openDetail(id);};
 }
 async function toggleFavorite(id){const t=(await allTech()).find(x=>x.id===id);if(!t)return;t.favorite=!t.favorite;await saveTech(t);if(currentView==="library")renderLibrary();else if(currentView==="favorites")renderFavorites();else renderHome();}
+function techniqueSimilarityText(t){
+ const parts=[t.name,t.chinese,t.pinyin,t.description,t.steps,t.objectives,t.technicalCues,t.commonMistakes,t.equipment,Array.isArray(t.tags)?t.tags.join(" "):t.tags].filter(Boolean);
+ return normalizeSearchText(parts.join(" ")).split(/\\s+/).filter(w=>w.length>2&&!["avec","dans","pour","sur","une","des","les","par","the","and","from","this","that"].includes(w));
+}
+function mediaIdentity(m){return normalizeSearchText(m?.name||"")+"|"+Number(m?.blob?.size||m?.size||0)+"|"+String(m?.type||"");}
+function findSimilarTechnique(items,candidate,mediaFile=null){
+ const candidateName=normalizeSearchText(candidate.name),candidateTokens=new Set(techniqueSimilarityText(candidate));let best=null;
+ for(const item of items){
+  if(String(item.id)===String(candidate.id)||item.archivedAt)continue;
+  const itemName=normalizeSearchText(item.name),itemTokens=new Set(techniqueSimilarityText(item)),common=[...candidateTokens].filter(w=>itemTokens.has(w)).length;
+  const contentRatio=common/Math.max(1,Math.min(candidateTokens.size,itemTokens.size));
+  const nameParts=new Set(candidateName.split(" ").filter(Boolean)),itemNameParts=new Set(itemName.split(" ").filter(Boolean));
+  const nameRatio=[...nameParts].filter(w=>itemNameParts.has(w)).length/Math.max(1,Math.min(nameParts.size,itemNameParts.size));
+  const exactName=!!candidateName&&candidateName===itemName;
+  const sameMedia=!!mediaFile&&(item.media||[]).some(m=>mediaIdentity(m)===mediaIdentity({name:mediaFile.name,type:mediaFile.type,blob:mediaFile}));
+  const sameCategory=techniqueCategories(item).some(c=>techniqueCategories(candidate).includes(c));
+  let score=0,reason="";
+  if(sameMedia){score=1;reason="même fichier média";}
+  else if(exactName){score=sameCategory?.99:.94;reason="même titre";}
+  else if(candidateTokens.size>=5&&itemTokens.size>=5&&contentRatio>=.78){score=.82+Math.min(.15,contentRatio*.15);reason="contenu technique très proche";}
+  else if(nameRatio>=.8&&contentRatio>=.22&&candidateTokens.size>=5){score=.76;reason="titre proche et contenu commun";}
+  if(score&&(!best||score>best.score))best={item,score,reason};
+ }
+ return best;
+}
+function appendNewMedia(target,media){
+ const known=new Set((target.media||[]).map(mediaIdentity));let added=0;
+ for(const entry of media||[]){const key=mediaIdentity(entry);if(!known.has(key)){target.media=[...(target.media||[]),entry];known.add(key);added++;}}
+ return added;
+}
 async function handleSubmit(e){
  e.preventDefault();const f=e.currentTarget,fd=new FormData(f),editId=f.dataset.editId||"";
  const all=await allTech(),existing=all.find(t=>t.id===editId),name=String(fd.get("name")||"").trim(),category=String(fd.get("category")||"");const categories=[...new Set([...f.querySelectorAll('input[name="categories"]:checked')].map(x=>x.value).filter(x=>CATEGORIES.some(c=>c[0]===x)))];if(!categories.length&&category)categories.push(category);const primaryCategory=category||categories[0]||"";
@@ -229,6 +259,16 @@ async function handleSubmit(e){
  const selectedDoc=(await allDocs()).find(d=>d.id===fd.get("sourceDocument"));
  const media=[...(existing?.media||[]),...[...f.elements.media.files].map(file=>({name:file.name,type:file.type,blob:file}))];
  const reviewFields=["name","category","chinese","pinyin","description","steps","objectives","technicalCues","commonMistakes","equipment"];const newReviewTags=String(fd.get("tags")||"").split(",").map(x=>x.trim()).filter(Boolean);const reviewInputChanged=!!existing&&(reviewFields.some(k=>String(existing[k]??"")!==String(k==="name"?name:fd.get(k)??""))||JSON.stringify(existing.tags||[])!==JSON.stringify(newReviewTags)||JSON.stringify((existing.media||[]).map(m=>m.name||""))!==JSON.stringify(media.map(m=>m.name||"")));const record={...(existing||{}),id:editId||crypto.randomUUID(),name:name||"À compléter",category:primaryCategory||"À déterminer",categories,titleReviewVersion:!existing||reviewInputChanged?0:(existing?.titleReviewVersion||0),titleReviewFingerprint:reviewInputChanged?"":(existing?.titleReviewFingerprint||""),titleReviewIgnoredFingerprint:reviewInputChanged?"":(existing?.titleReviewIgnoredFingerprint||""),chinese:String(fd.get("chinese")||"").trim(),pinyin:String(fd.get("pinyin")||"").trim(),difficulty:fd.get("difficulty"),description:String(fd.get("description")||"").trim(),steps:String(fd.get("steps")||"").trim(),objectives:String(fd.get("objectives")||"").trim(),technicalCues:String(fd.get("technicalCues")||"").trim(),commonMistakes:String(fd.get("commonMistakes")||"").trim(),equipment:String(fd.get("equipment")||"").trim(),tags:newReviewTags,sourceUrl:String(fd.get("sourceUrl")||"").trim(),sourceFederation:fd.get("sourceFederation"),sourceGrade:String(fd.get("sourceGrade")||"").trim(),sourceDocument:fd.get("sourceDocument"),sourceDocumentTitle:selectedDoc?.title||"",sourcePage:String(fd.get("sourcePage")||"").trim(),media,favorite:existing?.favorite||false,createdAt:existing?.createdAt||Date.now(),updatedAt:Date.now(),syncStatus:existing?.syncStatus||"local-only"};
+ if(!existing){
+  const similar=findSimilarTechnique(all,record);
+  if(similar){
+   const mediaAdded=record.media.filter(m=>!(similar.item.media||[]).some(x=>mediaIdentity(x)===mediaIdentity(m)));
+   if(mediaAdded.length&&confirm("Une fiche potentiellement identique existe déjà : « "+similar.item.name+" » ("+similar.reason+").\\n\\nOK : ajouter uniquement les nouveaux médias à cette fiche, sans modifier son titre ni son contenu.\\nAnnuler : conserver une nouvelle fiche distincte.")){
+    const count=appendNewMedia(similar.item,mediaAdded);similar.item.updatedAt=Date.now();await saveTech(similar.item);f.reset();delete f.dataset.editId;go("library");toast(count+" média(s) associé(s) à « "+similar.item.name+" ». Aucun contenu existant n'a été remplacé.");await renderLibrary();return;
+   }
+   if(!mediaAdded.length&&!confirm("Une fiche potentiellement identique existe déjà : « "+similar.item.name+" » ("+similar.reason+").\\n\\nCréer malgré tout une fiche distincte ?"))return;
+  }
+ }
  await saveTech(record);f.reset();delete f.dataset.editId;go("library");if(!existing||reviewInputChanged){const key=localStorage.getItem("wukong-gemini-api-key")||"";if(key){toast("Fiche enregistrée · création automatique du titre et classement…");autoEnrichImportedTechnique(record).then(result=>{if(result.quotaLimited)toast("Fiche enregistrée. Quota Gemini atteint : termine les vérifications plus tard dans Contrôle.");else if(result.errors.length)toast("Fiche enregistrée. Une partie de l’analyse IA reste à vérifier dans Contrôle.");else toast("Fiche enregistrée, titre et catégories vérifiés.");if(currentView==="library")renderLibrary();else renderHome();}).catch(error=>{console.warn("Automatisation après import",error);toast("Fiche enregistrée. Analyse IA à reprendre dans Contrôle.");});}else toast(existing?"Fiche mise à jour":"Fiche enregistrée · ajoute une clé Gemini pour le titre et le classement automatiques.");}
 }
 
@@ -867,6 +907,10 @@ async function importBatch(){
   try{if(!p.name&&!q.parsed.hasMartial&&!q.pdf&&!q.descriptor)throw Error("Aucun contenu exploitable : ajoute une description, un PDF ou un descriptif avant l’enregistrement.");if(q.pdfAmbiguous||q.textAmbiguous)throw Error("Association ambiguë : vérifie les fichiers.");const fingerprint=[q.video.name,q.video.size,q.video.lastModified].join("|");if(existing.some(t=>t.importFingerprint===fingerprint)){duplicates++;q.imported=true;await saveJob(q);const st=row?.querySelector('[data-batch-status="'+q.id+'"]');if(st)st.textContent="Ignoré : cette vidéo est déjà importée.";const ck=row?.querySelector('[data-batch="'+q.id+'"]');if(ck){ck.checked=false;ck.disabled=true;}continue;}
    const media=[{name:q.video.name,type:q.video.type||"video/mp4",blob:q.video,role:"video-original"}];if(q.pdf)media.push({name:q.pdf.name,type:"application/pdf",blob:q.pdf,role:"pdf-original"});if(q.descriptor)media.push({name:q.descriptor.name,type:q.descriptor.type||"text/plain",blob:q.descriptor,role:"source-descriptor"});
    const item={id:crypto.randomUUID(),name:p.name||"À compléter",chinese:p.chinese,pinyin:p.pinyin,category:p.category||"À déterminer",categories:p.category&&CATEGORIES.some(c=>c[0]===p.category)?[p.category]:[],difficulty:p.difficulty,description:p.description,steps:p.steps,objectives:p.objectives,technicalCues:p.technicalCues,commonMistakes:p.commonMistakes,equipment:p.equipment,tags:[p.category,"Import vidéo + PDF"].filter(Boolean),media,sourceType:"Vidéo associée à fiche PDF préexistante",sourceDescriptorName:q.pdf?.name||q.descriptor?.name||"",sourceDescriptorText:q.pdfText||p.text||"",pdfExtractedText:q.pdfText||"",geminiPdfAnalysis:q.aiResult||null,sourceUrl:q.sourceUrl,createdAt:Date.now(),updatedAt:Date.now(),favorite:false,syncStatus:"local-only",validationStatus:q.parsed.hasMartial?"préremplie depuis PDF — à vérifier":"à compléter",videoAnalysisStatus:"analyse réalisée en amont — vidéo conservée sans nouvelle analyse",importFingerprint:fingerprint};
+   const similar=findSimilarTechnique(existing,item,q.video);
+   if(similar&&confirm("La vidéo « "+q.video.name+" » ressemble à la fiche « "+similar.item.name+" » ("+similar.reason+").\\n\\nOK : associer la vidéo et le PDF à cette fiche sans remplacer son contenu.\\nAnnuler : créer une nouvelle fiche distincte.")){
+    const linked=appendNewMedia(similar.item,media);similar.item.updatedAt=Date.now();await saveTech(similar.item);q.imported=true;await saveJob(q);duplicates++;const st=row?.querySelector('[data-batch-status="'+q.id+'"]');if(st)st.textContent=linked+" média(s) associé(s) à « "+similar.item.name+" ». Contenu original conservé.";const ck=row?.querySelector('[data-batch="'+q.id+'"]');if(ck){ck.checked=false;ck.disabled=true;}continue;
+   }
    await saveTech(item);existing.push(item);added++;q.imported=true;await saveJob(q);let aiMessage="Fiche + médias enregistrés.";const key=localStorage.getItem("wukong-gemini-api-key")||"";if(key&&!aiQuotaReached){$("#batchProgress").textContent="Automatisation IA "+(i+1)+"/"+chosen.length+" · "+item.name;const ai=await autoEnrichImportedTechnique(item,{key,onProgress:label=>{$("#batchProgress").textContent="Automatisation IA "+(i+1)+"/"+chosen.length+" · "+label;}});if(ai.quotaLimited){aiQuotaReached=true;aiMessage+=" Quota Gemini atteint : les autres fiches seront importées et pourront être analysées plus tard dans Contrôle.";}else if(ai.errors.length){aiMessage+=" Analyse partielle : à reprendre dans Contrôle.";}else aiMessage+=" Titre et catégories vérifiés automatiquement.";}else if(!key)aiMessage+=" Analyse IA en attente : aucune clé Gemini enregistrée.";else aiMessage+=" Analyse IA en attente : quota atteint.";const st=row?.querySelector('[data-batch-status="'+q.id+'"]');if(st)st.textContent=aiMessage+" Vidéo jamais envoyée à Gemini.";const ck=row?.querySelector('[data-batch="'+q.id+'"]');if(ck){ck.checked=false;ck.disabled=true;}
   }catch(e){errors++;console.error(e);const st=row?.querySelector('[data-batch-status="'+q.id+'"]');if(st)st.textContent="Échec : "+(e.message||"enregistrement impossible")+". Tu peux réessayer.";}
  }
