@@ -71,5 +71,13 @@ check("Écritures IndexedDB confirmées après commit", () => {
   assert.match(app, /const saveDoc=d=>committedStoreRequest\(DOC_STORE,"readwrite"/, "saveDoc n'utilise pas le helper transactionnel");
   assert.match(app, /const saveJob=j=>committedStoreRequest\(JOB_STORE,"readwrite"/, "saveJob n'utilise pas le helper transactionnel");
 });
+check("Sauvegarde et restauration en deux phases", () => {
+  assert.match(app, /async function exportBackup\(\)/, "Export de sauvegarde absent");
+  assert.match(app, /function blobToDataURL\(blob\).*reader\.onerror=/, "Gestion des erreurs de lecture des médias absente");
+  assert.match(app, /async function importBackup\(file\)/, "Restauration absente");
+  assert.match(app, /const plannedTech=\[\],plannedDocs=\[\]/, "Validation préalable des éléments absente");
+  assert.match(app, /db\.transaction\(\[STORE,DOC_STORE\],"readwrite"\)/, "Restauration atomique multi-magasins absente");
+  assert.match(app, /if\(!confirm\(message\)\)/, "Confirmation avant restauration absente");
+});
 if (process.exitCode) process.exit(process.exitCode);
 console.log("\nAudit Wukong terminé.");
