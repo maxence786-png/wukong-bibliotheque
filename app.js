@@ -664,12 +664,14 @@ async function reviewTechniqueTitle(t,key,signal){
 }
 const CATEGORY_REVIEW_PROMPT = "Tu es un expert en arts martiaux chinois et en pédagogie du kung-fu. Classe chaque fiche dans TOUTES les catégories pertinentes, sans te limiter à une catégorie principale. Catégories autorisées : " + CATEGORIES.map(c=>c[0]+" ("+c[1]+")").join("; ") + ". Une même fiche peut relever de plusieurs familles : une défense avec clé et projection peut relever de Combat, Clés articulaires, Projections et Applications martiales si chaque famille est réellement justifiée. N'ajoute pas une catégorie simplement parce qu'elle est proche : chaque catégorie doit être étayée par le contenu. Priorise la description, les étapes, les points techniques et les objectifs. Réponds uniquement en JSON strict avec les champs categories (tableau des noms exacts), confidence (high, medium ou low), reason. Tu peux aussi fournir category comme catégorie principale de compatibilité. Si aucune information exploitable n'existe, categories doit être un tableau vide.";
 function categoryReviewFingerprint(t){return JSON.stringify([t.name,t.chinese,t.pinyin,t.description,t.steps,t.objectives,t.technicalCues,t.technicalPoints,t.pointsTechniques,t.instructions,t.commonMistakes,t.equipment,(t.tags||[]).join("|"),t.pdfExtractedText,t.sourceDescriptorText,t.sourceDocumentTitle,(t.media||[]).filter(m=>(m.type||"").toLowerCase().includes("pdf")||/\.pdf$/i.test(m.name||"")).map(m=>m.name||"").join("|")]);}
-function needsCategoryReview(t){return Number(t.categoryReviewVersion||0)<2||t.categoryReviewFingerprint!==categoryReviewFingerprint(t);}
+function needsCategoryReview(t){return Number(t.categoryReviewVersion||0)<3||t.categoryReviewFingerprint!==categoryReviewFingerprint(t);}
 async function classifyTechniqueCategory(t,key,signal){
  const context=techniqueContextText(t),evidence=techniqueEvidenceText(t),pdfMedia=(t.media||[]).find(m=>(m.type||"").toLowerCase().includes("pdf")||/\.pdf$/i.test(m.name||""));
  let uploaded=null;
  try{
-  const parts=[{text:CATEGORY_REVIEW_PROMPT+"\nFiche à classer :\n"+context+"\nInformations techniques :\n"+(evidence||"Aucune information textuelle extraite.")+"\nLa catégorie actuelle est un indice secondaire seulement."}];
+  const currentCategories=techniqueCategories(t);
+  const comparisonInstruction="\nCLASSEMENT ACTUEL : "+(currentCategories.join(", ")||"Aucune catégorie")+". Compare explicitement le classement actuel au contenu réel. Retourne aussi misclassified (true/false), severity (high/medium/low) et reason (explication courte, fondée sur les éléments observés). Signale une erreur seulement si une catégorie est inadaptée ou s’il manque une catégorie essentielle ; une catégorie complémentaire facultative ne suffit pas. Les catégories proposées doivent être le classement final recommandé.\n";
+  const parts=[{text:CATEGORY_REVIEW_PROMPT+comparisonInstruction+"\nFiche à classer :\n"+context+"\nInformations techniques :\n"+(evidence||"Aucune information textuelle extraite.")}];
   if(pdfMedia?.blob){uploaded=await geminiUploadPdf(restoreFile(pdfMedia.blob),key,signal);parts.push({fileData:{mimeType:"application/pdf",fileUri:uploaded.uri}});}
   else if(!evidence)return {categories:[],confidence:"low",reason:"Aucune description, étape, information technique ou PDF disponible."};
   async function ask(partsToSend){
@@ -716,10 +718,10 @@ async function autoEnrichImportedTechnique(t,options={}){
    if(proposed.length&&["high","medium"].includes(confidence)){
     const merged=[...new Set([...techniqueCategories(t),...proposed])];
     t.categories=merged;t.category=merged[0]||t.category||"À déterminer";
-    t.categoryReviewFingerprint=categoryReviewFingerprint(t);t.categoryReviewVersion=2;
+    t.categoryReviewFingerprint=categoryReviewFingerprint(t);t.categoryReviewVersion=3;
     categoryStatus="done";
    }else if(techniqueCategories(t).length){
-    t.categoryReviewFingerprint=categoryReviewFingerprint(t);t.categoryReviewVersion=2;
+    t.categoryReviewFingerprint=categoryReviewFingerprint(t);t.categoryReviewVersion=3;
     categoryStatus="kept";
    }
    if(titleStatus==="done"||titleStatus==="kept")markTitleReviewed(t);
@@ -775,7 +777,7 @@ function renderRepairJob(kind,state){
   const proposed=Array.isArray(c.categories)?c.categories:(c.category?[c.category]:[]);
   const proposedChips=proposed.length?proposed.map(x=>`<span class="category-chip">${escapeHTML(x)}</span>`).join(""):`<span class="category-chip category-chip-empty">Aucune catégorie proposée</span>`;
   const categoryChoices=CATEGORIES.map(x=>`<label class="category-choice"><input type="checkbox" data-category-value="${i}" value="${escapeHTML(x[0])}" ${proposed.includes(x[0])?"checked":""} ${ignored||applied?"disabled":""}><span>${escapeHTML(x[0])}</span></label>`).join("");
-  return `<article class="title-repair-row ${ignored||applied?"repair-row-muted":""}"><label class="title-repair-check"><input type="checkbox" data-category-check="${i}" ${c.selected&&!ignored&&!applied?"checked":""} ${!proposed.length||ignored||applied?"disabled":""}><span>Classer</span></label><div class="title-repair-fields"><b>${escapeHTML(c.name||"Fiche sans titre")}</b><small>Actuellement : ${escapeHTML((c.currentCategories||[c.current||"À déterminer"]).join(" · "))}</small><div class="category-chip-list">${proposedChips}</div><button type="button" class="category-edit-toggle" data-category-toggle="${i}" aria-expanded="false">Modifier les catégories <span>${proposed.length} sélectionnée(s)</span></button><div class="category-review-options" data-category-options="${i}" hidden>${categoryChoices}</div><small>Confiance : ${escapeHTML(c.confidence||"—")}</small><small>${escapeHTML(c.reason||"")}</small><small class="repair-decision">${applied?"Classement appliqué":ignored?"Ignorée":"À examiner"}</small>${ignored||applied?"":`<button type="button" class="text-btn" data-category-open="${escapeHTML(c.id)}">Voir la technique</button><button type="button" class="text-btn" data-repair-ignore="categories" data-repair-index="${i}">Ignorer cette proposition</button>`}</div></article>`;
+  return `<article class="title-repair-row ${ignored||applied?"repair-row-muted":""}"><label class="title-repair-check"><input type="checkbox" data-category-check="${i}" ${c.selected&&!ignored&&!applied?"checked":""} ${!proposed.length||ignored||applied?"disabled":""}><span>Classer</span></label><div class="title-repair-fields"><b>${escapeHTML(c.name||"Fiche sans titre")}</b><small>Actuellement : ${escapeHTML((c.currentCategories||[c.current||"À déterminer"]).join(" · "))}</small><div class="category-chip-list">${proposedChips}</div><button type="button" class="category-edit-toggle" data-category-toggle="${i}" aria-expanded="false">Modifier les catégories <span>${proposed.length} sélectionnée(s)</span></button><div class="category-review-options" data-category-options="${i}" hidden>${categoryChoices}</div><small class="category-audit-flag">${c.misclassified?"Classement signalé comme incohérent par l’IA":"Catégories différentes de la proposition actuelle"} · priorité ${escapeHTML(c.severity||"à vérifier")}</small><small>Confiance : ${escapeHTML(c.confidence||"—")}</small><small>${escapeHTML(c.reason||"")}</small><small class="repair-decision">${applied?"Classement appliqué":ignored?"Ignorée":"À examiner"}</small>${ignored||applied?"":`<button type="button" class="text-btn" data-category-open="${escapeHTML(c.id)}">Voir la technique</button><button type="button" class="text-btn" data-repair-ignore="categories" data-repair-index="${i}">Ignorer cette proposition</button>`}</div></article>`;
  }).join(""):'<div class="empty">'+(state?.doneIds?.length?"Aucun titre ne reste à corriger dans cette vérification.":"Aucun résultat pour le moment. Lance une vérification pour commencer.")+'</div>';
  const remaining=(state?.pendingIds||[]).length,done=(state?.doneIds||[]).length,errors=(state?.errors||[]).length,ignored=candidates.filter(c=>c.ignored).length,applied=(Number(state?.appliedCount)||0)+candidates.filter(c=>c.applied).length;
  if(state)el.progress.textContent=(state.running?"Analyse en cours":state.paused?"En pause":state.stopped?"Arrêtée":"Vérification en attente ou terminée")+" · "+done+" traitée(s) · "+remaining+" restante(s) · "+candidates.length+" résultat(s) · "+ignored+" ignorée(s) · "+applied+" appliquée(s) · "+errors+" erreur(s).";
@@ -826,9 +828,9 @@ async function runRepairJob(kind){
      }
     }else{
      const categories=Array.isArray(result?.categories)?result.categories.filter(x=>CATEGORIES.some(c=>c[0]===x)):[],confidence=String(result?.confidence||"low").toLowerCase(),currentCategories=techniqueCategories(t);
-     t.categoryReviewFingerprint=categoryReviewFingerprint(t);t.categoryReviewVersion=2;await saveTech(t);
+     t.categoryReviewFingerprint=categoryReviewFingerprint(t);t.categoryReviewVersion=3;await saveTech(t);
      state.candidates=state.candidates.filter(c=>String(c.id)!==String(t.id));
-     if(categories.length&&JSON.stringify([...categories].sort())!==JSON.stringify([...currentCategories].sort()))state.candidates.push({id:t.id,name:String(t.name||"Fiche sans titre"),current:String(t.category||"À déterminer"),currentCategories,categories,confidence,reason:String(result?.reason||"Aucune justification fournie.").slice(0,260),selected:confidence==="high",ignored:false,applied:false});
+     const differs=categories.length&&JSON.stringify([...categories].sort())!==JSON.stringify([...currentCategories].sort());const misclassified=result?.misclassified===true||result?.is_misclassified===true||result?.isMisclassified===true;if(categories.length&&(differs||misclassified))state.candidates.push({id:t.id,name:String(t.name||"Fiche sans titre"),current:String(t.category||"À déterminer"),currentCategories,categories,confidence,severity:String(result?.severity||"medium").toLowerCase(),misclassified,reason:String(result?.reason||"Le classement mérite une comparaison manuelle.").slice(0,360),selected:confidence==="high"&&misclassified,ignored:false,applied:false});
     }
    }catch(e){if(e?.name==="AbortError"||controller.signal.aborted){interrupted=true;if(!state.pendingIds.some(x=>String(x)===String(id)))state.pendingIds.unshift(id);}else{state.errors.push({id,name:String(t.name||"Fiche"),reason:String(e.message||e)});}}
    finally{if(repairControllers[kind]===controller)repairControllers[kind]=null;}
@@ -980,7 +982,7 @@ async function applyExistingCategoryRepairs(){
   t.categories=u.categories;
   t.category=u.categories[0]||"";
   t.categoryReviewFingerprint=categoryReviewFingerprint(t);
-  t.categoryReviewVersion=2;
+  t.categoryReviewVersion=3;
   t.updatedAt=Date.now();
   await saveTech(t);
   validatedIds.add(String(u.id));
