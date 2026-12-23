@@ -808,6 +808,7 @@ function techniqueEvidenceText(t){
  return all.filter(([k,v])=>v&&!seen.has(k+"|"+v)&&(seen.add(k+"|"+v),true)).map(([k,v])=>k+" : "+v).join("\n").slice(0,40000);
 }
 async function reviewTechniqueTitle(t,key,signal){
+ const localCandidate=titleCandidateFromTechnique(t);if(localCandidate)return {suggested_title:localCandidate.name,title_type:"descriptive",confidence:"medium",reason:"Titre repéré dans "+localCandidate.source+" ; vérifie qu’il décrit bien le geste."};
  const context=techniqueContextText(t),evidence=techniqueEvidenceText(t);
  const pdfMedia=(t.media||[]).find(m=>(m.type||"").toLowerCase().includes("pdf")||/\.pdf$/i.test(m.name||""));
  let uploaded=null;
@@ -950,7 +951,7 @@ async function scanLibraryQuality(){
 
 const REPAIR_STATE_PREFIX="wukong-repair-job-v10-";
 const TITLE_REVIEW_STATE_PREFIX="wukong-repair-job-v12-";
-const TITLE_REVIEW_VERSION=11;
+const TITLE_REVIEW_VERSION=12;
 function repairStateKey(kind){return (kind==="titles"?TITLE_REVIEW_STATE_PREFIX:REPAIR_STATE_PREFIX)+kind;}
 function titleReviewFingerprint(t){return JSON.stringify([t.name,t.category,t.chinese,t.pinyin,t.description,t.steps,t.objectives,t.technicalCues,t.technicalPoints,t.pointsTechniques,t.technical_details,t.technicalDetails,t.instructions,t.etapes,t.commonMistakes,t.equipment,(t.tags||[]).join("|"),t.pdfExtractedText,t.sourceDescriptorText,t.sourceDocumentTitle,t.extractedText,t.pdfText,t.documentText,(t.media||[]).map(m=>(m.name||"")+"|"+(m.type||"")).join("|")]);}
 function needsTitleReview(t){const fingerprint=titleReviewFingerprint(t);if(t.titleReviewIgnoredFingerprint===fingerprint)return false;if(t.titleReviewFingerprint!==fingerprint)return true;const version=Number(t.titleReviewVersion||0);if(!version)return true;if(version<TITLE_REVIEW_VERSION)return isWeakSavedTitle(t.name);return false;}
