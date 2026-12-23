@@ -1,3 +1,10 @@
+## V10.38 — sélection groupée des classements IA
+- Dans le contrôle des catégories, ajout de « Tout sélectionner » pour cocher en un geste toutes les propositions valides, y compris les propositions de confiance moyenne ou faible déjà disponibles.
+- Ajout de « Tout désélectionner » pour reprendre la validation fiche par fiche.
+- Les propositions sans catégorie exploitable, ignorées ou déjà appliquées ne sont jamais sélectionnées.
+- La sélection reste mémorisée dans la file de contrôle ; aucune catégorie n’est modifiée avant validation explicite.
+- Version visible et cache PWA renouvelés en V10.38.
+
 ## V10.37 — navigation simplifiée et contrôle des classements
 - Dans Explorer la bibliothèque, la recherche et les filtres restent immédiatement visibles ; les actions de gestion groupée, IA, archivage et contrôle sont regroupées dans un panneau repliable « Outils de bibliothèque ».
 - Présentation plus compacte sur téléphone, avec filtres sur une ligne dédiée sous la recherche.
