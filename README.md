@@ -111,3 +111,9 @@
 - La recherche par catégorie retrouve une fiche dès qu'elle appartient à la catégorie choisie.
 - Les fiches et sauvegardes antérieures restent compatibles : leur catégorie existante est reprise comme catégorie unique. Aucune donnée ni média local n'est supprimé.
 - Cache PWA renouvelé en V10.13.
+
+
+### V10.13.1 — aperçu d'une fiche pendant le classement
+- Ajout du bouton « Voir la technique » pour chaque proposition de classement automatique.
+- Le bouton ouvre la fiche complète avec ses informations et médias, puis le retour ramène directement à la liste de classement des catégories.
+- Cache PWA renouvelé pour forcer la mise à jour de l'interface.
