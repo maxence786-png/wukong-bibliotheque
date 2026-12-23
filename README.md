@@ -352,3 +352,9 @@
 - Les nouveaux éléments temporaires sont nettoyés si la préparation échoue.
 - L'enregistrement d'une fiche importée et le passage de son élément de file à « importé » sont effectués dans une même transaction IndexedDB.
 - Une erreur d'automatisation IA après l'enregistrement ne présente plus la fiche comme perdue : elle reste enregistrée et l'analyse pourra être reprise dans Contrôle.
+
+
+## V10.52 — Fiabilisation des appels Gemini
+- Ajout de délais d'attente réseau configurés pour les vérifications de clé, les générations IA, l'envoi et le suivi des PDF ainsi que leur suppression temporaire.
+- L'analyse PDF manuelle reprend automatiquement les erreurs temporaires (429, 5xx et délais dépassés) avec une attente progressive.
+- Les interruptions demandées restent distinctes des délais dépassés ; le nettoyage des fichiers PDF temporaires reste exécuté en fin d'analyse.

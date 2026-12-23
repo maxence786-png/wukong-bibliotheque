@@ -89,5 +89,12 @@ check("Fiche importée et état de file enregistrés ensemble", () => {
   assert.match(app, /async function commitImportedQueueItem\(q,technique=null\)/, "Commit fiche + file absent");
   assert.match(app, /transaction\.objectStore\(JOB_STORE\)\.put\(next\)/, "État importé non écrit dans la transaction");
 });
+check("Délais et reprises des appels Gemini", () => {
+  assert.match(app, /async function fetchWithTimeout\(/, "Délai réseau Gemini absent");
+  assert.match(app, /async function geminiGenerateWithRetry\(/, "Reprises des erreurs temporaires Gemini absentes");
+  assert.match(app, /Gemini HTTP 504/, "Délai dépassé non distingué");
+  assert.match(app, /async function analyzePdfWithGemini\(file,key,signal\)/, "Analyse PDF avec interruption absente");
+  assert.match(app, /async function geminiDeletePdf\(file,key\)/, "Nettoyage des fichiers PDF temporaires absent");
+});
 if (process.exitCode) process.exit(process.exitCode);
 console.log("\nAudit Wukong terminé.");
