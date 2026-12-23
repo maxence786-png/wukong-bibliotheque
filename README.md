@@ -1,3 +1,9 @@
+## V10.29 — Rattacher les PDF sans vidéo correspondante
+- Les PDF non associés à une vidéo sont conservés comme éléments séparés dans la file locale, y compris lors d'une sélection contenant uniquement des PDF.
+- Chaque PDF isolé peut être rattaché manuellement à une fiche existante depuis la file d'import.
+- Le rattachement ajoute le document aux médias de la fiche sans remplacer son titre, sa description, ses étapes, ses catégories ni ses autres médias.
+- Les éléments PDF isolés sont restaurés après fermeture et restent dans la file jusqu'à son nettoyage explicite.
+
 ## V10.28 — Retrait individuel des éléments de la file d'import
 - Chaque vidéo préparée dispose maintenant d'une action « Retirer » pour l'enlever seule de la file locale.
 - Le retrait supprime uniquement l'entrée temporaire correspondante ; les autres éléments de la file restent disponibles.
