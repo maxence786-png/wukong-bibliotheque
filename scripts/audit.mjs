@@ -64,5 +64,12 @@ check("Protection des données IndexedDB", () => {
   assert.doesNotMatch(app, /indexedDB\.deleteDatabase\s*\(/, "Suppression globale de la base détectée");
   assert.doesNotMatch(app, /objectStore\(["'][^"']+["']\)\.clear\s*\(/, "Effacement global d'un magasin détecté");
 });
+check("Écritures IndexedDB confirmées après commit", () => {
+  assert.match(app, /function committedStoreRequest\(/, "Helper transactionnel absent");
+  assert.match(app, /transaction\.oncomplete=/, "La fin de transaction n'est pas attendue");
+  assert.match(app, /const saveTech=t=>committedStoreRequest\(STORE,"readwrite"/, "saveTech n'utilise pas le helper transactionnel");
+  assert.match(app, /const saveDoc=d=>committedStoreRequest\(DOC_STORE,"readwrite"/, "saveDoc n'utilise pas le helper transactionnel");
+  assert.match(app, /const saveJob=j=>committedStoreRequest\(JOB_STORE,"readwrite"/, "saveJob n'utilise pas le helper transactionnel");
+});
 if (process.exitCode) process.exit(process.exitCode);
 console.log("\nAudit Wukong terminé.");
