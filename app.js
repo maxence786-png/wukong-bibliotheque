@@ -396,7 +396,7 @@ function renderRepairJob(kind,state){
  }).join(""):'<div class="empty">'+(state?.doneIds?.length?"Aucun titre ne reste à corriger dans cette vérification.":"Aucun résultat pour le moment. Lance une vérification pour commencer.")+'</div>';
  const remaining=(state?.pendingIds||[]).length,done=(state?.doneIds||[]).length,errors=(state?.errors||[]).length,ignored=candidates.filter(c=>c.ignored).length,applied=(Number(state?.appliedCount)||0)+candidates.filter(c=>c.applied).length;
  if(state)el.progress.textContent=(state.running?"Analyse en cours":state.paused?"En pause":state.stopped?"Arrêtée":"Vérification en attente ou terminée")+" · "+done+" traitée(s) · "+remaining+" restante(s) · "+candidates.length+" résultat(s) · "+ignored+" ignorée(s) · "+applied+" appliquée(s) · "+errors+" erreur(s).";
- el.apply.disabled=!candidates.some(c=>c.selected&&!c.ignored&&!c.applied&&(kind==="titles"?!!c.suggested:!!c.category));
+ el.apply.disabled=!candidates.some(c=>c.selected&&!c.ignored&&!c.applied&&(kind==="titles"?!!cleanTechniqueTitle(c.suggested)&&!isLikelyEnglishTitle(c.suggested):!!c.category));
  el.pause.disabled=!state?.running;el.pause.textContent=state?.pauseRequested?"Pause demandée…":"Pause";el.stop.disabled=!state?.running;el.start.disabled=!!state?.running;el.start.textContent=remaining?"Reprendre / continuer":(kind==="titles"&&done?"Relancer sur toute la bibliothèque":"Analyser à nouveau");
 }
 async function runRepairJob(kind){
@@ -506,7 +506,7 @@ async function migrateTitleReviewState(){
   if(c.ignored){markTitleReviewed(t);t.titleReviewIgnoredFingerprint=titleReviewFingerprint(t);await saveTech(t);continue;}
   if(c.applied){markTitleReviewed(t);await saveTech(t);continue;}
   if(c.fingerprint&&c.fingerprint!==titleReviewFingerprint(t))continue;
-  markTitleReviewed(t);c.fingerprint=titleReviewFingerprint(t);kept.push(c);await saveTech(t);
+  if(Number(t.titleReviewVersion||0)<TITLE_REVIEW_VERSION||t.titleReviewFingerprint!==titleReviewFingerprint(t))markTitleReviewed(t);c.fingerprint=titleReviewFingerprint(t);kept.push(c);if(Number(t.titleReviewVersion||0)===TITLE_REVIEW_VERSION)await saveTech(t);
  }
  state.candidates=kept;
  state.pendingIds=(state.pendingIds||[]).filter(id=>{const t=byId.get(String(id));return !!t&&needsTitleReview(t)&&!kept.some(c=>String(c.id)===String(id));});
