@@ -130,7 +130,7 @@ async function handleSubmit(e){
  if(duplicate&&!confirm("Une fiche de même nom existe déjà dans cette catégorie (« "+duplicate.name+" »). Enregistrer malgré tout ?"))return;
  const selectedDoc=(await allDocs()).find(d=>d.id===fd.get("sourceDocument"));
  const media=[...(existing?.media||[]),...[...f.elements.media.files].map(file=>({name:file.name,type:file.type,blob:file}))];
- const record={...(existing||{}),id:editId||crypto.randomUUID(),name,titleReviewVersion:name===existing?.name?(existing?.titleReviewVersion||0):0,chinese:String(fd.get("chinese")||"").trim(),pinyin:String(fd.get("pinyin")||"").trim(),category,difficulty:fd.get("difficulty"),description:String(fd.get("description")||"").trim(),steps:String(fd.get("steps")||"").trim(),objectives:String(fd.get("objectives")||"").trim(),technicalCues:String(fd.get("technicalCues")||"").trim(),commonMistakes:String(fd.get("commonMistakes")||"").trim(),equipment:String(fd.get("equipment")||"").trim(),tags:String(fd.get("tags")||"").split(",").map(x=>x.trim()).filter(Boolean),sourceUrl:String(fd.get("sourceUrl")||"").trim(),sourceFederation:fd.get("sourceFederation"),sourceGrade:String(fd.get("sourceGrade")||"").trim(),sourceDocument:fd.get("sourceDocument"),sourceDocumentTitle:selectedDoc?.title||"",sourcePage:String(fd.get("sourcePage")||"").trim(),media,favorite:existing?.favorite||false,createdAt:existing?.createdAt||Date.now(),updatedAt:Date.now(),syncStatus:existing?.syncStatus||"local-only"};
+ const reviewFields=["name","chinese","pinyin","description","steps","objectives","technicalCues","commonMistakes","equipment","tags"];const reviewInputChanged=!!existing&&reviewFields.some(k=>String(existing[k]??"")!==String(k==="tags"?String(fd.get(k)||"").split(",").map(x=>x.trim()).filter(Boolean).join("|"):fd.get(k)??""));const record={...(existing||{}),id:editId||crypto.randomUUID(),name,titleReviewVersion:!existing||reviewInputChanged?0:(existing?.titleReviewVersion||0),titleReviewFingerprint:reviewInputChanged?"":(existing?.titleReviewFingerprint||""),titleReviewIgnoredFingerprint:reviewInputChanged?"":(existing?.titleReviewIgnoredFingerprint||""),chinese:String(fd.get("chinese")||"").trim(),pinyin:String(fd.get("pinyin")||"").trim(),category,difficulty:fd.get("difficulty"),description:String(fd.get("description")||"").trim(),steps:String(fd.get("steps")||"").trim(),objectives:String(fd.get("objectives")||"").trim(),technicalCues:String(fd.get("technicalCues")||"").trim(),commonMistakes:String(fd.get("commonMistakes")||"").trim(),equipment:String(fd.get("equipment")||"").trim(),tags:String(fd.get("tags")||"").split(",").map(x=>x.trim()).filter(Boolean),sourceUrl:String(fd.get("sourceUrl")||"").trim(),sourceFederation:fd.get("sourceFederation"),sourceGrade:String(fd.get("sourceGrade")||"").trim(),sourceDocument:fd.get("sourceDocument"),sourceDocumentTitle:selectedDoc?.title||"",sourcePage:String(fd.get("sourcePage")||"").trim(),media,favorite:existing?.favorite||false,createdAt:existing?.createdAt||Date.now(),updatedAt:Date.now(),syncStatus:existing?.syncStatus||"local-only"};
  await saveTech(record);f.reset();delete f.dataset.editId;toast(existing?"Fiche mise à jour":"Fiche enregistrée sur cet appareil");go("library");
 }
 
@@ -374,9 +374,12 @@ async function scanLibraryQuality(){
 }
 
 const REPAIR_STATE_PREFIX="wukong-repair-job-v10-";
-const TITLE_REVIEW_STATE_PREFIX="wukong-repair-job-v12-";
-const TITLE_REVIEW_VERSION=7;
+const TITLE_REVIEW_STATE_PREFIX="wukong-repair-job-v13-";
+const TITLE_REVIEW_VERSION=8;
 function repairStateKey(kind){return (kind==="titles"?TITLE_REVIEW_STATE_PREFIX:REPAIR_STATE_PREFIX)+kind;}
+function titleReviewFingerprint(t){return JSON.stringify([t.name,t.chinese,t.pinyin,t.description,t.steps,t.objectives,t.technicalCues,t.commonMistakes,t.equipment,(t.tags||[]).join("|"),t.pdfExtractedText,t.sourceDescriptorText]);}
+function needsTitleReview(t){const fingerprint=titleReviewFingerprint(t);if(t.titleReviewIgnoredFingerprint===fingerprint)return false;return Number(t.titleReviewVersion||0)<TITLE_REVIEW_VERSION||t.titleReviewFingerprint!==fingerprint;}
+function markTitleReviewed(t){t.titleReviewVersion=TITLE_REVIEW_VERSION;t.titleReviewFingerprint=titleReviewFingerprint(t);t.titleReviewedAt=Date.now();}
 function isLikelyEnglishTitle(value){const words=String(value||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").match(/[a-z0-9]+/g)||[];if(!words.length)return false;const signals=new Set(["kick","kicks","punch","punches","throw","throws","takedown","claw","claws","palm","palms","fist","fists","boxing","kickboxing","wrestling","martial","arts","combat","offensive","defensive","counterattack","sword","staff","saber","sabre","spear","knife","knives","sweep","sweeps","stance","drill","workout","warmup","footwork","grappling","striking","sparring","lock","locks","hold","holds","guard","mount","escape","escapes","block","blocking","strike","strikes","grip","grips","joint","armbar","roundhouse","hook","jab","uppercut","elbow","knee","heel","fist","wrist","shoulder","hip","ankle","defense","defence","attack","attacks","counter","counters","movement","movements","posture","position","positions","technique","techniques","exercise","exercises","training","partner","beginner","intermediate","advanced","basic","basics","front","rear","side","back","reverse","spinning","jumping","straight","double","single","inside","outside","upper","lower","body","hand","hands","arm","arms","leg","legs","step","steps","form","forms","the","and","with","from","for","of","into","over","under","against","how","to"]);const hits=words.filter(w=>signals.has(w));const joined=words.join(" ");const phrases=/\b(front|roundhouse|side|back|hook|straight|spinning|jumping|reverse)\s+(kick|punch)\b|\b(wrist|arm|leg|shoulder|joint)\s+(lock|bar|hold)\b|\b(single|double)\s+leg\b|\b(warm\s?up|guard\s+pass|mount\s+escape|foot\s+work)\b/;return phrases.test(joined)||hits.some(w=>["kick","punch","throw","takedown","sweep","stance","drill","workout","footwork","grappling","striking","sparring","armbar","roundhouse","jab","uppercut","elbow","knee","defense","defence","attack","technique","techniques","exercise","exercises","training","beginner","intermediate","advanced","basics","blocking","counter"].includes(w))||hits.length>=2;}
 const repairRuntime={titles:false,categories:false};
 const repairControllers={titles:null,categories:null};
@@ -388,7 +391,7 @@ function renderRepairJob(kind,state){
  if(kind==="titles")window.__wukongTitleCandidates=candidates;else window.__wukongCategoryCandidates=candidates;
  el.list.innerHTML=candidates.length?candidates.map((c,i)=>{
   const ignored=!!c.ignored,applied=!!c.applied;
-  if(kind==="titles")return '<article class="title-repair-row '+(ignored||applied?'repair-row-muted':'')+'"><label class="title-repair-check"><input type="checkbox" data-title-check="'+i+'" '+(c.selected&&!ignored&&!applied?"checked":"")+' '+(ignored||applied?"disabled":"")+'><span>Valider</span></label><div class="title-repair-fields"><small>Ancien titre : '+escapeHTML(c.current||"vide")+'</small><input data-title-value="'+i+'" value="'+escapeHTML(c.suggested||"")+'" placeholder="Saisis ou vérifie le titre français" '+(ignored||applied?'disabled':"")+'><small>'+escapeHTML(c.source||"À vérifier")+' · confiance '+escapeHTML(c.confidence||"—")+(c.suggested?"":" · proposition manuelle nécessaire")+'</small><small>'+escapeHTML(c.reason||"")+'</small><small class="repair-decision">'+(applied?"Correction appliquée":ignored?"Ignorée":"À examiner")+'</small>'+(ignored||applied?'':'<button type="button" class="text-btn" data-title-open="'+escapeHTML(c.id)+'">Voir la technique</button><button type="button" class="text-btn" data-repair-ignore="titles" data-repair-index="'+i+'">Ignorer cette proposition</button>')+'</div></article>';
+  if(kind==="titles")return '<article class="title-repair-row '+(ignored||applied?'repair-row-muted':'')+'"><label class="title-repair-check"><input type="checkbox" data-title-check="'+i+'" '+(c.selected&&!ignored&&!applied?"checked":"")+' '+(ignored||applied||!cleanTechniqueTitle(c.suggested)?"disabled":"")+'><span>Valider</span></label><div class="title-repair-fields"><small>Actuel : '+escapeHTML(c.current||"vide")+'</small><input data-title-value="'+i+'" value="'+escapeHTML(c.suggested||"")+'" placeholder="Titre français proposé" '+(ignored||applied?'disabled':"")+'><small>'+(c.suggested?"Proposition automatique · "+escapeHTML(c.confidence||"confiance à vérifier"):"À compléter : aucune proposition suffisamment fiable.")+'</small>'+(c.reason?'<small>'+escapeHTML(c.reason)+'</small>':"")+'<small class="repair-decision">'+(applied?"Validé":ignored?"Ignoré":"À examiner")+'</small>'+(ignored||applied?'':'<button type="button" class="text-btn" data-title-open="'+escapeHTML(c.id)+'">Voir la technique</button><button type="button" class="text-btn" data-repair-ignore="titles" data-repair-index="'+i+'">Ignorer</button>')+'</div></article>';
   return '<article class="title-repair-row '+(ignored||applied?'repair-row-muted':'')+'"><label class="title-repair-check"><input type="checkbox" data-category-check="'+i+'" '+(c.selected&&!ignored&&!applied?"checked":"")+' '+(!c.category||ignored||applied?"disabled":"")+'><span>Classer</span></label><div class="title-repair-fields"><b>'+escapeHTML(c.name||"Fiche sans titre")+'</b><small>Catégorie actuelle : '+escapeHTML(c.current||"À déterminer")+'</small>'+(c.category?'<select data-category-value="'+i+'" '+(ignored||applied?"disabled":"")+'>'+CATEGORIES.map(x=>'<option value="'+escapeHTML(x[0])+'" '+(x[0]===c.category?"selected":"")+'>'+escapeHTML(x[0])+'</option>').join("")+'</select>':'<small>Aucune catégorie suffisamment fiable proposée.</small>')+'<small>Confiance : '+escapeHTML(c.confidence||"—")+'</small><small>'+escapeHTML(c.reason||"")+'</small><small class="repair-decision">'+(applied?"Classement appliqué":ignored?"Ignorée":"À examiner")+'</small>'+(ignored||applied?'':'<button type="button" class="text-btn" data-repair-ignore="categories" data-repair-index="'+i+'">Ignorer cette proposition</button>')+'</div></article>';
  }).join(""):'<div class="empty">'+(state?.doneIds?.length?"Aucun titre ne reste à corriger dans cette vérification.":"Aucun résultat pour le moment. Lance une vérification pour commencer.")+'</div>';
  const remaining=(state?.pendingIds||[]).length,done=(state?.doneIds||[]).length,errors=(state?.errors||[]).length,ignored=candidates.filter(c=>c.ignored).length,applied=(Number(state?.appliedCount)||0)+candidates.filter(c=>c.applied).length;
@@ -401,22 +404,24 @@ async function runRepairJob(kind){
  if(!key){el.progress.textContent="Aucune clé Gemini enregistrée sur cet appareil. Ouvre Configuration IA pour l'enregistrer.";return;}
  repairRuntime[kind]=true;
  try{
-  let state=getRepairState(kind);
-  if(!state){
-   const all=await allTech(),eligible=kind==="titles"?all:all.filter(t=>!CATEGORIES.some(c=>c[0]===String(t.category||"").trim()));
-   state={kind,pendingIds:eligible.map(t=>t.id),doneIds:[],candidates:[],errors:[],skipped:[],running:false,paused:false,stopped:false,createdAt:Date.now(),cycle:1};putRepairState(kind,state);
-  }else if(!state.pendingIds?.length&&state.doneIds?.length&&kind==="titles"){
-   const all=await allTech();
-   state={...state,pendingIds:all.map(t=>t.id),doneIds:[],errors:[],skipped:[],running:false,paused:false,stopped:false,cycle:(Number(state.cycle)||1)+1,createdAt:Date.now()};
-   state.candidates=(state.candidates||[]).filter(c=>!c.applied&&!c.ignored);
+  let state=getRepairState(kind),all=await allTech();
+  if(!state)state={kind,pendingIds:[],doneIds:[],candidates:[],errors:[],skipped:[],running:false,paused:false,stopped:false,createdAt:Date.now(),cycle:1};
+  if(!state.pendingIds?.length){
+   const eligible=kind==="titles"?all.filter(needsTitleReview):all.filter(t=>!CATEGORIES.some(c=>c[0]===String(t.category||"").trim()));
+   state.pendingIds=eligible.map(t=>t.id);state.doneIds=[];state.errors=[];state.skipped=[];state.cycle=(Number(state.cycle)||0)+1;
+   if(kind==="titles"){
+    const currentById=new Map(all.map(t=>[String(t.id),t]));
+    const seen=new Set();
+    state.candidates=(state.candidates||[]).filter(c=>{
+     const t=currentById.get(String(c.id));if(!t||c.applied||c.ignored||c.fingerprint!==titleReviewFingerprint(t)||seen.has(String(c.id)))return false;
+     seen.add(String(c.id));return true;
+    });
+   }
    putRepairState(kind,state);
-  }else if(!state.pendingIds?.length&&!state.doneIds?.length){
-   const all=await allTech(),eligible=kind==="titles"?all:all.filter(t=>!CATEGORIES.some(c=>c[0]===String(t.category||"").trim()));
-   state.pendingIds=eligible.map(t=>t.id);state.doneIds=[];putRepairState(kind,state);
   }
-  if(!state.pendingIds.length){renderRepairJob(kind,state);el.progress.textContent="Aucune fiche à analyser dans cette file.";return;}
+  if(!state.pendingIds.length){state.running=false;state.paused=false;state.stopped=false;putRepairState(kind,state);renderRepairJob(kind,state);el.progress.textContent=kind==="titles"?"Tout est à jour : aucune nouvelle fiche à examiner. Les titres déjà validés ou ignorés ne seront pas reproposés.":"Aucune fiche à analyser dans cette file.";return;}
   state.running=true;state.paused=false;state.stopped=false;state.pauseRequested=false;putRepairState(kind,state);renderRepairJob(kind,state);
-  const all=await allTech(),byId=new Map(all.map(t=>[String(t.id),t])),queue=[...state.pendingIds];
+  const byId=new Map(all.map(t=>[String(t.id),t])),queue=[...state.pendingIds];
   for(let n=0;n<queue.length;n++){
    if(state.pauseRequested||state.stopped)break;
    const id=queue[n],t=byId.get(String(id));
@@ -426,8 +431,20 @@ async function runRepairJob(kind){
    try{
     const result=kind==="titles"?await reviewTechniqueTitle(t,key,controller.signal):await classifyTechniqueCategory(t,key,controller.signal);
     if(result?.skip)state.skipped.push({id,name:String(t.name||"Fiche"),reason:String(result.reason||"Source insuffisante")});
-    else if(kind==="titles"){let suggested=cleanTechniqueTitle(result?.suggested_title||""),confidence=String(result?.confidence||"low").toLowerCase(),current=String(t.name||"");let reason=String(result?.reason||"Aucune justification fournie.");if(suggested&&isLikelyEnglishTitle(suggested)){suggested="";confidence="low";reason="Gemini a renvoyé un intitulé qui semble encore anglais. Saisis un titre français dans le champ avant validation.";}state.candidates=state.candidates.filter(c=>String(c.id)!==String(t.id)||c.applied||c.ignored);state.candidates.push({id:t.id,current,suggested,source:result.title_type==="official"?"Nom officiel reformulé en français":result.title_type==="descriptive"?"Titre descriptif précisé":result.title_type==="unchanged"?"Titre vérifié":"À compléter",confidence,reason:reason.slice(0,300),selected:!!suggested&&confidence==="high"&&suggested.toLocaleLowerCase("fr-FR")!==current.trim().toLocaleLowerCase("fr-FR"),ignored:false,applied:false});}
-    else{const category=String(result?.category||"").trim(),confidence=String(result?.confidence||"low").toLowerCase();state.candidates.push({id:t.id,name:String(t.name||"Fiche sans titre"),current:String(t.category||"À déterminer"),category:CATEGORIES.some(c=>c[0]===category)?category:"",confidence,reason:String(result?.reason||"Aucune justification fournie.").slice(0,260),selected:CATEGORIES.some(c=>c[0]===category)&&confidence==="high",ignored:false,applied:false});}
+    else if(kind==="titles"){
+     let suggested=cleanTechniqueTitle(result?.suggested_title||""),confidence=String(result?.confidence||"low").toLowerCase(),current=String(t.name||""),reason=String(result?.reason||"");
+     if(suggested&&isLikelyEnglishTitle(suggested)){suggested="";confidence="low";reason="Traduction française à compléter.";}
+     markTitleReviewed(t);await saveTech(t);
+     if(suggested&&suggested.trim().toLocaleLowerCase("fr-FR")===current.trim().toLocaleLowerCase("fr-FR")){state.candidates=state.candidates.filter(c=>String(c.id)!==String(t.id));}
+     else{
+      state.candidates=state.candidates.filter(c=>String(c.id)!==String(t.id));
+      state.candidates.push({id:t.id,current,suggested,source:result.title_type==="official"?"Nom officiel":result.title_type==="descriptive"?"Titre précisé":result.title_type==="unchanged"?"Titre vérifié":"À compléter",confidence,reason:reason.slice(0,180),fingerprint:titleReviewFingerprint(t),selected:!!suggested&&confidence!=="low",ignored:false,applied:false});
+     }
+    }else{
+     const category=String(result?.category||"").trim(),confidence=String(result?.confidence||"low").toLowerCase();
+     state.candidates=state.candidates.filter(c=>String(c.id)!==String(t.id));
+     state.candidates.push({id:t.id,name:String(t.name||"Fiche sans titre"),current:String(t.category||"À déterminer"),category:CATEGORIES.some(c=>c[0]===category)?category:"",confidence,reason:String(result?.reason||"Aucune justification fournie.").slice(0,260),selected:CATEGORIES.some(c=>c[0]===category)&&confidence==="high",ignored:false,applied:false});
+    }
    }catch(e){if(e?.name==="AbortError"||controller.signal.aborted){interrupted=true;if(!state.pendingIds.some(x=>String(x)===String(id)))state.pendingIds.unshift(id);}else{state.errors.push({id,name:String(t.name||"Fiche"),reason:String(e.message||e)});}}
    finally{if(repairControllers[kind]===controller)repairControllers[kind]=null;}
    if(!interrupted){state.doneIds.push(id);state.pendingIds=state.pendingIds.filter(x=>String(x)!==String(id));if(state.errors.some(x=>String(x.id)===String(id)))state.pendingIds.push(id);}
@@ -441,7 +458,16 @@ async function runRepairJob(kind){
 }
 function requestRepairPause(kind){const state=getRepairState(kind);if(!state?.running)return;state.pauseRequested=true;putRepairState(kind,state);repairControllers[kind]?.abort();const el=repairElements(kind);el.pause.disabled=true;el.pause.textContent="Mise en pause…";el.progress.textContent="Pause immédiate : la requête en cours est interrompue et la fiche reste en attente pour la reprise.";}
 function requestRepairStop(kind){const state=getRepairState(kind);if(!state?.running)return;state.stopped=true;state.pauseRequested=false;putRepairState(kind,state);repairControllers[kind]?.abort();repairElements(kind).progress.textContent="Arrêt immédiat : la requête en cours est interrompue, les résultats déjà obtenus sont conservés.";}
-function resetRepairJob(kind){if(repairRuntime[kind])return;if(!confirm("Réinitialiser cette vérification ? Les résultats enregistrés de ce contrôle seront effacés, mais aucune fiche de la bibliothèque ne sera supprimée."))return;localStorage.removeItem(repairStateKey(kind));const el=repairElements(kind);el.list.innerHTML="";el.progress.textContent="Vérification réinitialisée.";el.apply.disabled=true;el.start.disabled=false;el.start.textContent="Démarrer / reprendre";}
+async function resetRepairJob(kind){
+ if(repairRuntime[kind])return;
+ const state=getRepairState(kind);
+ if(!confirm("Réinitialiser la liste de vérification ? Les titres déjà validés ou ignorés resteront mémorisés."))return;
+ if(kind==="titles"&&state?.candidates?.length){
+  const all=await allTech();
+  for(const c of state.candidates){if(c.applied||c.ignored)continue;const t=all.find(x=>String(x.id)===String(c.id));if(t){t.titleReviewVersion=0;t.titleReviewFingerprint="";await saveTech(t);}}
+ }
+ localStorage.removeItem(repairStateKey(kind));const el=repairElements(kind);el.list.innerHTML="";el.progress.textContent="Liste réinitialisée. Les fiches déjà validées ou ignorées restent exclues.";el.apply.disabled=true;el.start.disabled=false;el.start.textContent="Analyser les nouvelles fiches";
+}
 function persistRepairEdit(kind,e){
  const state=getRepairState(kind);if(!state)return;const target=e.target;
  const check=target.matches(kind==="titles"?"[data-title-check]":"[data-category-check]");
@@ -454,16 +480,41 @@ function persistRepairEdit(kind,e){
  const canApply=(state.candidates||[]).some(x=>x.selected&&!x.ignored&&!x.applied&&(kind==="titles"?!!x.suggested:!!x.category));
  repairElements(kind).apply.disabled=!canApply;
 }
-function ignoreRepairCandidate(kind,index){const state=getRepairState(kind);if(!state?.candidates?.[index])return;state.candidates[index].ignored=true;state.candidates[index].selected=false;putRepairState(kind,state);renderRepairJob(kind,state);}
-function selectAllTitleCandidates(select=true){const state=getRepairState("titles");if(!state){toast("Aucune liste de titres à sélectionner. Lance d’abord une vérification.");return;}const candidates=state.candidates||[];let count=0;for(const c of candidates){if(!c.ignored&&!c.applied){c.selected=select;count++;}}putRepairState("titles",state);renderRepairJob("titles",state);toast(select?(count+" fiche(s) cochée(s). Les titres vides restent à compléter manuellement."):(count+" fiche(s) désélectionnée(s)."));}
-async function pruneReviewedTitleCandidates(){const state=getRepairState("titles");if(!state?.candidates?.length)return;const all=await allTech(),byId=new Map(all.map(t=>[String(t.id),t])),before=state.candidates.length;state.candidates=state.candidates.filter(c=>{const t=byId.get(String(c.id));return !!t&&String(t.name||"")===String(c.current||"");});if(state.candidates.length!==before){putRepairState("titles",state);renderRepairJob("titles",state);}}
+async function ignoreRepairCandidate(kind,index){
+ const state=getRepairState(kind);if(!state?.candidates?.[index])return;
+ const candidate=state.candidates[index];
+ if(kind==="titles"){
+  const t=(await allTech()).find(x=>String(x.id)===String(candidate.id));
+  if(t){markTitleReviewed(t);t.titleReviewIgnoredFingerprint=titleReviewFingerprint(t);await saveTech(t);}
+ }
+ state.candidates.splice(index,1);putRepairState(kind,state);renderRepairJob(kind,state);
+}
+function selectAllTitleCandidates(select=true){
+ const state=getRepairState("titles");if(!state){toast("Aucune liste de titres à sélectionner. Lance d’abord une vérification.");return;}
+ let count=0;for(const c of state.candidates||[]){const valid=!!cleanTechniqueTitle(c.suggested)&&!isLikelyEnglishTitle(c.suggested);if(!c.ignored&&!c.applied&&valid){c.selected=select;count++;}else if(!valid)c.selected=false;}
+ putRepairState("titles",state);renderRepairJob("titles",state);toast(select?(count+" titre(s) français prêt(s) à valider. Les fiches sans proposition sont ignorées."):(count+" titre(s) désélectionné(s)."));
+}
+async function pruneReviewedTitleCandidates(){
+ const state=getRepairState("titles");if(!state?.candidates?.length)return;
+ const all=await allTech(),byId=new Map(all.map(t=>[String(t.id),t])),seen=new Set();
+ state.candidates=state.candidates.filter(c=>{
+  const t=byId.get(String(c.id));if(!t||c.applied||c.ignored||seen.has(String(c.id)))return false;
+  if(c.fingerprint&&c.fingerprint!==titleReviewFingerprint(t))return false;
+  seen.add(String(c.id));return true;
+ });
+ putRepairState("titles",state);renderRepairJob("titles",state);
+}
 async function scanExistingCategories(){return runRepairJob("categories");}
 async function scanExistingTitles(){return runRepairJob("titles");}
 async function applyExistingTitleRepairs(){
- const state=getRepairState("titles");if(!state)return;const candidates=state.candidates||[],chosen=candidates.filter((c,i)=>!c.ignored&&!c.applied&&$("#titleRepairList").querySelector('[data-title-check="'+i+'"]')?.checked),updates=chosen.map(c=>({id:c.id,name:cleanTechniqueTitle($("#titleRepairList").querySelector('[data-title-value="'+candidates.indexOf(c)+'"]')?.value)})).filter(x=>x.name);
- if(!updates.length){toast("Aucune correction valide sélectionnée");return;}if(!confirm("Corriger "+updates.length+" titre(s) ? Seul le titre sera modifié."))return;
- if(updates.some(u=>isLikelyEnglishTitle(u.name))){toast("Correction refusée : les titres doivent être rédigés en français.");return;}const all=await allTech();let done=0;for(const u of updates){const t=all.find(x=>String(x.id)===String(u.id));if(!t)continue;t.name=u.name;t.titleReviewVersion=TITLE_REVIEW_VERSION;t.titleReviewedAt=Date.now();t.updatedAt=Date.now();await saveTech(t);done++;}
- const changedIds=new Set(updates.map(u=>String(u.id)));state.candidates=candidates.filter(c=>!changedIds.has(String(c.id)));state.doneIds=[...new Set([...(state.doneIds||[]),...updates.map(u=>u.id)])];state.appliedCount=(Number(state.appliedCount)||0)+done;putRepairState("titles",state);renderRepairJob("titles",state);toast(done+" titre(s) corrigé(s) et retiré(s) de la liste");await renderHome();if(currentView==="library")await renderLibrary();
+ const state=getRepairState("titles");if(!state)return;
+ const candidates=state.candidates||[],chosen=candidates.filter((c,i)=>!c.ignored&&!c.applied&&$("#titleRepairList").querySelector('[data-title-check="'+i+'"]')?.checked),updates=chosen.map(c=>({id:c.id,name:cleanTechniqueTitle($("#titleRepairList").querySelector('[data-title-value="'+candidates.indexOf(c)+'"]')?.value)})).filter(x=>x.name);
+ if(!updates.length){toast("Aucune correction valide sélectionnée");return;}
+ if(updates.some(u=>isLikelyEnglishTitle(u.name))){toast("Correction refusée : les titres doivent être rédigés en français.");return;}
+ if(!confirm("Valider "+updates.length+" titre(s) français ?"))return;
+ const all=await allTech();let done=0;
+ for(const u of updates){const t=all.find(x=>String(x.id)===String(u.id));if(!t)continue;t.name=u.name;t.titleReviewIgnoredFingerprint="";markTitleReviewed(t);t.updatedAt=Date.now();await saveTech(t);done++;}
+ const changedIds=new Set(updates.map(u=>String(u.id)));state.candidates=candidates.filter(c=>!changedIds.has(String(c.id)));state.doneIds=[...new Set([...(state.doneIds||[]),...updates.map(u=>u.id)])];state.appliedCount=(Number(state.appliedCount)||0)+done;putRepairState("titles",state);renderRepairJob("titles",state);toast(done+" titre(s) validé(s), mémorisés et retirés de la liste");await renderHome();if(currentView==="library")await renderLibrary();
 }
 async function applyExistingCategoryRepairs(){
  const state=getRepairState("categories");if(!state)return;const candidates=state.candidates||[],chosen=candidates.filter((c,i)=>!c.ignored&&!c.applied&&$("#categoryRepairList").querySelector('[data-category-check="'+i+'"]')?.checked),updates=chosen.map(c=>({id:c.id,category:$("#categoryRepairList").querySelector('[data-category-value="'+candidates.indexOf(c)+'"]')?.value||c.category})).filter(x=>CATEGORIES.some(c=>c[0]===x.category));
