@@ -1,3 +1,10 @@
+## V10.43 — exploration guidée et techniques liées
+- Ajout de raccourcis de recherche pour les gestes courants et les catégories les plus représentées dans la bibliothèque ; les raccourcis déclenchent directement la recherche ou le filtre.
+- Ajout d'une section « Techniques liées » dans chaque fiche, fondée sur les catégories partagées et les mots techniques communs.
+- Les suggestions sont calculées localement à partir des fiches actives ; elles ne modifient aucune donnée et n'envoient rien à Gemini.
+- Navigation directe d'une technique liée vers sa fiche, avec conservation du fonctionnement habituel du bouton retour.
+- Mise à jour du cache PWA et de la version visible.
+
 ## V10.42 — recherche intelligente et filtres combinés
 - La recherche couvre le titre, les noms chinois et pinyin, les catégories, mots-clés, descriptions, étapes, objectifs, points techniques, erreurs, matériel, sources et noms de médias.
 - Recherche tolérante aux accents, à la ponctuation et aux petites fautes de frappe ; prise en compte de synonymes martiaux français/anglais (ex. balayage/sweep, poignet/wrist, armbar/clé de bras).
