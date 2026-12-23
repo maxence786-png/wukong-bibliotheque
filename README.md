@@ -381,3 +381,9 @@
 - Une erreur d'initialisation affiche un panneau explicite avec le détail technique et une action de rechargement.
 - Les erreurs de demande de conservation persistante sont journalisées sans interrompre le fonctionnement général.
 - Le rechargement reprend le démarrage depuis le début ; aucune réinitialisation de la base ni suppression de données n'est effectuée.
+
+
+## V10.56 — Validation des PDF avant enregistrement
+- Vérification du nom/type, de la taille non nulle et de la signature `%PDF-` dans les premiers octets avant stockage.
+- Contrôle appliqué aux imports de documents fédéraux, aux PDF des imports en lot et aux PDF isolés à rattacher.
+- Un fichier refusé ne remplace pas un document existant et ne remplace pas l'ancienne file d'import.
