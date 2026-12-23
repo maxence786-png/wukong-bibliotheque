@@ -196,3 +196,6 @@
 /* V10.0 — cartes de contrôle actionnables */
 .quality-issue-row{align-items:center;background:#fff}.quality-edit-btn{align-self:flex-start;margin-top:8px;min-height:38px;padding:8px 12px;font-size:12px}.quality-issue-row .title-repair-fields{gap:7px}.quality-issue-row small{line-height:1.5}
 @media(max-width:600px){.quality-edit-btn{width:100%;min-height:42px}}
+
+/* V10.13 — catégories multiples */
+.category-choice-grid,.category-review-options{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.category-choice{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line,#d8dce3);border-radius:999px;padding:7px 11px;background:var(--surface,#fff);font-size:.88rem;cursor:pointer}.category-choice input{accent-color:var(--accent,#3757a6);margin:0}.visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
