@@ -369,3 +369,10 @@
 ## Correctif du contrôle qualité
 - Les assertions IndexedDB vérifient maintenant les constantes réellement utilisées par l'application (`DB_NAME`, `STORE`, `DOC_STORE`, `JOB_STORE`) au lieu d'attendre des chaînes littérales dans l'appel `indexedDB.open`.
 - Le workflow automatique est limité aux push sur `main` : une seule vérification après intégration, sans doublon à chaque mise à jour d'une pull request.
+
+
+## V10.54 — Diagnostic du stockage local
+- La rubrique Stockage affiche une estimation d'utilisation et de quota lorsque le navigateur l'autorise, ainsi que l'état de conservation persistante.
+- Compte les médias associés et signale les références de fichiers absentes dans les fiches et documents.
+- Affiche la file d'import et propose une actualisation manuelle du diagnostic.
+- Diagnostic strictement en lecture seule : aucune demande de permission, suppression, déplacement ou réécriture de données.

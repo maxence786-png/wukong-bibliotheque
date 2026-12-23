@@ -381,3 +381,6 @@
 .path-saved-steps li{font-size:11px}.path-saved-steps li small{display:block;color:var(--muted);font-size:10px;line-height:1.45;margin:2px 0 5px}
 .path-saved-actions{display:flex;gap:6px;flex-wrap:wrap}
 @media(max-width:650px){.path-objective-label{margin-left:0}.path-saved-actions{width:100%}.path-saved-actions button{flex:1}}
+
+/* V10.54 — diagnostic de stockage */
+.storage-health{margin:14px 0;padding:14px 16px;background:#fff;border:1px solid var(--line);border-radius:10px}.storage-health p{font-size:12px;line-height:1.55;color:var(--muted);margin:4px 0}.storage-health .storage-warning{color:#a34828;font-weight:700}
