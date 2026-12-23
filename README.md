@@ -401,3 +401,8 @@
 - Avertit avant de lire un fichier JSON de sauvegarde supérieur à 200 Mo.
 - Affiche les erreurs JSON et les erreurs de validation sans masquer leur cause.
 - La restauration reste atomique et n'écrase pas les fiches ou documents existants.
+
+
+## V10.59 — Contrôle des PDF dans les sauvegardes
+- La restauration vérifie désormais la signature réelle des PDF contenus dans les fiches et les documents fédéraux.
+- Un PDF corrompu ou renommé est refusé avant la transaction IndexedDB ; les données existantes restent intactes.
