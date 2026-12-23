@@ -168,7 +168,7 @@ async function openMergeReview(targetId,sourceId){
  host.innerHTML='<div class="merge-review"><div class="merge-review-head"><b>Comparaison avant rapprochement</b><button type="button" class="text-btn" data-merge-close>Retour au contrôle qualité</button></div><div class="merge-review-columns"><section><h4>Fiche conservée et complétée</h4><b>'+escapeHTML(target.name||"Sans titre")+'</b><p>'+escapeHTML(target.description||"Aucune description")+'</p><small>'+escapeHTML(techniqueCategories(target).join(" · ")||"Sans catégorie")+' · '+(target.media||[]).length+' média(s)</small></section><section><h4>Informations proposées</h4><b>'+escapeHTML(source.name||"Sans titre")+'</b><p>'+escapeHTML(source.description||"Aucune description")+'</p><small>'+escapeHTML(techniqueCategories(source).join(" · ")||"Sans catégorie")+' · '+(source.media||[]).length+' média(s)</small></section></div><p class="merge-review-note">Seules les informations manquantes de la première fiche pourront être complétées. La seconde fiche restera intacte. Aucun titre ni contenu existant ne sera remplacé.</p>'+
  (fields.length?'<h4>Informations à transférer</h4>'+fields.map(([key,label])=>'<label class="merge-choice"><input type="checkbox" data-merge-field="'+key+'" checked><span><b>'+label+'</b><small>'+escapeHTML(String(source[key]).slice(0,320))+'</small></span></label>').join(""):'<p>Aucun champ textuel manquant à compléter.</p>')+
  (categories.length?'<h4>Catégories supplémentaires</h4>'+categories.map(c=>'<label class="merge-choice"><input type="checkbox" data-merge-category="'+escapeHTML(c)+'" checked><span>'+escapeHTML(c)+'</span></label>').join(""):'')+
- (media.length?'<h4>Médias à associer</h4>'+media.map(({m,index})=>'<label class="merge-choice"><input type="checkbox" data-merge-media="'+index+'" checked><span><b>'+escapeHTML(m.name||"Média sans nom")+'</b><small>'+escapeHTML(m.type||"Type inconnu")+' · '+Math.round((m.blob?.size||0)/1024)+' Ko</small></span></label>').join(""):'<p>Aucun nouveau média à associer.</p>')+
+ (media.length?'<h4>Médias à associer</h4><p class="merge-review-note">Par défaut, le média est copié dans la fiche de référence et reste aussi dans la fiche source. Tu peux demander son retrait de la fiche source, mais cette opération exige une confirmation supplémentaire.</p>'+media.map(({m,index})=>'<div class="merge-choice"><label><input type="checkbox" data-merge-media="'+index+'" checked><span><b>'+escapeHTML(m.name||"Média sans nom")+'</b><small>'+escapeHTML(m.type||"Type inconnu")+' · '+Math.round((m.blob?.size||0)/1024)+' Ko</small></span></label><label class="merge-remove-choice"><input type="checkbox" data-merge-remove-media="'+index+'"><span>Retirer de la fiche source après copie</span></label></div>').join(""):'<p>Aucun nouveau média à associer.</p>')+
  '<div class="merge-review-actions"><button type="button" class="primary-btn" data-merge-apply data-merge-target="'+escapeHTML(String(target.id))+'" data-merge-source="'+escapeHTML(String(source.id))+'">Valider les éléments cochés</button><button type="button" class="secondary-btn" data-merge-close>Annuler</button></div></div>';
  host.hidden=false;host.scrollIntoView({behavior:"smooth",block:"start"});
 }
@@ -177,7 +177,10 @@ async function applyReviewedMerge(targetId,sourceId){
  if(!target||!source){toast("Impossible de retrouver les deux fiches.");return;}
  const host=$("#libraryQualityResults"),chosen=[...host.querySelectorAll("[data-merge-field]:checked")].map(x=>x.dataset.mergeField);
  const chosenCats=[...host.querySelectorAll("[data-merge-category]:checked")].map(x=>x.dataset.mergeCategory);
- const media=(source.media||[]).filter((m,i)=>host.querySelector('[data-merge-media="'+i+'"]')?.checked);
+ const selectedMediaIndices=[...host.querySelectorAll("[data-merge-media]:checked")].map(x=>Number(x.dataset.mergeMedia));
+ const media=selectedMediaIndices.map(i=>source.media?.[i]).filter(Boolean);
+ const removeIndices=[...host.querySelectorAll("[data-merge-remove-media]:checked")].map(x=>Number(x.dataset.mergeRemoveMedia)).filter(i=>selectedMediaIndices.includes(i)&&source.media?.[i]);
+ if(removeIndices.length&&!confirm("Confirmer le retrait de "+removeIndices.length+" média(s) de la fiche source après leur copie dans la fiche de référence ?\\n\\nLa fiche source sera conservée, mais les fichiers cochés seront retirés de ses médias. Cette action ne peut pas être annulée depuis cet écran."))return;
  const allowed=new Set(MERGEABLE_FIELDS.map(x=>x[0]));let copied=0;
  for(const key of chosen){if(!allowed.has(key)||String(target[key]||"").trim()||!String(source[key]||"").trim())continue;target[key]=source[key];copied++;}
  if(chosenCats.length){target.categories=[...new Set([...techniqueCategories(target),...chosenCats])];target.category=target.categories[0]||target.category;copied+=chosenCats.length;}
@@ -186,7 +189,12 @@ async function applyReviewedMerge(targetId,sourceId){
  target.updatedAt=Date.now();
  if(chosen.some(k=>["description","steps","objectives","technicalCues","commonMistakes","equipment","chinese","pinyin"].includes(k))||chosenCats.length){target.titleReviewFingerprint="";target.categoryReviewFingerprint="";}
  await saveTech(target);
- toast(copied+" information(s) et "+mediaAdded+" média(s) transféré(s). La fiche source est conservée.");
+ if(removeIndices.length){
+  source.media=(source.media||[]).filter((m,index)=>!removeIndices.includes(index));
+  source.updatedAt=Date.now();
+  await saveTech(source);
+ }
+ toast(copied+" information(s) et "+mediaAdded+" média(s) copiés."+ (removeIndices.length?" "+removeIndices.length+" média(s) retirés de la fiche source après confirmation.":" La fiche source et ses médias sont conservés."));
  await openMergeReview(targetId,sourceId);
  await renderLibrary();
 }
