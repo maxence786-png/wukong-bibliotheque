@@ -1,3 +1,11 @@
+## V10.39 — audit intelligent des classements
+- Gemini compare les catégories déjà présentes au contenu technique réel de chaque fiche.
+- Les fiches signalées comme potentiellement mal classées ou incomplètes apparaissent dans le contrôle avec un niveau de priorité, la confiance et une explication courte.
+- La proposition correspond à un classement final recommandé ; les catégories ne sont jamais modifiées sans validation explicite.
+- Les fiches validées en V10.38 ou avant sont réexaminées une fois avec cette nouvelle logique ; les contrôles suivants ne retraitent pas une fiche inchangée.
+- L’analyse conserve les catégories multiples et les fiches sans source exploitable restent non modifiées.
+- Version visible et cache PWA renouvelés en V10.39.
+
 ## V10.38 — sélection groupée des classements IA
 - Dans le contrôle des catégories, ajout de « Tout sélectionner » pour cocher en un geste toutes les propositions valides, y compris les propositions de confiance moyenne ou faible déjà disponibles.
 - Ajout de « Tout désélectionner » pour reprendre la validation fiche par fiche.
