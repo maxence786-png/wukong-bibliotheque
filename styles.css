@@ -256,3 +256,19 @@
 .quality-field-choice small,.quality-reason{font-size:12px;line-height:1.45;color:var(--muted,#687080);overflow-wrap:anywhere}
 .quality-field-choice .quality-proposed{color:var(--text,#252a33);font-weight:600}
 .quality-reason{display:block;margin-top:9px}
+
+
+/* V10.26 — comparaison et rapprochement sécurisé */
+.merge-review{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.merge-review-head,.merge-review-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.merge-review-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.merge-review-columns section{min-width:0;padding:11px;border:1px solid var(--line,#d8dce3);border-radius:10px;background:var(--surface,#fff)}
+.merge-review-columns h4{margin:0 0 7px}
+.merge-review-columns p,.merge-review-columns small{display:block;font-size:12px;line-height:1.5;color:var(--muted,#687080);overflow-wrap:anywhere}
+.merge-review-note{padding:10px;border-radius:8px;background:var(--soft,#f3f5f8);font-size:12px;line-height:1.5}
+.merge-choice{display:flex;align-items:flex-start;gap:9px;padding:9px 0;border-top:1px solid var(--line,#e7e8eb);cursor:pointer}
+.merge-choice input{width:18px;height:18px;flex:0 0 auto;margin-top:2px;accent-color:var(--accent,#3757a6)}
+.merge-choice span{display:flex;flex-direction:column;gap:4px;min-width:0}
+.merge-choice small{font-size:12px;line-height:1.45;color:var(--muted,#687080);overflow-wrap:anywhere}
+.merge-review-actions button{min-height:40px}
+@media(max-width:600px){.merge-review-columns{grid-template-columns:1fr}.merge-review-actions{display:grid;grid-template-columns:1fr}.merge-review-actions button{width:100%}}
