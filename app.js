@@ -397,7 +397,7 @@ function renderRepairJob(kind,state){
  const remaining=(state?.pendingIds||[]).length,done=(state?.doneIds||[]).length,errors=(state?.errors||[]).length,ignored=candidates.filter(c=>c.ignored).length,applied=(Number(state?.appliedCount)||0)+candidates.filter(c=>c.applied).length;
  if(state)el.progress.textContent=(state.running?"Analyse en cours":state.paused?"En pause":state.stopped?"Arrêtée":"Vérification en attente ou terminée")+" · "+done+" traitée(s) · "+remaining+" restante(s) · "+candidates.length+" résultat(s) · "+ignored+" ignorée(s) · "+applied+" appliquée(s) · "+errors+" erreur(s).";
  el.apply.disabled=!candidates.some(c=>c.selected&&!c.ignored&&!c.applied&&(kind==="titles"?!!cleanTechniqueTitle(c.suggested)&&!isLikelyEnglishTitle(c.suggested):!!c.category));
- el.pause.disabled=!state?.running;el.pause.textContent=state?.pauseRequested?"Pause demandée…":"Pause";el.stop.disabled=!state?.running;el.start.disabled=!!state?.running;el.start.textContent=remaining?"Reprendre / continuer":(kind==="titles"&&done?"Relancer sur toute la bibliothèque":"Analyser à nouveau");
+ el.pause.disabled=!state?.running;el.pause.textContent=state?.pauseRequested?"Pause demandée…":"Pause";el.stop.disabled=!state?.running;el.start.disabled=!!state?.running;el.start.textContent=remaining?"Reprendre / continuer":(kind==="titles"?"Analyser les nouvelles fiches":"Analyser à nouveau");
 }
 async function runRepairJob(kind){
  if(repairRuntime[kind])return;const key=localStorage.getItem("wukong-gemini-api-key")||"",el=repairElements(kind);
