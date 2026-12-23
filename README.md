@@ -1,3 +1,10 @@
+## V10.24 — Détection prudente des exercices similaires et association des médias
+- À l'ajout manuel et à l'import vidéo en lot, comparaison locale des titres, du contenu technique, des catégories et de l'identité des fichiers.
+- Les correspondances potentielles sont signalées avant toute action ; l'instructeur choisit de conserver une fiche distincte ou d'associer uniquement les nouveaux médias à une fiche existante.
+- L'association n'écrase jamais le titre, la description, les étapes, les catégories ou les médias déjà présents ; les fichiers identiques ne sont pas ajoutés deux fois.
+- Aucune fiche n'est fusionnée ou supprimée automatiquement. Les originaux restent conservés.
+- Version visible et cache PWA renouvelés en V10.24.
+
 ## V10.23 — Assistant d'amélioration des fiches
 - Sélectionner des fiches dans la bibliothèque puis demander une préparation de corrections Gemini (8 fiches maximum par lancement).
 - L'IA propose des améliorations de titre, description, étapes, objectifs, points techniques, erreurs fréquentes, matériel, difficulté et mots-clés.
