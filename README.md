@@ -117,3 +117,11 @@
 - Ajout du bouton « Voir la technique » pour chaque proposition de classement automatique des catégories.
 - Le bouton ouvre la fiche complète avec ses informations et médias, puis le retour ramène directement à la liste de classement des catégories.
 - Cache PWA renouvelé pour forcer la mise à jour de l'interface.
+
+
+### V10.14 — affichage compact des catégories
+- La liste de classement affiche d'abord uniquement les catégories proposées sous forme de pastilles.
+- Les autres catégories sont masquées dans « Modifier les catégories » et restent accessibles à la demande.
+- Le nombre de catégories sélectionnées est indiqué pour chaque exercice.
+- Aucun changement des fiches ni des classements déjà enregistrés ; seule la présentation est simplifiée.
+- Cache PWA renouvelé en V10.14.
