@@ -1,4 +1,4 @@
-# Wukong — Bibliothèque technique (V10.5)
+# Wukong — Bibliothèque technique (V10.6)
 
 ## Import vidéo + fiche PDF déjà analysée
 - Les vidéos et PDF sont associés automatiquement par chemin ou nom exact.
@@ -36,3 +36,11 @@
 - Les titres inchangés sont également présentés comme vérifiés afin de rendre visible l'étendue de la relecture.
 - Réinitialiser la vérification n'efface jamais les fiches ni les médias.
 - Cache PWA renouvelé (V10.5).
+
+
+## V10.6 — titres descriptifs et couverture complète
+- Titres courts mais plus informatifs : action + contexte ou cible lorsque les sources le confirment.
+- Exemples : « Projection sur saisie de coup de pied circulaire », « Clé de poignet sur saisie », « Coup de pied circulaire ».
+- Chaque fiche de la bibliothèque produit une proposition ou une ligne à compléter manuellement, même si aucune information écrite exploitable n'est disponible.
+- Aucune précision technique ne doit être inventée ; l'absence de source est signalée.
+- Version de relecture des titres et cache PWA renouvelés en V10.6.
