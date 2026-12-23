@@ -1,4 +1,4 @@
-# Wukong — Bibliothèque technique (V10.6)
+# Wukong — Bibliothèque technique (V10.7)
 
 ## Import vidéo + fiche PDF déjà analysée
 - Les vidéos et PDF sont associés automatiquement par chemin ou nom exact.
@@ -44,3 +44,11 @@
 - Chaque fiche de la bibliothèque produit une proposition ou une ligne à compléter manuellement, même si aucune information écrite exploitable n'est disponible.
 - Aucune précision technique ne doit être inventée ; l'absence de source est signalée.
 - Version de relecture des titres et cache PWA renouvelés en V10.6.
+
+
+## V10.7 — examen direct des techniques et traduction fidèle
+- Chaque proposition de titre dispose d'un bouton « Voir la technique » pour ouvrir la fiche complète.
+- Le retour depuis la fiche ramène directement au contrôle des titres.
+- Les titres anglais doivent être traduits simplement et fidèlement en français, sans ajout de précision ni reformulation descriptive.
+- Les titres français corrects sont conservés.
+- Version visible et cache PWA renouvelés en V10.7.
