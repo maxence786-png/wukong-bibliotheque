@@ -1224,7 +1224,7 @@ async function prepareBatch(){
  const previous=await allJobs();
  if(previous.length&&!confirm("Une ancienne file d’import contient "+previous.length+" élément(s). La remplacer ? Elle restera intacte si la préparation est annulée ou échoue."))return;
  for(const pdf of pdfs){const validation=await validatePdfFile(pdf);if(!validation.ok){toast("PDF refusé (« "+pdf.name+" ») : "+validation.reason+". Aucune file existante n’a été modifiée.");return;}}
- const total=unique.reduce((n,f)=>n+f.size,0),estimate=navigator.storage?.estimate?await navigator.storage.estimate():null,free=estimate?.quota?estimate.quota-estimate.usage:null;
+ const total=unique.reduce((n,f)=>n+f.size,0);let estimate=null,free=null,quotaKnown=false;try{estimate=navigator.storage?.estimate?await navigator.storage.estimate():null;free=estimate?.quota?estimate.quota-(estimate.usage||0):null;quotaKnown=free!==null;}catch(error){console.warn("Estimation du stockage indisponible ; préparation maintenue avec avertissement.",error);}if(!quotaKnown&&total>500*1024*1024&&!confirm("Le navigateur ne permet pas de vérifier l’espace disponible et ce lot dépasse 500 Mo. Continuer à tes risques ? L’ancienne file restera conservée si la préparation échoue.")){toast("Préparation annulée : espace libre non vérifiable.");return;}
  if(free!==null&&total>free*0.85){toast("Espace disponible insuffisant pour préparer ce lot. L’ancienne file est conservée.");return;}
  if(!confirm("Préparer "+videos.length+" vidéo(s), "+pdfs.length+" PDF et "+texts.length+" descriptif(s) ?\nTaille totale : "+(total/1073741824).toFixed(2)+" Go. Les fichiers seront copiés dans la file locale. L’ancienne file ne sera remplacée qu’une fois le nouveau lot entièrement préparé."))return;
  $("#prepareBatchBtn").disabled=true;
