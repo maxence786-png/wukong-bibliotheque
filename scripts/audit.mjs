@@ -98,6 +98,13 @@ check("Délais et reprises des appels Gemini", () => {
   assert.match(app, /async function analyzePdfWithGemini\(file,key,signal\)/, "Analyse PDF avec interruption absente");
   assert.match(app, /async function geminiDeletePdf\(file,key\)/, "Nettoyage des fichiers PDF temporaires absent");
 });
+check("Restauration de sauvegarde guidée", () => {
+  assert.match(app, /async function importBackup\(file\)[\s\S]*const status=\$\("#backupStatus"\)/, "Statut de restauration absent");
+  assert.match(app, /JSON invalide/, "Erreur JSON explicite absente");
+  assert.match(app, /Vérification des fiches/, "Progression de vérification absente");
+  assert.match(app, /Restauration terminée/, "Confirmation de restauration absente");
+  assert.match(app, /Restauration Wukong impossible/, "Gestion d'erreur de restauration absente");
+});
 check("Export de sauvegarde guidé", () => {
   assert.match(app, /async function exportBackup\(\).*backupStatus/s, "Export avec progression absent");
   assert.match(app, /approximate>200\*1024\*1024/, "Avertissement de sauvegarde volumineuse absent");
