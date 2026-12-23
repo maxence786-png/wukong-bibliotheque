@@ -411,3 +411,8 @@
 ## V10.60 — Import en lot tolérant aux quotas indisponibles
 - Une indisponibilité de navigator.storage.estimate ne bloque plus automatiquement la préparation d’un lot.
 - Un avertissement de prudence apparaît pour les lots supérieurs à 500 Mo lorsque le quota ne peut pas être vérifié.
+
+
+## V10.61 — Repli du lecteur PDF plus explicite
+- Le lecteur indique le nom et la taille du document en cas d’échec de PDF.js.
+- Le lien d’ouverture externe reste disponible et le fichier original n’est jamais modifié.
