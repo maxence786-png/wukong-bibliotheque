@@ -337,7 +337,7 @@ async function mountPdfViewer(host,blob,title="Document PDF"){
   const data=await blob.arrayBuffer(),pdf=await window.pdfjsLib.getDocument({data}).promise;
   let page=1,scale=1,renderTask=null,renderToken=0;
   host.innerHTML='<div class="pdf-reader-toolbar"><button type="button" data-pdf-prev aria-label="Page précédente">‹</button><span data-pdf-page>Page 1 / '+pdf.numPages+'</span><button type="button" data-pdf-next aria-label="Page suivante">›</button><span class="pdf-reader-spacer"></span><button type="button" data-pdf-zoom-out aria-label="Réduire">−</button><button type="button" data-pdf-zoom-in aria-label="Agrandir">＋</button><button type="button" data-pdf-fit>Adapter</button></div><div class="pdf-reader-canvas-wrap"><canvas class="pdf-reader-canvas" aria-label="'+escapeHTML(title)+'"></canvas></div><div class="pdf-reader-foot" data-pdf-foot>'+pdf.numPages+' page(s) · Chargement…</div>';
-  const canvas=host.querySelector("canvas"),ctx=canvas.getContext("2d"),pageLabel=host.querySelector("[data-pdf-page]"),foot=host.querySelector("[data-pdf-foot]");
+  const canvas=host.querySelector("canvas"),ctx=canvas.getContext("2d"),pageLabel=host.querySelector("[data-pdf-page]"),foot=host.querySelector("[data-pdf-foot]");if(foot){foot.setAttribute("role","status");foot.setAttribute("aria-live","polite");}if(pageLabel)pageLabel.setAttribute("aria-live","polite");
   async function draw(){
    const token=++renderToken;
    if(renderTask){try{renderTask.cancel();}catch(e){}renderTask=null;}
