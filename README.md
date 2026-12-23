@@ -331,3 +331,10 @@
 - Contrôle de non-régression du stockage local : la base IndexedDB et ses magasins doivent rester présents ; l'audit échoue si une suppression globale de base ou une suppression de magasin apparaît dans le code.
 - Vérification automatique à chaque pull request et mise à jour de la branche principale.
 - Aucun changement des fiches, documents ou médias stockés sur les appareils.
+
+
+## V10.49 — Sécurisation des écritures IndexedDB
+- Les enregistrements et suppressions de fiches, documents et tâches d'import ne sont confirmés qu'après l'événement `complete` de la transaction IndexedDB.
+- Les erreurs et annulations de transaction sont propagées à l'appelant au lieu de signaler prématurément une réussite.
+- La connexion réagit aux changements de version et signale les mises à niveau bloquées sans supprimer ni réinitialiser la base.
+- Version de schéma IndexedDB inchangée : aucune migration destructive et aucune modification des données existantes.

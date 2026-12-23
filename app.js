@@ -10,18 +10,19 @@ const DB_NAME = "wukong-local-v1", STORE = "techniques", DOC_STORE = "documents"
 let db, currentView = "home", activeCategory = "", batchQueue = [], returnToTitleReview = false, returnToCategoryReview = false, librarySelectedIds = new Set(), libraryVisibleIds = [], qualitySuggestions = new Map();
 let pathDraft = [], pathEditingId = "", pathDraftObjectives = {}, pathDraftLevel = "debutant";
 
-function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,3);req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains(STORE))d.createObjectStore(STORE,{keyPath:"id"});if(!d.objectStoreNames.contains(DOC_STORE))d.createObjectStore(DOC_STORE,{keyPath:"id"});if(!d.objectStoreNames.contains(JOB_STORE))d.createObjectStore(JOB_STORE,{keyPath:"id"});};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
+function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,3);req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains(STORE))d.createObjectStore(STORE,{keyPath:"id"});if(!d.objectStoreNames.contains(DOC_STORE))d.createObjectStore(DOC_STORE,{keyPath:"id"});if(!d.objectStoreNames.contains(JOB_STORE))d.createObjectStore(JOB_STORE,{keyPath:"id"});};req.onblocked=()=>console.warn("Mise à niveau IndexedDB bloquée : ferme les autres onglets Wukong puis réessaie.");req.onsuccess=()=>{const connection=req.result;connection.onversionchange=()=>{connection.close();console.warn("La base Wukong change de version. Recharge cette page pour continuer.");};resolve(connection);};req.onerror=()=>reject(req.error||new Error("Ouverture du stockage local impossible."));});}
 function tx(mode="readonly"){return db.transaction(STORE,mode).objectStore(STORE);}
 function docTx(mode="readonly"){return db.transaction(DOC_STORE,mode).objectStore(DOC_STORE);}
-const allDocs=()=>new Promise((res,rej)=>{const r=docTx().getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
-const saveDoc=d=>new Promise((res,rej)=>{const r=docTx("readwrite").put(d);r.onsuccess=()=>res(d);r.onerror=()=>rej(r.error);});
-const allTech=()=>new Promise((res,rej)=>{const r=tx().getAll();r.onsuccess=()=>res(r.result.sort((a,b)=>b.createdAt-a.createdAt));r.onerror=()=>rej(r.error);});
-const saveTech=t=>new Promise((res,rej)=>{const r=tx("readwrite").put(t);r.onsuccess=()=>res(t);r.onerror=()=>rej(r.error);});
-const deleteTech=id=>new Promise((res,rej)=>{const r=tx("readwrite").delete(id);r.onsuccess=()=>res();r.onerror=()=>rej(r.error);});
 function jobTx(mode="readonly"){return db.transaction(JOB_STORE,mode).objectStore(JOB_STORE);}
+function committedStoreRequest(storeName,mode,operation){return new Promise((resolve,reject)=>{let transaction,request,result,settled=false;const fail=error=>{if(settled)return;settled=true;reject(error||new Error("Échec de la transaction IndexedDB."));};try{transaction=db.transaction(storeName,mode);request=operation(transaction.objectStore(storeName));}catch(error){fail(error);return;}request.onsuccess=()=>{result=request.result;};request.onerror=()=>fail(request.error);transaction.oncomplete=()=>{if(settled)return;settled=true;resolve(result);};transaction.onerror=()=>fail(transaction.error||request.error);transaction.onabort=()=>fail(transaction.error||request.error||new Error("Transaction IndexedDB annulée."));});}
+const allDocs=()=>new Promise((res,rej)=>{const r=docTx().getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
+const saveDoc=d=>committedStoreRequest(DOC_STORE,"readwrite",store=>store.put(d)).then(()=>d);
+const allTech=()=>new Promise((res,rej)=>{const r=tx().getAll();r.onsuccess=()=>res(r.result.sort((a,b)=>b.createdAt-a.createdAt));r.onerror=()=>rej(r.error);});
+const saveTech=t=>committedStoreRequest(STORE,"readwrite",store=>store.put(t)).then(()=>t);
+const deleteTech=id=>committedStoreRequest(STORE,"readwrite",store=>store.delete(id)).then(()=>undefined);
 const allJobs=()=>new Promise((res,rej)=>{const r=jobTx().getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
-const saveJob=j=>new Promise((res,rej)=>{const r=jobTx("readwrite").put(j);r.onsuccess=()=>res(j);r.onerror=()=>rej(r.error);});
-const deleteJob=id=>new Promise((res,rej)=>{const r=jobTx("readwrite").delete(id);r.onsuccess=()=>res();r.onerror=()=>rej(r.error);});
+const saveJob=j=>committedStoreRequest(JOB_STORE,"readwrite",store=>store.put(j)).then(()=>j);
+const deleteJob=id=>committedStoreRequest(JOB_STORE,"readwrite",store=>store.delete(id)).then(()=>undefined);
 const $=s=>document.querySelector(s);
 const escapeHTML=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function toast(msg){const el=$("#toast");el.textContent=msg;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2600);}
