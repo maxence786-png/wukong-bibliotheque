@@ -14,8 +14,7 @@ self.addEventListener("fetch",event=>{
   event.respondWith((async()=>{
    try{
     const fresh=await fetch(new Request(request,{cache:"no-store"}));
-    if(fresh.ok&&fresh.type==="basic"){const cache=await caches.open(CACHE);cache.put(request,fresh.clone());}
-    return fresh;
+    if(fresh.ok&&fresh.type==="basic"){const cache=await caches.open(CACHE);cache.put(request,fresh.clone());return fresh;}const cached=await caches.match(request)||await caches.match("./index.html");if(cached)return cached;return fresh;
    }catch(error){
     const cached=await caches.match(request)||await caches.match("./index.html");
     if(cached)return cached;
