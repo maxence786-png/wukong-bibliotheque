@@ -46,7 +46,7 @@
 - Version de relecture des titres et cache PWA renouvelés en V10.6.
 
 
-## V10.8 — examen direct des techniques et traduction fidèle
+## V10.7 — examen direct des techniques et traduction fidèle
 - Chaque proposition de titre dispose d'un bouton « Voir la technique » pour ouvrir la fiche complète.
 - Le retour depuis la fiche ramène directement au contrôle des titres.
 - Les titres anglais doivent être traduits simplement et fidèlement en français, sans ajout de précision ni reformulation descriptive.
