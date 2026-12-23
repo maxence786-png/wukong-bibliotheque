@@ -436,3 +436,11 @@
 ## V10.66 — Repli PWA sur le cache en cas de réponse serveur invalide
 - Si le serveur renvoie une erreur HTTP pour une ressource de l’application, le service worker tente désormais la version locale en cache.
 - Le fonctionnement hors ligne et le mécanisme de mise à jour restent conservés.
+
+
+## V10.62 — Protection mémoire du lecteur PDF
+- Le rendu PDF limite le canvas à environ 16 millions de pixels et réduit automatiquement sa densité pour les pages très grandes.
+
+## V10.67 — Audit final et consolidation
+- Consolidation des contrôles de sauvegarde, PDF, quotas de stockage et repli PWA.
+- Aucun effacement de données ni migration IndexedDB.
