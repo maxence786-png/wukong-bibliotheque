@@ -349,7 +349,7 @@ async function mountPdfViewer(host,blob,title="Document PDF"){
     const base=p.getViewport({scale:1}),wrap=host.querySelector(".pdf-reader-canvas-wrap");
     const fit=Math.max(.5,Math.min(2.2,(wrap.clientWidth-20)/base.width));
     const viewport=p.getViewport({scale:fit*scale});
-    const ratio=Math.min(window.devicePixelRatio||1,1.5);
+    const deviceRatio=Math.min(window.devicePixelRatio||1,1.5),pixelBudget=16000000,area=Math.max(1,viewport.width*viewport.height),ratio=Math.min(deviceRatio,Math.sqrt(pixelBudget/area));
     canvas.width=Math.floor(viewport.width*ratio);canvas.height=Math.floor(viewport.height*ratio);
     canvas.style.width=Math.floor(viewport.width)+"px";canvas.style.height=Math.floor(viewport.height)+"px";
     ctx.setTransform(ratio,0,0,ratio,0,0);
