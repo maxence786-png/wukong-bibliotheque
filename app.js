@@ -437,15 +437,35 @@ function parseBatchText(raw,filename=""){
 }
 function batchStem(n){return String(n).split(/[\\/]/).pop().replace(/\.[^.]+$/,"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();}
 function batchPathKey(file){return String(file.webkitRelativePath||file.name).replace(/\.[^.]+$/,"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\\/g,"/").replace(/[^a-z0-9/]+/g," ").replace(/\/+/g,"/").trim();}
+function batchNameTokens(file){
+ return new Set(batchStem(file.name).split(/\\s+/).filter(x=>x.length>1&&!["video","vid","pdf","fiche","technique","document","final","copie"].includes(x)));
+}
+function batchFolderKey(file){
+ const raw=String(file.webkitRelativePath||file.name).replace(/\\/g,"/");
+ return raw.includes("/")?batchPathKey({name:raw.slice(0,raw.lastIndexOf("/"))}):"";
+}
 function matchingFile(video,files){
  const pathKey=batchPathKey(video),nameKey=batchStem(video.name);
  let hits=files.filter(f=>batchPathKey(f)===pathKey);
- if(hits.length===1)return {file:hits[0],method:"chemin exact"};
- if(hits.length>1)return {file:null,ambiguous:true,count:hits.length};
+ if(hits.length===1)return {file:hits[0],method:"chemin exact",score:1};
+ if(hits.length>1)return {file:null,ambiguous:true,count:hits.length,method:"plusieurs chemins identiques"};
  hits=files.filter(f=>batchStem(f.name)===nameKey);
- if(hits.length===1)return {file:hits[0],method:"nom exact"};
- if(hits.length>1)return {file:null,ambiguous:true,count:hits.length};
- return {file:null,method:"aucune correspondance"};
+ if(hits.length===1)return {file:hits[0],method:"nom exact",score:1};
+ if(hits.length>1)return {file:null,ambiguous:true,count:hits.length,method:"plusieurs noms identiques"};
+ const sourceTokens=batchNameTokens(video);
+ if(!sourceTokens.size)return {file:null,method:"aucune correspondance"};
+ const sourceFolder=batchFolderKey(video);
+ const ranked=files.map(file=>{
+  const tokens=batchNameTokens(file),common=[...sourceTokens].filter(token=>tokens.has(token)).length;
+  const dice=2*common/Math.max(1,sourceTokens.size+tokens.size);
+  const folder=sourceFolder&&sourceFolder===batchFolderKey(file);
+  return {file,score:Math.min(1,dice+(folder ? 0.12 : 0)),dice,folder};
+ }).filter(x=>x.dice>=.72).sort((a,b)=>b.score-a.score);
+ if(!ranked.length)return {file:null,method:"aucune correspondance fiable"};
+ const best=ranked[0],second=ranked[1];
+ if(second&&best.score-second.score<.12)return {file:null,ambiguous:true,count:ranked.filter(x=>best.score-x.score<.12).length,method:"plusieurs noms proches"};
+ if(best.dice<.78)return {file:null,method:"correspondance trop incertaine"};
+ return {file:best.file,method:"nom proche à confirmer",score:best.score,needsConfirmation:true};
 }
 async function extractPdfText(file,onProgress){
  if(!window.pdfjsLib)throw Error("Le lecteur PDF n’est pas chargé. Vérifie la connexion Internet puis recharge l’application.");
@@ -924,7 +944,7 @@ function renderBatchPreview(){
  const pending=batchQueue.filter(q=>!q.imported).length,done=batchQueue.length-pending;
  const rows=batchQueue.map(q=>{
   const title=cleanTechniqueTitle(q.parsed.name),needsTitle=!title;
-  const warning=q.pdfAmbiguous||q.textAmbiguous?"Association ambiguë : vérifie les fichiers.":q.pdfError?"PDF associé mais lecture impossible : "+q.pdfError:q.pdf?"PDF associé et lu":"Aucun PDF associé";
+  const warning=q.pdfAmbiguous||q.textAmbiguous?"Association ambiguë : vérifie les fichiers.":q.pdfError?"PDF associé mais lecture impossible : "+q.pdfError:q.pdf?"PDF associé ("+(q.pdfMatchMethod||"correspondance exacte")+") et "+(q.pdfText?"lu":"en attente de lecture"):"Aucun PDF associé";
   const status=q.imported?"Fiche enregistrée":needsTitle?"Titre à identifier / vérifier":q.parsed.hasMartial?"Informations extraites — à vérifier":"Informations incomplètes";
   const cats=CATEGORIES.map(c=>'<option value="'+escapeHTML(c[0])+'" '+(q.parsed.category===c[0]?"selected":"")+'>'+escapeHTML(c[0])+'</option>').join("");
   const field=(label,key,value,rows=2)=>'<label class="batch-edit-field">'+label+(rows===1?'<input data-edit-'+key+'="'+q.id+'" value="'+escapeHTML(value||"")+'">':'<textarea rows="'+rows+'" data-edit-'+key+'="'+q.id+'">'+escapeHTML(value||"")+'</textarea>')+'</label>';
@@ -947,10 +967,10 @@ async function prepareBatch(){
   for(let i=0;i<videos.length;i++){const video=videos[i],pm=matchingFile(video,pdfs),tm=matchingFile(video,texts),pdf=pm.file,descriptor=tm.file;if(pdf||descriptor)pairs++;if(pm.ambiguous||tm.ambiguous)ambiguous++;if(!pdf&&!descriptor)unmatched++;let raw="",pdfText="",pdfError="";
    if(descriptor){raw=await descriptor.text();if(/\.json$/i.test(descriptor.name)){try{const obj=JSON.parse(raw);raw=typeof obj==="string"?obj:Object.entries(obj).map(([k,v])=>k+": "+(typeof v==="string"?v:JSON.stringify(v))).join("\n");}catch(e){}}}
    if(pdf&&!pm.ambiguous){try{$("#batchProgress").textContent="Lecture PDF "+(i+1)+"/"+videos.length+" : "+pdf.name;pdfText=await extractPdfText(pdf,(page,totalPages)=>{$("#batchProgress").textContent="Lecture PDF "+(i+1)+"/"+videos.length+" · page "+page+"/"+totalPages+" : "+pdf.name;});pdfRead++;if(!pdfText.trim())pdfError="Aucun texte sélectionnable dans ce PDF (document probablement scanné).";}catch(e){pdfError=e.message;pdfErrors++;}}
-   const parsed=parseBatchText([pdfText,raw].filter(Boolean).join("\n\n"),video.name),q={id:crypto.randomUUID(),video,pdf,descriptor,pdfText,pdfError,pdfAmbiguous:!!pm.ambiguous,textAmbiguous:!!tm.ambiguous,parsed,aiResult:null,sourceUrl:"",imported:false,createdAt:Date.now()};
+   const parsed=parseBatchText([pdfText,raw].filter(Boolean).join("\n\n"),video.name),q={id:crypto.randomUUID(),video,pdf,descriptor,pdfText,pdfError,pdfAmbiguous:!!pm.ambiguous,textAmbiguous:!!tm.ambiguous,pdfMatchMethod:pm.method||"",textMatchMethod:tm.method||"",pdfMatchScore:pm.score||0,textMatchScore:tm.score||0,pdfNeedsConfirmation:!!pm.needsConfirmation,textNeedsConfirmation:!!tm.needsConfirmation,parsed,aiResult:null,sourceUrl:"",imported:false,createdAt:Date.now()};
    await saveJob(q);batchQueue.push(q);$("#batchProgress").textContent="File de préparation sauvegardée : "+(i+1)+"/"+videos.length;
   }
-  renderBatchPreview();$("#batchProgress").textContent=videos.length+" vidéo(s) préparée(s) · "+pdfRead+" PDF lu(s) · "+pdfErrors+" erreur(s) PDF · "+pairs+" paire(s) · "+ambiguous+" association(s) ambiguë(s) · "+unmatched+" vidéo(s) sans document. File enregistrée sur cet appareil : tu peux reprendre après fermeture.";
+  const usedPdfs=new Set(batchQueue.map(q=>q.pdf).filter(Boolean));const orphanPdfs=pdfs.filter(file=>!usedPdfs.has(file));renderBatchPreview();$("#batchProgress").textContent=videos.length+" vidéo(s) préparée(s) · "+pdfRead+" PDF lu(s) · "+pdfErrors+" erreur(s) PDF · "+pairs+" paire(s) · "+ambiguous+" association(s) ambiguë(s) · "+unmatched+" vidéo(s) sans document · "+orphanPdfs.length+" PDF sans vidéo correspondante"+(orphanPdfs.length?" : "+orphanPdfs.map(f=>f.name).join(", "):"")+". File enregistrée sur cet appareil : tu peux reprendre après fermeture.";
  }catch(e){console.error(e);$("#batchProgress").textContent="Préparation interrompue : "+e.message+". Les éléments déjà préparés restent dans la file locale.";}
  finally{$("#prepareBatchBtn").disabled=false;}
 }
