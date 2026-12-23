@@ -1,3 +1,9 @@
+## V10.29 — Rattacher les PDF sans vidéo correspondante
+- Les PDF non associés à une vidéo sont conservés comme éléments séparés dans la file locale, y compris lors d'une sélection contenant uniquement des PDF.
+- Chaque PDF isolé peut être rattaché manuellement à une fiche existante depuis la file d'import.
+- Le rattachement ajoute le document aux médias de la fiche sans remplacer son titre, sa description, ses étapes, ses catégories ni ses autres médias.
+- Les éléments PDF isolés sont restaurés après fermeture et restent dans la file jusqu'à son nettoyage explicite.
+
 ## V10.27 — Association vidéo / PDF plus fiable
 - L'import en lot essaie désormais, dans l'ordre, le chemin exact, le nom exact puis une correspondance de nom proche fondée sur les mots communs.
 - Les correspondances approximatives ne sont proposées que si le score est suffisamment élevé et distinct des autres candidats ; en cas d'ambiguïté, aucun PDF n'est associé automatiquement.
