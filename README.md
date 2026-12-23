@@ -1,3 +1,11 @@
+## V10.42 — recherche intelligente et filtres combinés
+- La recherche couvre le titre, les noms chinois et pinyin, les catégories, mots-clés, descriptions, étapes, objectifs, points techniques, erreurs, matériel, sources et noms de médias.
+- Recherche tolérante aux accents, à la ponctuation et aux petites fautes de frappe ; prise en compte de synonymes martiaux français/anglais (ex. balayage/sweep, poignet/wrist, armbar/clé de bras).
+- Les résultats sont classés par pertinence, avec priorité aux titres, noms chinois/pinyin et catégories ; tous les termes utiles de la requête doivent correspondre.
+- Filtres combinables : catégorie, difficulté et présence d’une vidéo, d’un PDF, d’une image ou absence de média.
+- Le filtre de médias et la recherche restent locaux ; aucune donnée n’est envoyée à Gemini et aucune fiche n’est modifiée.
+- Cache PWA et version visible renouvelés en V10.42.
+
 ## V10.41 — audit intelligent des classements
 - Gemini compare les catégories déjà présentes au contenu technique réel de chaque fiche.
 - Les fiches signalées comme potentiellement mal classées ou incomplètes apparaissent dans le contrôle avec un niveau de priorité, la confiance et une explication courte.
