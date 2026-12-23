@@ -272,3 +272,18 @@
 .merge-choice small{font-size:12px;line-height:1.45;color:var(--muted,#687080);overflow-wrap:anywhere}
 .merge-review-actions button{min-height:40px}
 @media(max-width:600px){.merge-review-columns{grid-template-columns:1fr}.merge-review-actions{display:grid;grid-template-columns:1fr}.merge-review-actions button{width:100%}}
+
+/* V10.37 — navigation bibliothèque plus lisible */
+.library-tools-disclosure{margin:12px 0 18px;border:1px solid var(--line,#ded8cc);border-radius:14px;background:var(--surface,#fff);overflow:hidden}
+.library-tools-disclosure>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:12px 15px;cursor:pointer;list-style:none;font-weight:700;color:var(--ink,#25231f)}
+.library-tools-disclosure>summary::-webkit-details-marker{display:none}
+.library-tools-disclosure>summary:after{content:"＋";font-size:18px;color:var(--muted,#777)}
+.library-tools-disclosure[open]>summary:after{content:"−"}
+.library-tools-disclosure>summary small{font-weight:500;color:var(--muted,#777);margin-left:auto;text-align:right}
+.library-tools-disclosure[open] .bulk-library-tools{border-top:1px solid var(--line,#ded8cc);padding:14px}
+#libraryView .page-heading{margin-bottom:18px}
+#libraryView .toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,190px) minmax(145px,170px);gap:10px;align-items:center}
+#libraryView .searchbox{min-width:0}
+#libraryView .result-meta{margin:12px 0 4px}
+#libraryView .bulk-card-select{font-size:11px;opacity:.82}
+@media(max-width:640px){#libraryView .toolbar{grid-template-columns:1fr 1fr;gap:8px}#libraryView .toolbar .searchbox{grid-column:1/-1}#libraryView .toolbar select{width:100%;min-width:0} .library-tools-disclosure>summary{align-items:flex-start;flex-wrap:wrap}.library-tools-disclosure>summary small{width:100%;margin-left:0;text-align:left}}
