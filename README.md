@@ -5,7 +5,7 @@
 - Les fichiers de même nom mais de contenu différent restent distingués grâce à leur empreinte réelle.
 - Si le navigateur ne permet pas le calcul SHA-256, le contrôle complémentaire est ignoré ; les autres contrôles existants restent actifs.
 
-## V10.30 — Rattacher les PDF sans vidéo correspondante
+## V10.29 — Rattacher les PDF sans vidéo correspondante
 - Les PDF non associés à une vidéo sont conservés comme éléments séparés dans la file locale, y compris lors d'une sélection contenant uniquement des PDF.
 - Chaque PDF isolé peut être rattaché manuellement à une fiche existante depuis la file d'import.
 - Le rattachement ajoute le document aux médias de la fiche sans remplacer son titre, sa description, ses étapes, ses catégories ni ses autres médias.
