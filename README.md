@@ -1,3 +1,11 @@
+## V10.34 — Diagnostic guidé de fiabilité des fiches et médias
+- Le contrôle qualité distingue les champs manquants (titre, catégorie, description, étapes, points techniques) pour aider à compléter chaque fiche.
+- Les médias sont vérifiés pour repérer les fichiers absents, vides, impossibles à lire sur un petit échantillon, les noms manquants et les incohérences entre extension et type MIME.
+- Les fiches contenant une vidéo sans PDF, ou un PDF sans vidéo, sont signalées comme associations à vérifier ; ce sont des alertes indicatives, pas des erreurs certaines.
+- Chaque anomalie propose d’ouvrir directement la fiche concernée pour une correction manuelle.
+- Le contrôle reste consultatif : aucune fiche ni aucun média n’est modifié, déplacé ou supprimé.
+- Version visible et cache PWA renouvelés en V10.34.
+
 ## V10.33 — Rapprochement et nettoyage sécurisé des médias
 - Dans la comparaison de deux fiches, chaque média nouveau peut être copié vers la fiche de référence.
 - Par défaut, la copie conserve le média original dans la fiche source.
