@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111318">
-  <meta name="description" content="Bibliothèque technique de l’école Wukong — version 10.18.">
+  <meta name="description" content="Bibliothèque technique de l’école Wukong — version 10.19.">
   <title>Wukong — Bibliothèque technique</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -27,7 +27,7 @@
       <button class="nav-link" data-view="add"><span>＋</span> Ajouter une technique</button>
       <div class="sidebar-bottom">
         <div class="sync-state"><i></i><span id="connectionText">Vérification de la connexion…</span></div>
-        <div class="profile"><div class="avatar">W</div><span><b>Espace instructeur</b><small>Version 10.18 · Contrôle intelligent</small></span></div>
+        <div class="profile"><div class="avatar">W</div><span><b>Espace instructeur</b><small>Version 10.19 · Contrôle intelligent</small></span></div>
       </div>
     </aside>
 
@@ -35,7 +35,7 @@
       <header class="topbar">
         <div class="mobile-brand"><span class="brand-mark">武</span><b>WUKONG</b></div>
         <div class="breadcrumb">Bibliothèque <span>/</span> <b id="crumb">Accueil</b></div>
-        <div class="top-actions"><span class="top-version">Version 10.18</span><button class="control-shortcut" id="controlShortcut" type="button" aria-label="Ouvrir le centre de contrôle" title="Centre de contrôle">✓ <span>Contrôle</span></button><button class="settings-btn" id="settingsBtn" aria-label="Configuration de l'intelligence artificielle" title="Configuration IA">⚙</button><button class="top-add" id="topAdd">＋ <span>Ajouter</span></button></div>
+        <div class="top-actions"><span class="top-version">Version 10.19</span><button class="control-shortcut" id="controlShortcut" type="button" aria-label="Ouvrir le centre de contrôle" title="Centre de contrôle">✓ <span>Contrôle</span></button><button class="settings-btn" id="settingsBtn" aria-label="Configuration de l'intelligence artificielle" title="Configuration IA">⚙</button><button class="top-add" id="topAdd">＋ <span>Ajouter</span></button></div>
       </header>
 
       <section class="view active" id="homeView">
@@ -86,19 +86,19 @@
       <section class="view" id="addView">
         <div class="page-heading"><div class="eyebrow">ENRICHIR LE RÉPERTOIRE</div><h1>Ajouter une technique</h1><p>Crée une fiche, importe un média local ou conserve un lien source.</p></div>
         <form id="techForm" class="form-card">
-<div class="batch-import-card"><div class="form-section-title"><span>LOT</span><div><b>Importation guidée · vidéos + fiches PDF</b><small>Choisis tes vidéos, PDF et descriptifs. L’application associe les fichiers portant le même nom, lit les PDF et prépare une fiche par vidéo. La vidéo est conservée telle quelle : elle n’est jamais analysée.</small></div></div><div class="batch-file-grid"><label class="field">Sélectionner vidéos, PDF et fiches<input id="batchFiles" type="file" multiple accept="video/*,application/pdf,.pdf,.txt,.md,.json,.csv,.srt,.vtt"></label><label class="field">Ou sélectionner un dossier complet<input id="batchFolder" type="file" multiple webkitdirectory directory accept="video/*,application/pdf,.pdf,.txt,.md,.json,.csv,.srt,.vtt"></label></div><p class="batch-hint">Lecture PDF locale optimisée, page par page, avec suivi de progression. Gemini peut compléter les champs à partir du PDF uniquement : aucune vidéo ne lui est envoyée. Tu peux aussi importer sans Gemini.</p><label class="field">Clé API Gemini — facultative<input id="geminiApiKey" type="password" autocomplete="off" placeholder="Clé API Google AI Studio"><small>Utilisée uniquement si tu demandes explicitement le complément de lecture PDF avec Gemini. Conservée localement sur cet appareil.</small></label><div class="batch-hint warning-hint">La lecture locale du PDF ne nécessite aucune clé API. Le complément Gemini transmet uniquement le PDF à Google. La clé reste accessible au navigateur sur cet appareil ; surveille les quotas et coûts.</div><div class="batch-actions"><button type="button" class="secondary-btn" id="prepareBatchBtn">1 · Lire les PDF et préparer les fiches</button><button type="button" class="secondary-btn" id="resumeBatchBtn" hidden>Reprendre la file enregistrée</button><button type="button" class="secondary-btn" id="clearBatchBtn" hidden>Vider les fichiers temporaires</button><button type="button" class="secondary-btn" id="analyzePDFButton" disabled>2 · Améliorer les titres et les fiches avec Gemini</button><button type="button" class="primary-btn" id="importBatchBtn" disabled>3 · Enregistrer les fiches vérifiées</button></div><div class="batch-hint">Déroulement : 1) lecture locale des PDF ; 2) vérification et correction du titre et des informations ; 3) enregistrement. Un titre incertain reste vide : le nom du fichier vidéo ne sera jamais utilisé à sa place. Commence par un petit lot pour vérifier les associations.</div><div id="batchProgress" class="batch-progress"></div><div id="batchPreview" class="batch-preview"></div></div>
+<div class="batch-import-card"><div class="form-section-title"><span>LOT</span><div><b>Importation guidée · vidéos + fiches PDF</b><small>Choisis tes vidéos, PDF et descriptifs. L’application associe les fichiers portant le même nom, lit les PDF et prépare une fiche par vidéo. La vidéo est conservée telle quelle : elle n’est jamais analysée.</small></div></div><div class="batch-file-grid"><label class="field">Sélectionner vidéos, PDF et fiches<input id="batchFiles" type="file" multiple accept="video/*,application/pdf,.pdf,.txt,.md,.json,.csv,.srt,.vtt"></label><label class="field">Ou sélectionner un dossier complet<input id="batchFolder" type="file" multiple webkitdirectory directory accept="video/*,application/pdf,.pdf,.txt,.md,.json,.csv,.srt,.vtt"></label></div><p class="batch-hint">Lecture PDF locale optimisée, page par page, avec suivi de progression. Gemini peut compléter les champs à partir du PDF uniquement : aucune vidéo ne lui est envoyée. Tu peux aussi importer sans Gemini.</p><label class="field">Clé API Gemini — facultative<input id="geminiApiKey" type="password" autocomplete="off" placeholder="Clé API Google AI Studio"><small>Utilisée uniquement si tu demandes explicitement le complément de lecture PDF avec Gemini. Conservée localement sur cet appareil.</small></label><div class="batch-hint warning-hint">La lecture locale du PDF ne nécessite aucune clé API. Le complément Gemini transmet uniquement le PDF à Google. La clé reste accessible au navigateur sur cet appareil ; surveille les quotas et coûts.</div><div class="batch-actions"><button type="button" class="secondary-btn" id="prepareBatchBtn">1 · Lire les PDF et préparer les fiches</button><button type="button" class="secondary-btn" id="resumeBatchBtn" hidden>Reprendre la file enregistrée</button><button type="button" class="secondary-btn" id="clearBatchBtn" hidden>Vider les fichiers temporaires</button><button type="button" class="secondary-btn" id="analyzePDFButton" disabled>2 · Améliorer les titres et les fiches avec Gemini</button><button type="button" class="primary-btn" id="importBatchBtn" disabled>3 · Enregistrer les fiches vérifiées</button></div><div class="batch-hint">Déroulement : 1) lecture locale des PDF ; 2) vérification et correction du titre et des informations ; 3) enregistrement. Le titre manquant ou incertain est complété automatiquement par Gemini après enregistrement : le nom du fichier vidéo ne sera jamais utilisé à sa place. Commence par un petit lot pour vérifier les associations.</div><div id="batchProgress" class="batch-progress"></div><div id="batchPreview" class="batch-preview"></div></div>
           <div class="import-assist">
             <div class="form-section-title"><span>IA*</span><div><b>Pré-remplissage depuis un texte</b><small>Colle le texte d'une fiche ou d'un référentiel. L'outil repère les informations explicites et propose de remplir les champs ci-dessous.</small></div></div>
             <textarea id="pasteSourceText" rows="6" placeholder="Colle ici le texte de la technique, les consignes ou un extrait de document…"></textarea>
             <div class="import-assist-actions"><button type="button" class="secondary-btn" id="analyzeTextBtn">Analyser et pré-remplir</button><small>* Analyse locale par règles de repérage, sans IA connectée pour le moment. Vérifie chaque champ avant l'enregistrement.</small></div>
             <div id="analysisFeedback" class="analysis-feedback" aria-live="polite"></div>
           </div>
-          <div class="form-section-title"><span>01</span><div><b>Identification</b><small>Les informations principales de la technique.</small></div></div>
+          <div class="form-section-title"><span>01</span><div><b>Identification</b><small>Les informations principales. Si le titre ou la catégorie manque, Gemini tentera de les compléter après l’enregistrement.</small></div></div>
           <div class="form-grid">
-            <label class="field full">Nom français *<input name="name" required placeholder="Ex. Coup de pied circulaire"></label>
+            <label class="field full">Nom français *<input name="name" placeholder="Ex. Coup de pied circulaire"></label>
             <label class="field">Nom chinois<input name="chinese" placeholder="Caractères chinois si connus"></label>
             <label class="field">Pinyin<input name="pinyin" placeholder="Ex. Héng tī tuǐ"></label>
-            <label class="field full">Catégories (plusieurs choix possibles)<div id="formCategories" class="category-choice-grid"></div><select name="category" id="formCategory" required aria-label="Catégorie principale" class="visually-hidden"></select></label>
+            <label class="field full">Catégories (plusieurs choix possibles)<div id="formCategories" class="category-choice-grid"></div><select name="category" id="formCategory" aria-label="Catégorie principale" class="visually-hidden"></select></label>
             <label class="field">Difficulté<select name="difficulty"><option>À déterminer</option><option>Débutant</option><option>Intermédiaire</option><option>Avancé</option></select></label>
             <label class="field full">Description<textarea name="description" rows="3" placeholder="Décris brièvement la technique…"></textarea></label>
             <label class="field full">Étapes / déroulement<textarea name="steps" rows="4" placeholder="Décris l'exécution dans l'ordre…"></textarea></label>
@@ -172,7 +172,7 @@
         <p class="fine-print">Le navigateur peut appliquer ses propres limites de stockage. Une sauvegarde externe régulière est recommandée. L'export JSON contient les fiches et leurs médias sous forme de données intégrées ; le fichier peut donc être volumineux.</p>
       </section>
 
-      <footer class="footer"><span>WUKONG · Bibliothèque technique</span><button id="storageLink">Stockage & sauvegarde</button><span>Version 10.18 · Catégories multiples</span></footer>
+      <footer class="footer"><span>WUKONG · Bibliothèque technique</span><button id="storageLink">Stockage & sauvegarde</button><span>Version 10.19 · Catégories multiples</span></footer>
     </main>
   </div>
   <div class="settings-overlay" id="settingsOverlay" aria-hidden="true">
