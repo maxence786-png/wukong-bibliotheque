@@ -27,7 +27,7 @@
       <button class="nav-link" data-view="add"><span>＋</span> Ajouter une technique</button>
       <div class="sidebar-bottom">
         <div class="sync-state"><i></i><span id="connectionText">Vérification de la connexion…</span></div>
-        <div class="profile"><div class="avatar">W</div><span><b>Espace instructeur</b><small>Version 10.12 · Contrôle intelligent</small></span></div>
+        <div class="profile"><div class="avatar">W</div><span><b>Espace instructeur</b><small>Version 10.13 · Contrôle intelligent</small></span></div>
       </div>
     </aside>
 
@@ -35,7 +35,7 @@
       <header class="topbar">
         <div class="mobile-brand"><span class="brand-mark">武</span><b>WUKONG</b></div>
         <div class="breadcrumb">Bibliothèque <span>/</span> <b id="crumb">Accueil</b></div>
-        <div class="top-actions"><span class="top-version">Version 10.12</span><button class="control-shortcut" id="controlShortcut" type="button" aria-label="Ouvrir le centre de contrôle" title="Centre de contrôle">✓ <span>Contrôle</span></button><button class="settings-btn" id="settingsBtn" aria-label="Configuration de l'intelligence artificielle" title="Configuration IA">⚙</button><button class="top-add" id="topAdd">＋ <span>Ajouter</span></button></div>
+        <div class="top-actions"><span class="top-version">Version 10.13</span><button class="control-shortcut" id="controlShortcut" type="button" aria-label="Ouvrir le centre de contrôle" title="Centre de contrôle">✓ <span>Contrôle</span></button><button class="settings-btn" id="settingsBtn" aria-label="Configuration de l'intelligence artificielle" title="Configuration IA">⚙</button><button class="top-add" id="topAdd">＋ <span>Ajouter</span></button></div>
       </header>
 
       <section class="view active" id="homeView">
@@ -98,7 +98,7 @@
             <label class="field full">Nom français *<input name="name" required placeholder="Ex. Coup de pied circulaire"></label>
             <label class="field">Nom chinois<input name="chinese" placeholder="Caractères chinois si connus"></label>
             <label class="field">Pinyin<input name="pinyin" placeholder="Ex. Héng tī tuǐ"></label>
-            <label class="field">Catégorie principale *<select name="category" id="formCategory" required></select></label>
+            <label class="field full">Catégories (plusieurs choix possibles)<div id="formCategories" class="category-choice-grid"></div><select name="category" id="formCategory" required aria-label="Catégorie principale" class="visually-hidden"></select></label>
             <label class="field">Difficulté<select name="difficulty"><option>À déterminer</option><option>Débutant</option><option>Intermédiaire</option><option>Avancé</option></select></label>
             <label class="field full">Description<textarea name="description" rows="3" placeholder="Décris brièvement la technique…"></textarea></label>
             <label class="field full">Étapes / déroulement<textarea name="steps" rows="4" placeholder="Décris l'exécution dans l'ordre…"></textarea></label>
@@ -156,11 +156,11 @@
         <div class="title-repair-card">
           <div class="eyebrow">CLASSEMENT DE LA BIBLIOTHÈQUE</div>
           <h2>Classer automatiquement les exercices</h2>
-          <p>Gemini utilise les informations écrites disponibles (description, étapes, objectifs, mots-clés et PDF associé s’il existe) pour proposer une famille parmi les 12 catégories Wukong. Les vidéos ne sont jamais analysées. Les propositions restent vérifiables avant application.</p>
+          <p>Gemini utilise la description, les étapes, les objectifs, les points techniques et le PDF associé pour proposer une ou plusieurs catégories parmi les 12 familles Wukong. Un exercice peut appartenir à plusieurs familles. Les propositions restent vérifiables avant application.</p>
           <div class="title-repair-actions"><button class="primary-btn" id="applyCategoriesBtn" disabled>Valider les catégories sélectionnées</button></div><div class="repair-job-controls"><button type="button" class="secondary-btn" id="scanCategoriesBtn">Démarrer / reprendre</button><button type="button" class="secondary-btn" id="pauseCategoriesBtn" disabled>Pause</button><button type="button" class="secondary-btn" id="stopCategoriesBtn" disabled>Arrêter</button><button type="button" class="text-btn" id="resetCategoriesBtn">Réinitialiser</button></div>
           <div id="categoryRepairProgress" class="title-repair-progress" aria-live="polite"></div>
           <div id="categoryRepairList" class="title-repair-list"></div>
-          <p class="fine-print">L’analyse utilise la clé Gemini enregistrée dans Configuration IA. Les PDF peuvent être transmis à Google ; les vidéos ne sont jamais envoyées. Seule la catégorie est modifiée après validation. Les fiches sans source exploitable restent « À déterminer ».</p>
+          <p class="fine-print">L’analyse utilise la clé Gemini enregistrée dans Configuration IA. Les PDF peuvent être transmis à Google ; les vidéos ne sont jamais envoyées. Les catégories retenues sont enregistrées ensemble après validation. Les fiches sans source exploitable restent « À déterminer ».</p>
         </div>
 
       </section>
@@ -172,7 +172,7 @@
         <p class="fine-print">Le navigateur peut appliquer ses propres limites de stockage. Une sauvegarde externe régulière est recommandée. L'export JSON contient les fiches et leurs médias sous forme de données intégrées ; le fichier peut donc être volumineux.</p>
       </section>
 
-      <footer class="footer"><span>WUKONG · Bibliothèque technique</span><button id="storageLink">Stockage & sauvegarde</button><span>Version 10.12 · Titres précis et recherche simplifiée</span></footer>
+      <footer class="footer"><span>WUKONG · Bibliothèque technique</span><button id="storageLink">Stockage & sauvegarde</button><span>Version 10.13 · Catégories multiples</span></footer>
     </main>
   </div>
   <div class="settings-overlay" id="settingsOverlay" aria-hidden="true">
