@@ -431,3 +431,8 @@
 ## V10.65 — Erreurs du lecteur PDF accessibles
 - Les erreurs d’ouverture PDF sont exposées comme alertes accessibles.
 - L’action d’ouverture externe reste proposée après un échec du lecteur intégré.
+
+
+## V10.66 — Repli PWA sur le cache en cas de réponse serveur invalide
+- Si le serveur renvoie une erreur HTTP pour une ressource de l’application, le service worker tente désormais la version locale en cache.
+- Le fonctionnement hors ligne et le mécanisme de mise à jour restent conservés.
