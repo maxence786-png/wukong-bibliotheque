@@ -319,17 +319,27 @@ function techniqueContextText(t){
  const fields=[["Titre actuel",t.name],["Catégorie",t.category],["Nom chinois",t.chinese],["Pinyin",t.pinyin],["Description",t.description],["Déroulement",t.steps],["Objectifs / applications",t.objectives],["Points techniques",t.technicalCues],["Erreurs / corrections",t.commonMistakes],["Matériel",t.equipment],["Mots-clés",Array.isArray(t.tags)?t.tags.join(", "):""],["Texte PDF extrait",t.pdfExtractedText],["Texte source",t.sourceDescriptorText],["Noms des documents associés",(t.media||[]).map(m=>m.name).filter(Boolean).join(" ; ")]];
  return fields.filter(x=>String(x[1]||"").trim()).map(x=>x[0]+" : "+String(x[1]).trim()).join("\n").slice(0,24000);
 }
+function evidenceValueText(value){
+ if(value==null)return "";
+ if(typeof value==="string"||typeof value==="number")return String(value).trim();
+ if(Array.isArray(value))return value.map(evidenceValueText).filter(Boolean).join(" ; ");
+ if(typeof value==="object")return Object.entries(value).map(([k,v])=>k+" : "+evidenceValueText(v)).filter(x=>!/:\\s*$/.test(x)).join(" ; ");
+ return "";
+}
 function techniqueEvidenceText(t){
- return [t.chinese,t.pinyin,t.description,t.steps,t.objectives,t.technicalCues,t.commonMistakes,t.equipment,Array.isArray(t.tags)?t.tags.join(" "):"",t.pdfExtractedText,t.sourceDescriptorText].map(x=>String(x||"").trim()).filter(Boolean).join("\n").slice(0,24000);
+ const priority=[["Description",t.description],["Points techniques",t.technicalCues],["Points techniques complémentaires",t.technicalPoints],["Points techniques (autre champ)",t.pointsTechniques],["Consignes",t.instructions],["Déroulement",t.steps],["Étapes",t.etapes],["Objectifs / applications",t.objectives],["Erreurs / corrections",t.commonMistakes],["Mots-clés",t.tags],["Texte PDF",t.pdfExtractedText],["Texte source",t.sourceDescriptorText]];
+ const known=new Set(["description","technicalCues","technicalPoints","pointsTechniques","instructions","steps","etapes","objectives","commonMistakes","tags","pdfExtractedText","sourceDescriptorText"]);
+ const extra=Object.entries(t||{}).filter(([k,v])=>!known.has(k)&&/(description|technical|point|consigne|instruction|step|etape|objectif|application|deroulement|correction|mistake|detail|content|texte)/i.test(k)).map(([k,v])=>[k,evidenceValueText(v)]);
+ return [...priority.map(([k,v])=>[k,evidenceValueText(v)]),...extra].filter(([,v])=>v).map(([k,v])=>k+" : "+v).join("\\n").slice(0,30000);
 }
 async function reviewTechniqueTitle(t,key,signal){
- const context=techniqueContextText(t),evidence=techniqueEvidenceText(t),pdfMedia=(t.media||[]).find(m=>(m.type||"").toLowerCase().includes("pdf")||/\.pdf$/i.test(m.name||""));
- let parts=[{text:TITLE_REVIEW_PROMPT+"\nFiche à examiner :\n"+context+"\nInformations techniques disponibles :\n"+evidence+"\nUtilise la description, les étapes, les objectifs, les noms chinois/pinyin et les mots-clés s’ils existent. Ne t’appuie jamais sur la vidéo."}],uploaded=null;
+ const context=techniqueContextText(t),evidence=techniqueEvidenceText(t),pdfMedia=(t.media||[]).find(m=>(m.type||"").toLowerCase().includes("pdf")||/\\.pdf$/i.test(m.name||""));
+ let parts=[{text:TITLE_REVIEW_PROMPT+"\\nFiche à examiner :\\n"+context+"\\nINFORMATIONS TECHNIQUES À EXPLOITER :\\n"+evidence+"\\nConsigne impérative : si la description ou les points techniques contiennent une action identifiable, donne un titre français. Ne réponds pas par une chaîne vide dans ce cas. Ne t'appuie jamais sur la vidéo."}],uploaded=null;
  try{
   if(!evidence&&pdfMedia?.blob){
    uploaded=await geminiUploadPdf(restoreFile(pdfMedia.blob),key,signal);
-   parts=[{text:TITLE_REVIEW_PROMPT+"\nFiche actuelle : "+String(t.name||"(sans titre)")+"\nVérifie le titre à partir du PDF joint. Ne t'appuie jamais sur la vidéo."},{fileData:{mimeType:"application/pdf",fileUri:uploaded.uri}}];
-  }else if(!evidence){return {suggested_title:"",title_type:"unknown",confidence:"low",reason:"Aucune information écrite ou PDF exploitable. Titre à compléter manuellement."};}
+   parts=[{text:TITLE_REVIEW_PROMPT+"\\nFiche actuelle : "+String(t.name||"(sans titre)")+"\\nLis le PDF et donne un titre français descriptif dès qu'un geste est identifiable. Ne t'appuie jamais sur la vidéo."},{fileData:{mimeType:"application/pdf",fileUri:uploaded.uri}}];
+  }else if(!evidence)return {suggested_title:"",title_type:"unknown",confidence:"low",reason:"Aucune information écrite exploitable."};
   async function askGemini(requestParts){
    let lastError;
    for(let attempt=0;attempt<4;attempt++){
@@ -346,17 +356,17 @@ async function reviewTechniqueTitle(t,key,signal){
    }
    throw lastError||Error("Échec temporaire de Gemini");
   }
-  let result=await askGemini(parts);
-  let title=cleanTechniqueTitle(result?.suggested_title||"");
-  if(!title){
-   const focused=[["Description",t.description],["Points techniques",t.technicalCues],["Déroulement",t.steps],["Objectifs / applications",t.objectives],["Erreurs / corrections",t.commonMistakes],["Mots-clés",Array.isArray(t.tags)?t.tags.join(", "):""]].filter(x=>String(x[1]||"").trim()).map(x=>x[0]+" : "+String(x[1]).trim()).join("\\n");
-   if(focused){
-    const fallbackPrompt="Tu dois trouver un titre français à partir des éléments techniques ci-dessous. Cherche d’abord l’action décrite dans la DESCRIPTION et les POINTS TECHNIQUES, puis les étapes et objectifs. Même si le nom de la technique n’est pas écrit, crée un titre descriptif simple si le mouvement est identifiable. Ne laisse le titre vide que si aucun geste/action n’est identifiable. N’invente aucun détail. Réponds en JSON strict : suggested_title, title_type, confidence, reason.\n"+focused;
-    const fallback=await askGemini([{text:fallbackPrompt}]);
-    if(cleanTechniqueTitle(fallback?.suggested_title||""))result=fallback;
-   }
+  const getTitle=r=>cleanTechniqueTitle(r?.suggested_title||r?.suggestedTitle||r?.title||r?.name||"");
+  let result=await askGemini(parts),title=getTitle(result);
+  const current=String(t.name||"").trim();
+  const unusable=()=>!title||isLikelyEnglishTitle(title)||(isWeakSavedTitle(current)&&title.toLocaleLowerCase("fr-FR")===current.toLocaleLowerCase("fr-FR"));
+  if(unusable()&&evidence){
+   const fallbackPrompt="Tu es expert en arts martiaux. À partir du contenu ci-dessous, écris UN titre court en français qui nomme précisément l'action décrite. Cherche les verbes d'action, les saisies, les cibles, les déplacements, les contrôles et les enchaînements dans la DESCRIPTION et les POINTS TECHNIQUES. Transforme l'action en intitulé naturel, par exemple « Projection sur saisie de coup de pied circulaire », « Dégagement sur saisie de poignet », « Clé de poignet en contrôle debout ». Si le geste est identifiable, tu DOIS proposer un titre, même si son nom exact n'est jamais écrit. N'ajoute aucun détail absent. Réponds en JSON strict avec suggested_title, title_type, confidence, reason.\\n\\n"+evidence;
+   const fallback=await askGemini([{text:fallbackPrompt}]);
+   const fallbackTitle=getTitle(fallback);
+   if(fallbackTitle&&!isLikelyEnglishTitle(fallbackTitle)){result=fallback;title=fallbackTitle;}
   }
-  return result;
+  return {...result,suggested_title:title};
  }finally{await geminiDeletePdf(uploaded,key);}
 }
 async function classifyTechniqueCategory(t,key,signal){
@@ -399,7 +409,7 @@ async function scanLibraryQuality(){
 
 const REPAIR_STATE_PREFIX="wukong-repair-job-v10-";
 const TITLE_REVIEW_STATE_PREFIX="wukong-repair-job-v12-";
-const TITLE_REVIEW_VERSION=9;
+const TITLE_REVIEW_VERSION=10;
 function repairStateKey(kind){return (kind==="titles"?TITLE_REVIEW_STATE_PREFIX:REPAIR_STATE_PREFIX)+kind;}
 function titleReviewFingerprint(t){return JSON.stringify([t.name,t.category,t.chinese,t.pinyin,t.description,t.steps,t.objectives,t.technicalCues,t.commonMistakes,t.equipment,(t.tags||[]).join("|"),t.pdfExtractedText,t.sourceDescriptorText,t.sourceDocumentTitle,(t.media||[]).map(m=>m.name||"").join("|")]);}
 function needsTitleReview(t){const fingerprint=titleReviewFingerprint(t);if(t.titleReviewIgnoredFingerprint===fingerprint)return false;return Number(t.titleReviewVersion||0)<TITLE_REVIEW_VERSION||t.titleReviewFingerprint!==fingerprint;}
@@ -459,7 +469,7 @@ async function runRepairJob(kind){
     else if(kind==="titles"){
      let suggested=cleanTechniqueTitle(result?.suggested_title||""),confidence=String(result?.confidence||"low").toLowerCase(),current=String(t.name||""),reason=String(result?.reason||"");
      if(suggested&&isLikelyEnglishTitle(suggested)){suggested="";confidence="low";reason="Traduction française à compléter.";}
-     markTitleReviewed(t);await saveTech(t);
+     if(suggested){markTitleReviewed(t);}else{t.titleReviewVersion=Math.max(0,TITLE_REVIEW_VERSION-1);t.titleReviewFingerprint="";}await saveTech(t);
      if(suggested&&suggested.trim().toLocaleLowerCase("fr-FR")===current.trim().toLocaleLowerCase("fr-FR")){state.candidates=state.candidates.filter(c=>String(c.id)!==String(t.id));}
      else{
       state.candidates=state.candidates.filter(c=>String(c.id)!==String(t.id));
