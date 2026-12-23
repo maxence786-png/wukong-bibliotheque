@@ -421,3 +421,8 @@
 ## V10.63 — Progression de lecture PDF clarifiée
 - Le lecteur annonce la page en cours et le nombre total de pages pendant le rendu.
 - Les messages d’erreur de lecture restent visibles dans la zone du document.
+
+
+## V10.64 — Accessibilité du lecteur PDF
+- Les changements de page et états de rendu sont annoncés aux lecteurs d’écran.
+- La navigation PDF conserve ses boutons avec libellés accessibles.
