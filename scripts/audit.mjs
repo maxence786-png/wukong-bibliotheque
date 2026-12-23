@@ -118,6 +118,14 @@ check("Validation de signature des PDF avant stockage", () => {
   assert.match(app, /for\(const pdf of pdfs\)\{const validation=await validatePdfFile\(pdf\)/, "Préparation de lot non protégée");
   assert.match(app, /const validation=await validatePdfFile\(q\.pdf\)/, "Rattachement PDF isolé non protégé");
 });
+check("Audit final V10.59 à V10.67", () => {
+  assert.match(app, /validateRestoredPdfBlob/, "Contrôle des PDF de sauvegarde absent");
+  assert.match(app, /quotaKnown/, "Repli si quota navigateur indisponible absent");
+  assert.match(app, /pixelBudget=16000000/, "Limite mémoire canvas PDF absente");
+  assert.match(app, /aria-live","polite"/, "Annonce accessible du rendu PDF absente");
+  assert.match(app, /role","alert"/, "Alerte accessible PDF absente");
+  assert.match(sw, /wukong-shell-v10-67/, "Cache PWA non synchronisé avec la version");
+});
 check("Récupération des erreurs de démarrage", () => {
   assert.match(app, /function showStartupError\(error\)/, "Gestionnaire d'erreur de démarrage absent");
   assert.match(app, /showStartupError\(err\)/, "Erreur init non présentée à l'utilisateur");
