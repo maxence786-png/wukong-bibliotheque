@@ -411,7 +411,7 @@ async function runRepairJob(kind){
    state.candidates=(state.candidates||[]).filter(c=>!c.applied&&!c.ignored);
    putRepairState(kind,state);
   }else if(!state.pendingIds?.length&&!state.doneIds?.length){
-   const all=await allTech(),eligible=kind==="titles"?all:all.filter(t=>!CATEGORIES.some(c=>c[0]===String(c.category||"").trim()));
+   const all=await allTech(),eligible=kind==="titles"?all:all.filter(t=>!CATEGORIES.some(c=>c[0]===String(t.category||"").trim()));
    state.pendingIds=eligible.map(t=>t.id);state.doneIds=[];putRepairState(kind,state);
   }
   if(!state.pendingIds.length){renderRepairJob(kind,state);el.progress.textContent="Aucune fiche à analyser dans cette file.";return;}
