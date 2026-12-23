@@ -646,12 +646,37 @@ async function applyExistingTitleRepairs(){
  const changedIds=new Set(updates.map(u=>String(u.id)));state.candidates=candidates.filter(c=>!changedIds.has(String(c.id)));state.doneIds=[...new Set([...(state.doneIds||[]),...updates.map(u=>u.id)])];state.appliedCount=(Number(state.appliedCount)||0)+done;putRepairState("titles",state);renderRepairJob("titles",state);toast(done+" titre(s) validé(s), mémorisés et retirés de la liste");await renderHome();if(currentView==="library")await renderLibrary();
 }
 async function applyExistingCategoryRepairs(){
- const state=getRepairState("categories");if(!state)return;const candidates=state.candidates||[],chosen=candidates.filter((c,i)=>!c.ignored&&!c.applied&&$("#categoryRepairList").querySelector('[data-category-check="'+i+'"]')?.checked),updates=chosen.map((c,i)=>({id:c.id,categories:[...new Set([...$("#categoryRepairList").querySelectorAll('[data-category-value="'+candidates.indexOf(c)+'"]:checked')].map(x=>x.value))]})).filter(x=>x.categories.length&&x.categories.every(category=>CATEGORIES.some(c=>c[0]===category)));
- if(!updates.length){toast("Aucun classement valide sélectionné");return;}if(!confirm("Attribuer plusieurs catégories si nécessaire à "+updates.length+" exercice(s) ?"))return;
- const all=await allTech();let done=0;for(const u of updates){const t=all.find(x=>String(x.id)===String(u.id));if(!t)continue;t.categories=u.categories;t.category=u.categories[0]||"";t.updatedAt=Date.now();await saveTech(t);const c=candidates.find(x=>String(x.id)===String(u.id));if(c){c.applied=true;c.selected=false;}done++;}
- state.candidates=candidates;putRepairState("categories",state);renderRepairJob("categories",state);toast(done+" exercice(s) classé(s) dans une ou plusieurs catégories");await renderHome();if(currentView==="library")await renderLibrary();
+ const state=getRepairState("categories");
+ if(!state)return;
+ const candidates=state.candidates||[];
+ const chosen=candidates.filter((c,i)=>!c.ignored&&!c.applied&&$("#categoryRepairList").querySelector('[data-category-check="'+i+'"]')?.checked);
+ const updates=chosen.map(c=>({id:c.id,categories:[...new Set([...$("#categoryRepairList").querySelectorAll('[data-category-value="'+candidates.indexOf(c)+'"]:checked')].map(x=>x.value))]})).filter(x=>x.categories.length&&x.categories.every(category=>CATEGORIES.some(c=>c[0]===category)));
+ if(!updates.length){toast("Aucun classement valide sélectionné");return;}
+ if(!confirm("Valider le classement de "+updates.length+" exercice(s) ? Les exercices validés seront retirés de cette liste."))return;
+ const all=await allTech();
+ let done=0;
+ const validatedIds=new Set();
+ for(const u of updates){
+  const t=all.find(x=>String(x.id)===String(u.id));
+  if(!t)continue;
+  t.categories=u.categories;
+  t.category=u.categories[0]||"";
+  t.categoryReviewFingerprint=categoryReviewFingerprint(t);
+  t.categoryReviewVersion=2;
+  t.updatedAt=Date.now();
+  await saveTech(t);
+  validatedIds.add(String(u.id));
+  done++;
+ }
+ state.candidates=candidates.filter(c=>!validatedIds.has(String(c.id)));
+ state.doneIds=[...new Set([...(state.doneIds||[]),...updates.filter(u=>validatedIds.has(String(u.id))).map(u=>u.id)])];
+ state.appliedCount=(Number(state.appliedCount)||0)+done;
+ putRepairState("categories",state);
+ renderRepairJob("categories",state);
+ toast(done+" exercice(s) classé(s), retiré(s) de la liste et mémorisé(s).");
+ await renderHome();
+ if(currentView==="library")await renderLibrary();
 }
-
 function restoreFile(value){if(value instanceof File)return value;return new File([value],value.name||"fichier",{type:value.type||"application/octet-stream",lastModified:value.lastModified||Date.now()});}
 function renderBatchPreview(){
  const pending=batchQueue.filter(q=>!q.imported).length,done=batchQueue.length-pending;
