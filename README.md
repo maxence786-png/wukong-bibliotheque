@@ -406,3 +406,8 @@
 ## V10.59 — Contrôle des PDF dans les sauvegardes
 - La restauration vérifie désormais la signature réelle des PDF contenus dans les fiches et les documents fédéraux.
 - Un PDF corrompu ou renommé est refusé avant la transaction IndexedDB ; les données existantes restent intactes.
+
+
+## V10.60 — Import en lot tolérant aux quotas indisponibles
+- Une indisponibilité de navigator.storage.estimate ne bloque plus automatiquement la préparation d’un lot.
+- Un avertissement de prudence apparaît pour les lots supérieurs à 500 Mo lorsque le quota ne peut pas être vérifié.
