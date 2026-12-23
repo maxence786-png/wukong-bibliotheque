@@ -401,7 +401,7 @@ async function runRepairJob(kind){
  try{
   let state=getRepairState(kind);
   if(!state||(!state.pendingIds?.length&&!state.doneIds?.length)){
-   const all=await allTech(),eligible=kind==="titles"?all.filter(t=>Number(t.titleReviewVersion)!==TITLE_REVIEW_VERSION||isLikelyEnglishTitle(t.name)):all.filter(t=>!CATEGORIES.some(c=>c[0]===String(t.category||"").trim()));
+   const all=await allTech(),eligible=kind==="titles"?all.filter(t=>Number(t.titleReviewVersion)<2||isLikelyEnglishTitle(t.name)):all.filter(t=>!CATEGORIES.some(c=>c[0]===String(t.category||"").trim()));
    state={kind,pendingIds:eligible.map(t=>t.id),doneIds:[],candidates:[],errors:[],skipped:[],running:false,paused:false,stopped:false,createdAt:Date.now()};putRepairState(kind,state);
   }
   if(!state.pendingIds.length){renderRepairJob(kind,state);el.progress.textContent="Toutes les fiches éligibles ont déjà été traitées. Examine les résultats ou réinitialise pour refaire l'analyse.";return;}
@@ -445,7 +445,7 @@ function persistRepairEdit(kind,e){
 }
 function ignoreRepairCandidate(kind,index){const state=getRepairState(kind);if(!state?.candidates?.[index])return;state.candidates[index].ignored=true;state.candidates[index].selected=false;putRepairState(kind,state);renderRepairJob(kind,state);}
 function selectAllTitleCandidates(select=true){const state=getRepairState("titles");if(!state)return;for(const c of state.candidates||[]){if(!c.ignored&&!c.applied&&cleanTechniqueTitle(c.suggested))c.selected=select;}putRepairState("titles",state);renderRepairJob("titles",state);}
-async function pruneReviewedTitleCandidates(){const state=getRepairState("titles");if(!state?.candidates?.length)return;const all=await allTech(),byId=new Map(all.map(t=>[String(t.id),t])),before=state.candidates.length;state.candidates=state.candidates.filter(c=>{const t=byId.get(String(c.id));return !!t&&(Number(t.titleReviewVersion)!==TITLE_REVIEW_VERSION||isLikelyEnglishTitle(t.name));});if(state.candidates.length!==before){putRepairState("titles",state);renderRepairJob("titles",state);}}
+async function pruneReviewedTitleCandidates(){const state=getRepairState("titles");if(!state?.candidates?.length)return;const all=await allTech(),byId=new Map(all.map(t=>[String(t.id),t])),before=state.candidates.length;state.candidates=state.candidates.filter(c=>{const t=byId.get(String(c.id));return !!t&&(Number(t.titleReviewVersion)<2||isLikelyEnglishTitle(t.name))&&String(t.name||"")===String(c.current||"");});if(state.candidates.length!==before){putRepairState("titles",state);renderRepairJob("titles",state);}}
 async function scanExistingCategories(){return runRepairJob("categories");}
 async function scanExistingTitles(){return runRepairJob("titles");}
 async function applyExistingTitleRepairs(){
