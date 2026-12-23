@@ -330,26 +330,26 @@ async function editTechnique(id){
 }
 async function mountPdfViewer(host,blob,title="Document PDF"){
  if(!host||!blob)return;
- const fallback='<div class="pdf-reader-error">Le lecteur PDF intégré n’est pas disponible. <a class="detail-file-link" target="_blank" rel="noopener" href="'+URL.createObjectURL(blob)+'">Ouvrir le PDF séparément</a></div>';
+ const fallback='<div class="pdf-reader-error"><b>Lecture intégrée indisponible</b><p>'+escapeHTML(title)+' · '+formatBytes(blob.size)+'</p><p>Le fichier original est conservé. Tu peux l’ouvrir dans un lecteur PDF externe.</p><a class="detail-file-link" target="_blank" rel="noopener" href="'+URL.createObjectURL(blob)+'">Ouvrir le PDF séparément</a></div>';
  if(!window.pdfjsLib){host.innerHTML=fallback;return;}
  try{
   window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
   const data=await blob.arrayBuffer(),pdf=await window.pdfjsLib.getDocument({data}).promise;
   let page=1,scale=1,renderTask=null,renderToken=0;
   host.innerHTML='<div class="pdf-reader-toolbar"><button type="button" data-pdf-prev aria-label="Page précédente">‹</button><span data-pdf-page>Page 1 / '+pdf.numPages+'</span><button type="button" data-pdf-next aria-label="Page suivante">›</button><span class="pdf-reader-spacer"></span><button type="button" data-pdf-zoom-out aria-label="Réduire">−</button><button type="button" data-pdf-zoom-in aria-label="Agrandir">＋</button><button type="button" data-pdf-fit>Adapter</button></div><div class="pdf-reader-canvas-wrap"><canvas class="pdf-reader-canvas" aria-label="'+escapeHTML(title)+'"></canvas></div><div class="pdf-reader-foot" data-pdf-foot>'+pdf.numPages+' page(s) · Chargement…</div>';
-  const canvas=host.querySelector("canvas"),ctx=canvas.getContext("2d"),pageLabel=host.querySelector("[data-pdf-page]"),foot=host.querySelector("[data-pdf-foot]");
+  const canvas=host.querySelector("canvas"),ctx=canvas.getContext("2d"),pageLabel=host.querySelector("[data-pdf-page]"),foot=host.querySelector("[data-pdf-foot]");if(foot){foot.setAttribute("role","status");foot.setAttribute("aria-live","polite");}if(pageLabel)pageLabel.setAttribute("aria-live","polite");
   async function draw(){
    const token=++renderToken;
    if(renderTask){try{renderTask.cancel();}catch(e){}renderTask=null;}
    pageLabel.textContent="Page "+page+" / "+pdf.numPages;
    host.querySelector("[data-pdf-prev]").disabled=page<=1;host.querySelector("[data-pdf-next]").disabled=page>=pdf.numPages;
-   foot.textContent="Rendu de la page "+page+"…";
+   foot.textContent="Rendu de la page "+page+" sur "+pdf.numPages+"…";
    try{
     const p=await pdf.getPage(page);if(token!==renderToken)return;
     const base=p.getViewport({scale:1}),wrap=host.querySelector(".pdf-reader-canvas-wrap");
     const fit=Math.max(.5,Math.min(2.2,(wrap.clientWidth-20)/base.width));
     const viewport=p.getViewport({scale:fit*scale});
-    const ratio=Math.min(window.devicePixelRatio||1,1.5);
+    const deviceRatio=Math.min(window.devicePixelRatio||1,1.5),pixelBudget=16000000,area=Math.max(1,viewport.width*viewport.height),ratio=Math.min(deviceRatio,Math.sqrt(pixelBudget/area));
     canvas.width=Math.floor(viewport.width*ratio);canvas.height=Math.floor(viewport.height*ratio);
     canvas.style.width=Math.floor(viewport.width)+"px";canvas.style.height=Math.floor(viewport.height)+"px";
     ctx.setTransform(ratio,0,0,ratio,0,0);
@@ -364,7 +364,7 @@ async function mountPdfViewer(host,blob,title="Document PDF"){
   host.querySelector("[data-pdf-zoom-out]").onclick=()=>{scale=Math.max(.6,scale-.2);draw();};
   host.querySelector("[data-pdf-fit]").onclick=()=>{scale=1;draw();};
   await draw();
- }catch(e){host.innerHTML=fallback;console.error("Lecture PDF impossible",e);}
+ }catch(e){host.innerHTML=fallback;const errorText=host.querySelector(".pdf-reader-error");if(errorText)errorText.setAttribute("role","alert");console.error("Lecture PDF impossible",e);}
 }
 async function renderPathEditor(){
  const host=$("#pathEditor"),saved=$("#pathSavedList");if(!host||!saved)return;
@@ -1224,7 +1224,7 @@ async function prepareBatch(){
  const previous=await allJobs();
  if(previous.length&&!confirm("Une ancienne file d’import contient "+previous.length+" élément(s). La remplacer ? Elle restera intacte si la préparation est annulée ou échoue."))return;
  for(const pdf of pdfs){const validation=await validatePdfFile(pdf);if(!validation.ok){toast("PDF refusé (« "+pdf.name+" ») : "+validation.reason+". Aucune file existante n’a été modifiée.");return;}}
- const total=unique.reduce((n,f)=>n+f.size,0),estimate=navigator.storage?.estimate?await navigator.storage.estimate():null,free=estimate?.quota?estimate.quota-estimate.usage:null;
+ const total=unique.reduce((n,f)=>n+f.size,0);let estimate=null,free=null,quotaKnown=false;try{estimate=navigator.storage?.estimate?await navigator.storage.estimate():null;free=estimate?.quota?estimate.quota-(estimate.usage||0):null;quotaKnown=free!==null;}catch(error){console.warn("Estimation du stockage indisponible ; préparation maintenue avec avertissement.",error);}if(!quotaKnown&&total>500*1024*1024&&!confirm("Le navigateur ne permet pas de vérifier l’espace disponible et ce lot dépasse 500 Mo. Continuer à tes risques ? L’ancienne file restera conservée si la préparation échoue.")){toast("Préparation annulée : espace libre non vérifiable.");return;}
  if(free!==null&&total>free*0.85){toast("Espace disponible insuffisant pour préparer ce lot. L’ancienne file est conservée.");return;}
  if(!confirm("Préparer "+videos.length+" vidéo(s), "+pdfs.length+" PDF et "+texts.length+" descriptif(s) ?\nTaille totale : "+(total/1073741824).toFixed(2)+" Go. Les fichiers seront copiés dans la file locale. L’ancienne file ne sera remplacée qu’une fois le nouveau lot entièrement préparé."))return;
  $("#prepareBatchBtn").disabled=true;
@@ -1297,6 +1297,7 @@ function formatBytes(n){if(n<1024)return n+" o";if(n<1048576)return (n/1024).toF
 async function exportBackup(){const button=$("#exportBtn"),status=$("#backupStatus");if(button?.disabled)return;const original=button?.textContent;if(button){button.disabled=true;button.textContent="Préparation…";}if(status)status.textContent="Lecture des fiches et des médias…";try{const items=await allTech(),documents=await allDocs();let estimated=0,mediaCount=0;for(const t of items)for(const m of t.media||[]){if(!(m.blob instanceof Blob))throw new Error("Média illisible dans la fiche "+(t.name||t.id));estimated+=m.blob.size;mediaCount++;}for(const d of documents)if(d.file?.blob){if(!(d.file.blob instanceof Blob))throw new Error("Document illisible : "+(d.title||d.id));estimated+=d.file.blob.size;}const approximate=estimated*1.38+items.length*1800+documents.length*900;if(approximate>200*1024*1024&&!confirm("Cette sauvegarde pourrait dépasser "+formatBytes(approximate)+". La préparation demande temporairement davantage de mémoire que la taille finale. Continuer ?")){if(status)status.textContent="Export annulé. Aucune donnée n'a été modifiée.";return;}const payload=[];for(let i=0;i<items.length;i++){const t=items[i],copy={...t,media:[]};for(const m of t.media||[])copy.media.push({name:m.name,type:m.type,role:m.role,data:await blobToDataURL(m.blob)});payload.push(copy);if(status)status.textContent="Préparation des fiches et médias : "+(i+1)+"/"+items.length+" · "+mediaCount+" média(s)";}const docs=[];for(let i=0;i<documents.length;i++){const d=documents[i],copy={...d};if(d.file?.blob)copy.file={name:d.file.name,type:d.file.type,data:await blobToDataURL(d.file.blob)};docs.push(copy);if(status)status.textContent="Préparation des documents : "+(i+1)+"/"+documents.length;}const blob=new Blob([JSON.stringify({app:"Wukong Bibliothèque",version:2,exportedAt:new Date().toISOString(),counts:{techniques:payload.length,documents:docs.length,media:mediaCount},techniques:payload,documents:docs})],{type:"application/json"});downloadBlob(blob,"wukong-sauvegarde.json");if(status)status.textContent="Sauvegarde créée : "+payload.length+" fiche(s), "+docs.length+" document(s), "+mediaCount+" média(s) · "+formatBytes(blob.size)+".";toast("Sauvegarde complète préparée.");}catch(error){console.error("Export Wukong impossible",error);if(status)status.textContent="Échec de la sauvegarde : "+(error.message||"erreur inconnue")+". Aucune donnée locale n'a été supprimée.";toast("Sauvegarde impossible : "+(error.message||"erreur de lecture"));}finally{if(button){button.disabled=false;button.textContent=original||"Exporter une sauvegarde JSON";}}}
 function blobToDataURL(blob){return new Promise((resolve,reject)=>{if(!(blob instanceof Blob)){reject(new Error("Le fichier à sauvegarder n'est pas lisible."));return;}const reader=new FileReader();reader.onload=()=>typeof reader.result==="string"?resolve(reader.result):reject(new Error("Lecture du fichier impossible."));reader.onerror=()=>reject(reader.error||new Error("Lecture du fichier impossible."));reader.onabort=()=>reject(new Error("Lecture du fichier interrompue."));reader.readAsDataURL(blob);});}
 function dataURLtoBlob(url){if(typeof url!=="string"||!/^data:[^,]*;base64,/i.test(url))throw new Error("Un média de la sauvegarde n'est pas au format attendu.");const [meta,data]=url.split(",",2),mime=meta.match(/^data:([^;]+)/i)?.[1];if(!mime||!data)throw new Error("Données de média invalides.");let bin;try{bin=atob(data);}catch{throw new Error("Encodage de média invalide.");}const arr=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);return new Blob([arr],{type:mime});}
+async function validateRestoredPdfBlob(blob,label){if(!(blob instanceof Blob)||!blob.size)throw new Error("PDF vide ou illisible dans la sauvegarde : "+label);const bytes=new Uint8Array(await blob.slice(0,1024).arrayBuffer()),header=String.fromCharCode(...bytes);if(!header.includes("%PDF-"))throw new Error("Signature PDF absente dans la sauvegarde : "+label);}
 function downloadBlob(blob,name){const a=document.createElement("a");const u=URL.createObjectURL(blob);a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500);}
 async function importBackup(file){
  const status=$("#backupStatus");if(!file)throw Error("Fichier de sauvegarde absent.");if(file.size>200*1024*1024&&!confirm("Cette sauvegarde pèse "+formatBytes(file.size)+". Son ouverture peut demander beaucoup de mémoire. Continuer ?")){if(status)status.textContent="Restauration annulée avant lecture. Aucune donnée modifiée.";return;}if(status)status.textContent="Lecture et vérification de la sauvegarde…";
@@ -1305,14 +1306,14 @@ async function importBackup(file){
  for(let index=0;index<obj.techniques.length;index++){const source=obj.techniques[index];if(status&&index%20===0)status.textContent='Vérification des fiches : '+index+'/'+obj.techniques.length+'…';
   if(!source||typeof source!=="object"||!source.id)throw Error("Une fiche de la sauvegarde n'a pas d'identifiant valide.");if(source.media!==undefined&&!Array.isArray(source.media))throw Error("Liste de médias invalide dans la fiche "+(source.name||source.id));
   const categories=[...new Set([...(Array.isArray(source.categories)?source.categories:[]),source.category].filter(x=>CATEGORIES.some(c=>c[0]===x)))],primary=categories.includes(source.category)?source.category:(categories[0]||"À déterminer");
-  const media=(source.media||[]).map(m=>{if(!m||typeof m!=="object")throw Error("Entrée média invalide dans "+(source.name||source.id));const blob=m.blob instanceof Blob?m.blob:dataURLtoBlob(m.data);const copy={...m,blob};delete copy.data;return copy;});
+  const media=(source.media||[]).map(m=>{if(!m||typeof m!=="object")throw Error("Entrée média invalide dans "+(source.name||source.id));const blob=m.blob instanceof Blob?m.blob:dataURLtoBlob(m.data);const copy={...m,blob};delete copy.data;return copy;});for(const item of media)if((item.type||"").includes("pdf")||/\.pdf$/i.test(item.name||""))await validateRestoredPdfBlob(item.blob,item.name||source.name||source.id);
   const t={...source,category:primary,categories,media};delete t.data;
   const duplicateById=ids.has(String(t.id)),name=normalize(t.name),duplicateByName=!!name&&[...current,...plannedTech].some(x=>normalize(x.name)===name&&techniqueCategories(x).some(category=>categories.includes(category)));
   if(duplicateById||duplicateByName){skipped++;continue;}ids.add(String(t.id));plannedTech.push(t);
  }
  for(let index=0;index<(obj.documents||[]).length;index++){const source=obj.documents[index];if(status&&index%20===0)status.textContent='Vérification des documents : '+index+'/'+obj.documents.length+'…';
   if(!source||typeof source!=="object"||!source.id)throw Error("Un document de la sauvegarde n'a pas d'identifiant valide.");
-  const d={...source};if(source.file!==undefined){if(!source.file||typeof source.file!=="object")throw Error("Fichier joint invalide dans "+(source.title||source.id));if(source.file.data||source.file.blob instanceof Blob){const blob=source.file.blob instanceof Blob?source.file.blob:dataURLtoBlob(source.file.data);d.file={...source.file,blob};delete d.file.data;}}
+  const d={...source};if(source.file!==undefined){if(!source.file||typeof source.file!=="object")throw Error("Fichier joint invalide dans "+(source.title||source.id));if(source.file.data||source.file.blob instanceof Blob){const blob=source.file.blob instanceof Blob?source.file.blob:dataURLtoBlob(source.file.data);await validateRestoredPdfBlob(blob,source.file.name||source.title||source.id);d.file={...source.file,blob};delete d.file.data;}}
   if(docIds.has(String(d.id))){skipped++;continue;}docIds.add(String(d.id));plannedDocs.push(d);
  }
  if(!plannedTech.length&&!plannedDocs.length){if(status)status.textContent="Sauvegarde vérifiée : aucun nouvel élément à importer. "+skipped+" doublon(s) ignoré(s).";toast("Sauvegarde vérifiée : aucun nouvel élément à importer.");return;}

@@ -1,4 +1,4 @@
-const CACHE="wukong-shell-v10-58";
+const CACHE="wukong-shell-v10-67";
 const ASSETS=["./","./index.html","./styles.css","./app.js","./manifest.webmanifest","./icon.svg"];
 const SHELL=new Set(["/","/index.html","/styles.css","/app.js","/manifest.webmanifest","/icon.svg"]);
 self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting())));
@@ -14,8 +14,7 @@ self.addEventListener("fetch",event=>{
   event.respondWith((async()=>{
    try{
     const fresh=await fetch(new Request(request,{cache:"no-store"}));
-    if(fresh.ok&&fresh.type==="basic"){const cache=await caches.open(CACHE);cache.put(request,fresh.clone());}
-    return fresh;
+    if(fresh.ok&&fresh.type==="basic"){const cache=await caches.open(CACHE);cache.put(request,fresh.clone());return fresh;}const cached=await caches.match(request)||await caches.match("./index.html");if(cached)return cached;return fresh;
    }catch(error){
     const cached=await caches.match(request)||await caches.match("./index.html");
     if(cached)return cached;

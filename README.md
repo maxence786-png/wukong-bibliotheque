@@ -401,3 +401,46 @@
 - Avertit avant de lire un fichier JSON de sauvegarde supérieur à 200 Mo.
 - Affiche les erreurs JSON et les erreurs de validation sans masquer leur cause.
 - La restauration reste atomique et n'écrase pas les fiches ou documents existants.
+
+
+## V10.59 — Contrôle des PDF dans les sauvegardes
+- La restauration vérifie désormais la signature réelle des PDF contenus dans les fiches et les documents fédéraux.
+- Un PDF corrompu ou renommé est refusé avant la transaction IndexedDB ; les données existantes restent intactes.
+
+
+## V10.60 — Import en lot tolérant aux quotas indisponibles
+- Une indisponibilité de navigator.storage.estimate ne bloque plus automatiquement la préparation d’un lot.
+- Un avertissement de prudence apparaît pour les lots supérieurs à 500 Mo lorsque le quota ne peut pas être vérifié.
+
+
+## V10.61 — Repli du lecteur PDF plus explicite
+- Le lecteur indique le nom et la taille du document en cas d’échec de PDF.js.
+- Le lien d’ouverture externe reste disponible et le fichier original n’est jamais modifié.
+
+
+## V10.63 — Progression de lecture PDF clarifiée
+- Le lecteur annonce la page en cours et le nombre total de pages pendant le rendu.
+- Les messages d’erreur de lecture restent visibles dans la zone du document.
+
+
+## V10.64 — Accessibilité du lecteur PDF
+- Les changements de page et états de rendu sont annoncés aux lecteurs d’écran.
+- La navigation PDF conserve ses boutons avec libellés accessibles.
+
+
+## V10.65 — Erreurs du lecteur PDF accessibles
+- Les erreurs d’ouverture PDF sont exposées comme alertes accessibles.
+- L’action d’ouverture externe reste proposée après un échec du lecteur intégré.
+
+
+## V10.66 — Repli PWA sur le cache en cas de réponse serveur invalide
+- Si le serveur renvoie une erreur HTTP pour une ressource de l’application, le service worker tente désormais la version locale en cache.
+- Le fonctionnement hors ligne et le mécanisme de mise à jour restent conservés.
+
+
+## V10.62 — Protection mémoire du lecteur PDF
+- Le rendu PDF limite le canvas à environ 16 millions de pixels et réduit automatiquement sa densité pour les pages très grandes.
+
+## V10.67 — Audit final et consolidation
+- Consolidation des contrôles de sauvegarde, PDF, quotas de stockage et repli PWA.
+- Aucun effacement de données ni migration IndexedDB.
