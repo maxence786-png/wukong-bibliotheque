@@ -416,3 +416,8 @@
 ## V10.61 — Repli du lecteur PDF plus explicite
 - Le lecteur indique le nom et la taille du document en cas d’échec de PDF.js.
 - Le lien d’ouverture externe reste disponible et le fichier original n’est jamais modifié.
+
+
+## V10.63 — Progression de lecture PDF clarifiée
+- Le lecteur annonce la page en cours et le nombre total de pages pendant le rendu.
+- Les messages d’erreur de lecture restent visibles dans la zone du document.
