@@ -387,3 +387,10 @@
 - Vérification du nom/type, de la taille non nulle et de la signature `%PDF-` dans les premiers octets avant stockage.
 - Contrôle appliqué aux imports de documents fédéraux, aux PDF des imports en lot et aux PDF isolés à rattacher.
 - Un fichier refusé ne remplace pas un document existant et ne remplace pas l'ancienne file d'import.
+
+
+## V10.57 — Export de sauvegarde guidé
+- L'export indique l'avancement des fiches, médias et documents traités.
+- Les sauvegardes volumineuses déclenchent un avertissement mémoire avant de commencer.
+- Le bouton est protégé contre les doubles lancements et toujours réactivé en fin d'opération.
+- Les erreurs sont affichées avec leur cause ; l'export reste non destructif et ne modifie aucune donnée locale.
