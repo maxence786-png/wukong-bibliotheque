@@ -449,6 +449,7 @@ async function autoEnrichImportedTechnique(t,options={}){
     t.categoryReviewFingerprint=categoryReviewFingerprint(t);t.categoryReviewVersion=2;
     categoryStatus="kept";
    }
+   if(titleStatus==="done"||titleStatus==="kept")markTitleReviewed(t);
    await saveTech(t);
   }catch(error){errors.push({stage:"catégorie",message:String(error?.message||error)});}
  }
