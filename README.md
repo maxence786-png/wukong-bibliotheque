@@ -1,4 +1,11 @@
-# Wukong — Bibliothèque technique (V10.12)
+## V10.19 — Automatisation dès l’import
+- À l’ajout individuel, Gemini vérifie automatiquement le titre français et les catégories après l’enregistrement local.
+- À l’import en masse, chaque fiche est traitée séquentiellement : titre puis catégories ; les vidéos ne sont jamais envoyées à Gemini.
+- Les titres français déjà corrects sont conservés ; les titres vides, génériques ou anglais peuvent être remplacés par une proposition suffisamment fiable.
+- Les catégories proposées avec confiance moyenne ou élevée sont ajoutées aux catégories déjà présentes, sans effacer les choix manuels.
+- En cas de quota, d’absence de clé ou de données insuffisantes, les fiches et médias restent enregistrés et les vérifications incomplètes peuvent être reprises dans le Centre de contrôle.
+
+# Wukong — Bibliothèque technique (V10.19)
 
 ## Import vidéo + fiche PDF déjà analysée
 - Les vidéos et PDF sont associés automatiquement par chemin ou nom exact.
