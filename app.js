@@ -114,7 +114,7 @@ async function applyQualitySuggestion(id){
 }
 async function runLibraryQualityScan(){
  const allItems=await allTech(),items=allItems.filter(t=>!t.archivedAt),groups=new Map(),incomplete=[],mediaIssues=[],similarPairs=[],mediaDuplicateGroups=new Map(),associationIssues=[];
- const norm=s=>normalizeSearchText(s).replace(/\\s+/g," ").trim();
+ const norm=s=>normalizeSearchText(s).replace(/\s+/g," ").trim();
  const mediaHashCache=new Map(),panel=$("#libraryQualityResults");
  panel.hidden=false;panel.innerHTML='<div class="quality-scan-summary"><b>Contrôle de la bibliothèque en cours</b><span>Analyse des fiches et des médias locaux…</span></div>';
  for(const t of items){
@@ -138,12 +138,12 @@ async function runLibraryQualityScan(){
    }
    if(!m.name)problems.push("média sans nom de fichier");
    const filename=String(m.name||"").toLowerCase(),mime=String(m.type||m.blob?.type||"").toLowerCase();
-   if(/\\.pdf$/i.test(filename)&&mime&&!mime.includes("pdf"))problems.push("extension PDF mais type déclaré différent : "+m.name);
-   if(/\\.(mp4|mov|m4v|webm|avi|mkv)$/i.test(filename)&&mime&&!mime.startsWith("video/"))problems.push("extension vidéo mais type déclaré différent : "+m.name);
+   if(/\.pdf$/i.test(filename)&&mime&&!mime.includes("pdf"))problems.push("extension PDF mais type déclaré différent : "+m.name);
+   if(/\.(mp4|mov|m4v|webm|avi|mkv)$/i.test(filename)&&mime&&!mime.startsWith("video/"))problems.push("extension vidéo mais type déclaré différent : "+m.name);
   }
   if(problems.length)mediaIssues.push({t,problems:[...new Set(problems)]});
-  const pdfs=media.filter(m=>String(m.type||"").toLowerCase().includes("pdf")||/\\.pdf$/i.test(String(m.name||"")));
-  const videos=media.filter(m=>String(m.type||"").toLowerCase().startsWith("video/")||String(m.role||"").toLowerCase().includes("video")||/\\.(mp4|mov|m4v|webm|avi|mkv)$/i.test(String(m.name||"")));
+  const pdfs=media.filter(m=>String(m.type||"").toLowerCase().includes("pdf")||/\.pdf$/i.test(String(m.name||"")));
+  const videos=media.filter(m=>String(m.type||"").toLowerCase().startsWith("video/")||String(m.role||"").toLowerCase().includes("video")||/\.(mp4|mov|m4v|webm|avi|mkv)$/i.test(String(m.name||"")));
   if(videos.length&&!pdfs.length)associationIssues.push({t,kind:"video-without-pdf",detail:"Vidéo présente sans PDF associé dans cette fiche. À vérifier : le PDF peut être conservé ailleurs ou ne pas exister."});
   if(pdfs.length&&!videos.length)associationIssues.push({t,kind:"pdf-without-video",detail:"PDF présent sans vidéo associée dans cette fiche. À vérifier : le document peut être autonome ou la vidéo peut manquer."});
  }
@@ -151,8 +151,8 @@ async function runLibraryQualityScan(){
  let mediaChecked=0;
  for(const t of allItems){for(const m of t.media||[]){
   const type=String(m.type||"").toLowerCase(),name=String(m.name||"");
-  const isPdf=type.includes("pdf")||/\\.pdf$/i.test(name);
-  const isVideo=type.startsWith("video/")||String(m.role||"").toLowerCase().includes("video")||/\\.(mp4|mov|m4v|webm|avi|mkv)$/i.test(name);
+  const isPdf=type.includes("pdf")||/\.pdf$/i.test(name);
+  const isVideo=type.startsWith("video/")||String(m.role||"").toLowerCase().includes("video")||/\.(mp4|mov|m4v|webm|avi|mkv)$/i.test(name);
   if(!isPdf&&!isVideo||!m.blob||typeof m.blob.size!=="number"||m.blob.size===0)continue;
   let key="",method="";
   if(isPdf){let hash=mediaHashCache.get(m.blob);if(!hash){hash=pdfContentHash(m.blob);mediaHashCache.set(m.blob,hash);}try{hash=await hash;}catch{hash="";}
