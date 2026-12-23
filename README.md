@@ -1,3 +1,10 @@
+## V10.21 — Gestion groupée de la bibliothèque
+- Sélection individuelle des fiches depuis les cartes de la bibliothèque.
+- Sélection en un clic de tous les résultats actuellement filtrés, ou désélection globale.
+- Ajout et retrait de plusieurs catégories sur toutes les fiches sélectionnées.
+- Modification groupée du niveau de difficulté.
+- Les médias et les autres champs des fiches sont conservés ; une confirmation est demandée avant chaque opération.
+
 ## V10.20 — Sauvegardes compatibles multicatégories
 - À la restauration d'une sauvegarde, les catégories multiples sont normalisées et conservées, y compris pour les anciennes fiches qui ne possédaient qu'une seule catégorie.
 - La détection des doublons compare les catégories réellement associées à chaque fiche, au lieu de ne regarder que la catégorie principale.
