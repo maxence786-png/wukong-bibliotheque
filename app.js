@@ -454,6 +454,7 @@ async function runRepairJob(kind){
    const controller=new AbortController();repairControllers[kind]=controller;let interrupted=false;
    try{
     const result=kind==="titles"?await reviewTechniqueTitle(t,key,controller.signal):await classifyTechniqueCategory(t,key,controller.signal);
+    state.errors=(state.errors||[]).filter(error=>String(error.id)!==String(id));
     if(result?.skip)state.skipped.push({id,name:String(t.name||"Fiche"),reason:String(result.reason||"Source insuffisante")});
     else if(kind==="titles"){
      let suggested=cleanTechniqueTitle(result?.suggested_title||""),confidence=String(result?.confidence||"low").toLowerCase(),current=String(t.name||""),reason=String(result?.reason||"");
