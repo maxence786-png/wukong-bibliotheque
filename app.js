@@ -1224,12 +1224,12 @@ async function prepareBatch(){
  if(free!==null&&total>free*0.85){toast("Espace disponible insuffisant pour préparer ce lot. L’ancienne file est conservée.");return;}
  if(!confirm("Préparer "+videos.length+" vidéo(s), "+pdfs.length+" PDF et "+texts.length+" descriptif(s) ?\nTaille totale : "+(total/1073741824).toFixed(2)+" Go. Les fichiers seront copiés dans la file locale. L’ancienne file ne sera remplacée qu’une fois le nouveau lot entièrement préparé."))return;
  $("#prepareBatchBtn").disabled=true;
- const createdIds=[];batchQueue=[];let pairs=0,ambiguous=0,unmatched=0,pdfRead=0,pdfErrors=0;
+ const createdIds=[];let oldQueueReplaced=false;batchQueue=[];let pairs=0,ambiguous=0,unmatched=0,pdfRead=0,pdfErrors=0;
  try{
   if(!videos.length){
    const newJobs=pdfs.map(pdf=>({id:crypto.randomUUID(),kind:"orphan-pdf",video:null,pdf,descriptor:null,imported:false,createdAt:Date.now()}));
    for(const q of newJobs){await saveJob(q);createdIds.push(q.id);batchQueue.push(q);}
-   await deleteJobsAtomically(previous.map(old=>old.id));
+   await deleteJobsAtomically(previous.map(old=>old.id));oldQueueReplaced=true;
    await renderBatchPreview();$("#batchProgress").textContent=newJobs.length+" PDF isolé(s) ajoutés à la file. Choisis une fiche existante pour rattacher chaque document.";$("#resumeBatchBtn").hidden=false;$("#clearBatchBtn").hidden=false;return;
   }
   for(let i=0;i<videos.length;i++){const video=videos[i],pm=matchingFile(video,pdfs),tm=matchingFile(video,texts),pdf=pm.file,descriptor=tm.file;if(pdf||descriptor)pairs++;if(pm.ambiguous||tm.ambiguous)ambiguous++;if(!pdf&&!descriptor)unmatched++;let raw="",pdfText="",pdfError="";
@@ -1239,9 +1239,9 @@ async function prepareBatch(){
    await saveJob(q);createdIds.push(q.id);batchQueue.push(q);$("#batchProgress").textContent="File de préparation sauvegardée : "+(i+1)+"/"+videos.length;
   }
   const usedPdfs=new Set(batchQueue.map(q=>q.pdf).filter(Boolean)),orphanPdfs=pdfs.filter(file=>!usedPdfs.has(file));for(const pdf of orphanPdfs){const orphan={id:crypto.randomUUID(),kind:"orphan-pdf",video:null,pdf,descriptor:null,imported:false,createdAt:Date.now()};await saveJob(orphan);createdIds.push(orphan.id);batchQueue.push(orphan);}
-  await deleteJobsAtomically(previous.map(old=>old.id));
+  await deleteJobsAtomically(previous.map(old=>old.id));oldQueueReplaced=true;
   await renderBatchPreview();$("#batchProgress").textContent=videos.length+" vidéo(s) préparée(s) · "+pdfRead+" PDF lu(s) · "+pdfErrors+" erreur(s) PDF · "+pairs+" paire(s) · "+ambiguous+" association(s) ambiguë(s) · "+unmatched+" vidéo(s) sans document · "+orphanPdfs.length+" PDF sans vidéo correspondante"+(orphanPdfs.length?" : "+orphanPdfs.map(f=>f.name).join(", "):"")+". Nouveau lot enregistré ; ancienne file remplacée.";
- }catch(e){console.error(e);for(const id of createdIds){try{await deleteJob(id);}catch(cleanupError){console.warn("Nettoyage de la file temporaire impossible",cleanupError);}}batchQueue=[];await restoreBatchQueue();$("#batchProgress").textContent="Préparation interrompue : "+e.message+". L’ancienne file a été conservée ; relance après correction.";
+ }catch(e){console.error(e);if(!oldQueueReplaced){for(const id of createdIds){try{await deleteJob(id);}catch(cleanupError){console.warn("Nettoyage de la file temporaire impossible",cleanupError);}}}batchQueue=[];await restoreBatchQueue();$("#batchProgress").textContent="Préparation interrompue : "+e.message+(oldQueueReplaced?". Le nouveau lot reste enregistré dans la file.":". L’ancienne file a été conservée ; relance après correction.");
  }finally{$("#prepareBatchBtn").disabled=false;}
 }
 async function restoreBatchQueue(){
