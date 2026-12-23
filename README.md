@@ -1,3 +1,10 @@
+## V10.27 — Association vidéo / PDF plus fiable
+- L'import en lot essaie désormais, dans l'ordre, le chemin exact, le nom exact puis une correspondance de nom proche fondée sur les mots communs.
+- Les correspondances approximatives ne sont proposées que si le score est suffisamment élevé et distinct des autres candidats ; en cas d'ambiguïté, aucun PDF n'est associé automatiquement.
+- La file indique la méthode de rapprochement utilisée pour chaque PDF.
+- Les PDF présents dans le lot mais sans vidéo correspondante sont désormais signalés nommément au bilan de préparation.
+- Les anciens lots sauvegardés restent compatibles ; aucune fiche, aucun PDF et aucune vidéo déjà enregistrés ne sont supprimés.
+
 ## V10.26 — Comparaison et rapprochement sécurisé des fiches
 - Depuis les paires d'exercices similaires du contrôle qualité, comparaison des deux fiches et choix du sens de rapprochement.
 - Transfert au choix des champs absents (description, étapes, objectifs, points techniques, erreurs fréquentes, matériel, noms chinois/pinyin, sources et mots-clés), des catégories manquantes et des médias non déjà associés.
