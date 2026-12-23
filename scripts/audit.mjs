@@ -98,6 +98,12 @@ check("Délais et reprises des appels Gemini", () => {
   assert.match(app, /async function analyzePdfWithGemini\(file,key,signal\)/, "Analyse PDF avec interruption absente");
   assert.match(app, /async function geminiDeletePdf\(file,key\)/, "Nettoyage des fichiers PDF temporaires absent");
 });
+check("Export de sauvegarde guidé", () => {
+  assert.match(app, /async function exportBackup\(\).*backupStatus/s, "Export avec progression absent");
+  assert.match(app, /approximate>200\*1024\*1024/, "Avertissement de sauvegarde volumineuse absent");
+  assert.match(app, /finally\{if\(button\)\{button\.disabled=false/, "Bouton export non réactivé");
+  assert.match(html, /id="backupStatus"/, "Zone de statut de sauvegarde absente");
+});
 check("Validation de signature des PDF avant stockage", () => {
   assert.match(app, /async function validatePdfFile\(file\)/, "Validation PDF absente");
   assert.match(app, /header\.includes\("%PDF-"\)/, "Contrôle de signature PDF absent");

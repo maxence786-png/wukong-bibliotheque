@@ -392,3 +392,5 @@
 .startup-error h2{font:700 22px Manrope;margin:8px 0}
 .startup-error p{font-size:13px;line-height:1.6;color:var(--muted);overflow-wrap:anywhere}
 .startup-error #startupErrorDetail{padding:10px;background:#fbf4ef;border-radius:8px;color:#8b442b}
+
+.backup-status{font-size:12px;line-height:1.55;color:var(--muted);padding:10px 12px;background:#fff;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere}#exportBtn:disabled{opacity:.6;cursor:wait}
