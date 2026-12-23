@@ -1,11 +1,16 @@
-## V10.19 — Automatisation dès l’import
+## V10.20 — Sauvegardes compatibles multicatégories
+- À la restauration d'une sauvegarde, les catégories multiples sont normalisées et conservées, y compris pour les anciennes fiches qui ne possédaient qu'une seule catégorie.
+- La détection des doublons compare les catégories réellement associées à chaque fiche, au lieu de ne regarder que la catégorie principale.
+- Les catégories et médias déjà présents ne sont jamais remplacés par une sauvegarde importée ; les doublons sont ignorés.
+
+## V10.20 — Sauvegardes compatibles multicatégories
 - À l’ajout individuel, Gemini vérifie automatiquement le titre français et les catégories après l’enregistrement local.
 - À l’import en masse, chaque fiche est traitée séquentiellement : titre puis catégories ; les vidéos ne sont jamais envoyées à Gemini.
 - Les titres français déjà corrects sont conservés ; les titres vides, génériques ou anglais peuvent être remplacés par une proposition suffisamment fiable.
 - Les catégories proposées avec confiance moyenne ou élevée sont ajoutées aux catégories déjà présentes, sans effacer les choix manuels.
 - En cas de quota, d’absence de clé ou de données insuffisantes, les fiches et médias restent enregistrés et les vérifications incomplètes peuvent être reprises dans le Centre de contrôle.
 
-# Wukong — Bibliothèque technique (V10.19)
+# Wukong — Bibliothèque technique (V10.20)
 
 ## Import vidéo + fiche PDF déjà analysée
 - Les vidéos et PDF sont associés automatiquement par chemin ou nom exact.
