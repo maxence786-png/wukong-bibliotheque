@@ -1,4 +1,4 @@
-# Wukong — Bibliothèque technique (V10.4)
+# Wukong — Bibliothèque technique (V10.5)
 
 ## Import vidéo + fiche PDF déjà analysée
 - Les vidéos et PDF sont associés automatiquement par chemin ou nom exact.
@@ -28,3 +28,11 @@
 - Saisie manuelle possible lorsqu'aucune proposition française fiable n'est fournie.
 - Nettoyage automatique des résultats obsolètes correspondant à des fiches déjà validées en français.
 - Cache PWA renouvelé (V10.2). Aucune suppression de fiche ni de média.
+
+
+## V10.5 — pause réelle et relecture complète des titres
+- Pause et arrêt interrompent immédiatement la requête Gemini en cours ; la fiche interrompue reste dans la file et peut être reprise.
+- Une relance complète de la vérification des titres repasse sur toutes les fiches, y compris celles déjà validées.
+- Les titres inchangés sont également présentés comme vérifiés afin de rendre visible l'étendue de la relecture.
+- Réinitialiser la vérification n'efface jamais les fiches ni les médias.
+- Cache PWA renouvelé (V10.5).
