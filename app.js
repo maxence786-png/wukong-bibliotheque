@@ -111,8 +111,8 @@ async function applyQualitySuggestion(id){
  for(const input of safe){const key=input.dataset.qualityField,value=proposal[key];if(key==="tags"){if(Array.isArray(value)){t.tags=value;applied++;}}else if(typeof value==="string"&&value.trim()){t[key]=value.trim();applied++;}}
  if(!applied){toast("Aucun champ exploitable à appliquer.");return;}
  t.updatedAt=Date.now();
- if(checked.some(input=>["name","description","steps","objectives","technicalCues","commonMistakes","equipment","tags"].includes(input.dataset.qualityField))){t.titleReviewVersion=0;t.titleReviewFingerprint="";t.titleReviewIgnoredFingerprint="";}
- if(checked.some(input=>["description","steps","objectives","technicalCues","commonMistakes","equipment","tags","name"].includes(input.dataset.qualityField))){delete t.categoryReviewFingerprint;delete t.categoryReviewVersion;}
+ if(safe.some(input=>["name","description","steps","objectives","technicalCues","commonMistakes","equipment","tags"].includes(input.dataset.qualityField))){t.titleReviewVersion=0;t.titleReviewFingerprint="";t.titleReviewIgnoredFingerprint="";}
+ if(safe.some(input=>["description","steps","objectives","technicalCues","commonMistakes","equipment","tags","name"].includes(input.dataset.qualityField))){delete t.categoryReviewFingerprint;delete t.categoryReviewVersion;}
  await saveTech(t);qualitySuggestions.delete(String(id));
  const card=$("#libraryQualityResults").querySelector('[data-quality-card="'+CSS.escape(String(id))+'"]');if(card)card.remove();
  toast(applied+" champ(s) mis à jour. "+conflicts+" champ(s) ignoré(s) car modifiés depuis l’analyse. Médias conservés.");
