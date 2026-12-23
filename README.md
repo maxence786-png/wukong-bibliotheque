@@ -324,3 +324,10 @@
 - Chaque compteur actif permet d’accéder directement à la section correspondante. Les catégories sans anomalie restent désactivées.
 - Le bilan indique aussi le nombre de fiches distinctes concernées, sans additionner plusieurs fois une fiche qui présente plusieurs anomalies.
 - Contrôle en lecture seule : aucune fiche ni aucun média n’est modifié automatiquement.
+
+
+## V10.48 — Audit technique et tests automatisés
+- Ajout d'un audit Node.js exécutable localement et dans GitHub Actions : syntaxe JavaScript, cohérence des versions, unicité des identifiants HTML, sélecteurs DOM statiques, ressources du service worker et configuration PWA.
+- Contrôle de non-régression du stockage local : la base IndexedDB et ses magasins doivent rester présents ; l'audit échoue si une suppression globale de base ou une suppression de magasin apparaît dans le code.
+- Vérification automatique à chaque pull request et mise à jour de la branche principale.
+- Aucun changement des fiches, documents ou médias stockés sur les appareils.
