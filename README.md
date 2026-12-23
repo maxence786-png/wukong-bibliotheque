@@ -1,3 +1,10 @@
+## V10.44 — Parcours pédagogique entre techniques
+- Chaque fiche peut être reliée manuellement à une technique fondamentale, à une application ou à une variante.
+- Les relations sont visibles dans les deux sens depuis les fiches concernées, avec un accès direct à chaque technique.
+- Les liens peuvent être retirés sans supprimer les fiches ni leurs médias.
+- Aucun classement pédagogique n’est inventé ou appliqué automatiquement ; les relations restent sous le contrôle de l’instructeur.
+- Version visible et cache PWA renouvelés en V10.44.
+
 ## V10.43 — exploration guidée et techniques liées
 - Ajout de raccourcis de recherche pour les gestes courants et les catégories les plus représentées dans la bibliothèque ; les raccourcis déclenchent directement la recherche ou le filtre.
 - Ajout d'une section « Techniques liées » dans chaque fiche, fondée sur les catégories partagées et les mots techniques communs.

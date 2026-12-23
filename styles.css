@@ -323,3 +323,22 @@
 .related-tech-card b{font-size:13px}
 .related-tech-card span,.related-tech-card small{font-size:11px;color:var(--muted)}
 @media(max-width:640px){.quick-suggest-row{flex-wrap:nowrap;overflow-x:auto;padding-bottom:5px}.quick-chip{white-space:nowrap;flex:0 0 auto}.related-tech-grid{grid-template-columns:1fr 1fr}.related-techniques{padding:13px}}
+
+/* V10.44 — parcours pédagogique */
+.learning-path-panel{margin:22px 0 8px;padding:18px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.learning-path-heading h2{margin:0 0 5px;font-size:17px}
+.learning-path-heading p,.learning-empty{margin:0;color:var(--muted);font-size:12px;line-height:1.5}
+.learning-link-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:15px 0}
+.learning-link-group{display:flex;flex-direction:column;gap:7px}
+.learning-link-group h3{margin:0 0 3px;font-size:12px;color:var(--muted)}
+.learning-link-card{display:flex;align-items:center;gap:8px;padding:9px;border:1px solid var(--line);border-radius:10px;background:#fafaf8}
+.learning-kind{flex:0 0 auto;max-width:112px;font-size:10px;line-height:1.3;color:var(--muted)}
+.learning-open{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px;text-align:left;background:transparent;color:var(--ink);border:0;padding:2px}
+.learning-open b{font-size:12px}
+.learning-open small{font-size:10px;color:var(--muted)}
+.learning-remove{border:0;background:transparent;color:var(--muted);font-size:20px;padding:2px 6px}
+.learning-add-row{display:grid;grid-template-columns:1.4fr 1fr auto;align-items:end;gap:9px;margin-top:14px;padding-top:13px;border-top:1px solid var(--line)}
+.learning-add-row label{display:flex;flex-direction:column;gap:5px;font-size:11px;color:var(--muted)}
+.learning-add-row select{width:100%;min-width:0;padding:10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+.learning-add-row .primary-btn{white-space:nowrap;min-height:39px}
+@media(max-width:640px){.learning-path-panel{padding:13px}.learning-add-row{grid-template-columns:1fr}.learning-add-row .primary-btn{width:100%}.learning-link-groups{grid-template-columns:1fr}}
