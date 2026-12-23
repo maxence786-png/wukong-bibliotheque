@@ -126,11 +126,10 @@ async function runLibraryQualityScan(){
  for(const t of items){
   const key=norm(t.name);if(key){if(!groups.has(key))groups.set(key,[]);groups.get(key).push(t);}
   const missing=[];
-  if(!t.name||/^(exercice|technique|video|vidéo|à compléter|a completer)$/i.test(String(t.name).trim()))missing.push("titre");
-  if(!techniqueCategories(t).length)missing.push("catégorie");
-  if(!String(t.description||"").trim())missing.push("description");
-  if(!String(t.steps||"").trim())missing.push("étapes");
-  if(!String(t.technicalCues||"").trim())missing.push("points techniques");
+  const fieldQuality=(value,label,minLength)=>{const valueText=String(value??"").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();if(!valueText)return label+" absent";const normalized=normalizeSearchText(valueText);if(/^(a completer|non renseigne|non renseignee|aucun|aucune|n a pas ete renseigne|a definir|texte a venir|description|etapes|points techniques|objectif)$/.test(normalized))return label+" à renseigner";if(valueText.length<minLength)return label+" très court ("+valueText.length+" caractères)";return "";};
+  const titleIssue=fieldQuality(t.name,"titre",4);if(titleIssue||/^(exercice|technique|video|vidéo|à compléter|a completer)$/i.test(String(t.name||"").trim()))missing.push(titleIssue||"titre générique à préciser");
+  if(!techniqueCategories(t).length)missing.push("catégorie absente");
+  for(const [field,label,minLength] of [["description","description",35],["steps","étapes",25],["objectives","objectif",15],["technicalCues","points techniques",25]]){const issue=fieldQuality(t[field],label,minLength);if(issue)missing.push(issue);}
   const rawCategories=[...(Array.isArray(t.categories)?t.categories:[]),...(t.category?[t.category]:[])].map(x=>String(x||"").trim()).filter(Boolean);const invalidCategories=[...new Set(rawCategories.filter(x=>!CATEGORIES.some(c=>c[0]===x)))];const duplicateCategories=rawCategories.filter((x,i)=>rawCategories.indexOf(x)!==i);if(invalidCategories.length||duplicateCategories.length)classificationIssues.push({t,invalidCategories,duplicateCategories:[...new Set(duplicateCategories)]});
   if(missing.length)incomplete.push({t,missing});
   const media=t.media||[],seen=new Set(),problems=[];
@@ -673,7 +672,7 @@ async function classifyTechniqueCategory(t,key,signal){
   const comparisonInstruction="\nCLASSEMENT ACTUEL : "+(currentCategories.join(", ")||"Aucune catégorie")+". Compare explicitement le classement actuel au contenu réel. Retourne aussi misclassified (true/false), severity (high/medium/low) et reason (explication courte, fondée sur les éléments observés). Signale une erreur seulement si une catégorie est inadaptée ou s’il manque une catégorie essentielle ; une catégorie complémentaire facultative ne suffit pas. Les catégories proposées doivent être le classement final recommandé.\n";
   const parts=[{text:CATEGORY_REVIEW_PROMPT+comparisonInstruction+"\nFiche à classer :\n"+context+"\nInformations techniques :\n"+(evidence||"Aucune information textuelle extraite.")}];
   if(pdfMedia?.blob){uploaded=await geminiUploadPdf(restoreFile(pdfMedia.blob),key,signal);parts.push({fileData:{mimeType:"application/pdf",fileUri:uploaded.uri}});}
-  else if(!evidence)return {categories:[],confidence:"low",reason:"Aucune description, étape, information technique ou PDF disponible."};
+  else if(!evidence)return {categories:[],confidence:"low",reason:"Aucune description, étape, information technique ou PDF disponible.",skip:true};
   async function ask(partsToSend){
    let lastError;
    for(let attempt=0;attempt<4;attempt++){
@@ -686,7 +685,10 @@ async function classifyTechniqueCategory(t,key,signal){
   let result=await ask(parts);
   const readCategories=value=>{const raw=Array.isArray(value)?value:(typeof value==="string"?value.split(/[,;|]/):[]);return [...new Set(raw.map(x=>String(x||"").trim()).filter(x=>CATEGORIES.some(c=>c[0]===x)))];};
   let categories=readCategories(result?.categories||result?.suggested_categories||result?.suggestedCategories||result?.category||result?.categorie);
-  if(!categories.length&&evidence){const retryPrompt="Classe cette fiche dans toutes les catégories pertinentes parmi : "+CATEGORIES.map(c=>c[0]).join(" ; ")+". Retourne un tableau JSON categories avec uniquement les noms exacts justifiés par le contenu, confidence et reason. Une fiche peut avoir plusieurs catégories.\n\n"+context+"\n"+evidence;result=await ask([{text:retryPrompt}]);categories=readCategories(result?.categories||result?.suggested_categories||result?.suggestedCategories||result?.category||result?.categorie);}
+  if(!categories.length&&evidence){const firstResult=result||{};const retryPrompt=CATEGORY_REVIEW_PROMPT+comparisonInstruction+"\nLe premier essai n’a pas fourni de catégories valides. Reprends l’analyse complète. Retourne impérativement categories (tableau), confidence, misclassified (booléen), severity (high/medium/low) et reason.\n\n"+context+"\n"+evidence;const retryResult=await ask([{text:retryPrompt}]);result={...firstResult,...retryResult};categories=readCategories(retryResult?.categories||retryResult?.suggested_categories||retryResult?.suggestedCategories||retryResult?.category||retryResult?.categorie);}
+  const flag=value=>value===true||String(value??"").trim().toLowerCase()==="true"||String(value??"").trim()==="1";
+  result.misclassified=flag(result?.misclassified)||flag(result?.is_misclassified)||flag(result?.isMisclassified);
+  result.severity=["high","medium","low"].includes(String(result?.severity||"").toLowerCase())?String(result.severity).toLowerCase():"medium";
   return {...result,categories,category:categories[0]||""};
  }finally{await geminiDeletePdf(uploaded,key);}
 }
