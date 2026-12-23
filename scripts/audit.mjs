@@ -96,5 +96,20 @@ check("Délais et reprises des appels Gemini", () => {
   assert.match(app, /async function analyzePdfWithGemini\(file,key,signal\)/, "Analyse PDF avec interruption absente");
   assert.match(app, /async function geminiDeletePdf\(file,key\)/, "Nettoyage des fichiers PDF temporaires absent");
 });
+check("Navigation vers des vues existantes", () => {
+  const ids = new Set([...html.matchAll(/\bid=["']([^"']+)["']/g)].map((match) => match[1]));
+  const views = [...html.matchAll(/data-view=["']([^"']+)["']/g)].map((match) => match[1]);
+  const missing = [...new Set(views.filter((view) => !ids.has(view + "View")))];
+  assert.deepEqual(missing, [], "Vues de navigation absentes : " + missing.join(", "));
+  assert.match(app, /function go\(view\)\{const target=\$\("#"\+view\+"View"\);if\(!target\)/, "Navigation sans garde-fou contre une vue inconnue");
+});
+check("Boutons des formulaires explicitement typés", () => {
+  const forms = [...html.matchAll(/<form\b[^>]*>[\s\S]*?<\/form>/gi)].map((match) => match[0]);
+  for (const form of forms) {
+    const buttons = [...form.matchAll(/<button\b([^>]*)>/gi)].map((match) => match[1]);
+    const missing = buttons.filter((attrs) => !/\btype\s*=/.test(attrs));
+    assert.equal(missing.length, 0, "Bouton sans type dans un formulaire");
+  }
+});
 if (process.exitCode) process.exit(process.exitCode);
 console.log("\nAudit Wukong terminé.");
