@@ -297,11 +297,12 @@ function applyPdfAI(q,data){
 }
 
 function isWeakSavedTitle(value){
- const raw=String(value||"").trim(),n=raw.toLowerCase();
+ const raw=String(value||"").trim(),n=raw.toLocaleLowerCase("fr-FR");
  if(!raw)return true;
  if(cleanTechniqueTitle(raw)!==raw)return true;
  if(/^(?:img|dsc|pxl|mvimg|whatsapp|video|vid|clip|export|document|scan|capture|screenshot|untitled|sans titre|final|new file|file)[\s_-]*\d*/i.test(n))return true;
  if(/\.(?:mp4|mov|m4v|webm|avi|mkv|pdf|jpg|jpeg|png)$/i.test(n)||/^(?:\d{6,}|[a-f0-9]{12,})$/i.test(n))return true;
+ if(["exercice","technique","technique martiale","arts martiaux","martial arts","combat","video","vidéo","document","sans nom","à compléter","a completer"].includes(n))return true;
  if(raw.split(/\s+/).length>10||raw.length>75)return true;
  return false;
 }
@@ -323,23 +324,31 @@ function evidenceValueText(value){
  if(value==null)return "";
  if(typeof value==="string"||typeof value==="number")return String(value).trim();
  if(Array.isArray(value))return value.map(evidenceValueText).filter(Boolean).join(" ; ");
- if(typeof value==="object")return Object.entries(value).map(([k,v])=>k+" : "+evidenceValueText(v)).filter(x=>!/:\\s*$/.test(x)).join(" ; ");
+ if(typeof value==="object"){
+  if(value instanceof Blob)return "";
+  return Object.entries(value).map(([k,v])=>k+" : "+evidenceValueText(v)).filter(x=>!/:\s*$/.test(x)).join(" ; ");
+ }
  return "";
 }
 function techniqueEvidenceText(t){
- const priority=[["Description",t.description],["Points techniques",t.technicalCues],["Points techniques complémentaires",t.technicalPoints],["Points techniques (autre champ)",t.pointsTechniques],["Consignes",t.instructions],["Déroulement",t.steps],["Étapes",t.etapes],["Objectifs / applications",t.objectives],["Erreurs / corrections",t.commonMistakes],["Mots-clés",t.tags],["Texte PDF",t.pdfExtractedText],["Texte source",t.sourceDescriptorText]];
- const known=new Set(["description","technicalCues","technicalPoints","pointsTechniques","instructions","steps","etapes","objectives","commonMistakes","tags","pdfExtractedText","sourceDescriptorText"]);
- const extra=Object.entries(t||{}).filter(([k,v])=>!known.has(k)&&/(description|technical|point|consigne|instruction|step|etape|objectif|application|deroulement|correction|mistake|detail|content|texte)/i.test(k)).map(([k,v])=>[k,evidenceValueText(v)]);
- return [...priority.map(([k,v])=>[k,evidenceValueText(v)]),...extra].filter(([,v])=>v).map(([k,v])=>k+" : "+v).join("\\n").slice(0,30000);
+ const priority=[
+  ["Description",t.description],["Points techniques",t.technicalCues],["Points techniques complémentaires",t.technicalPoints],["Points techniques (autre champ)",t.pointsTechniques],["Consignes",t.instructions],["Déroulement",t.steps],["Étapes",t.etapes],["Objectifs / applications",t.objectives],["Erreurs / corrections",t.commonMistakes],["Mots-clés",t.tags],["Texte PDF extrait",t.pdfExtractedText],["Texte PDF",t.pdfText],["Texte extrait",t.extractedText],["Texte du document",t.documentText],["Texte source",t.sourceDescriptorText],["Notes",t.notes],["Détails",t.details]
+ ];
+ const known=new Set(["description","technicalCues","technicalPoints","pointsTechniques","points_techniques","technical_points","technicalDetails","technical_details","technical","keyPoints","key_points","instructions","steps","etapes","objectives","applications","application","commonMistakes","tags","pdfExtractedText","pdfText","extractedText","documentText","sourceDescriptorText","notes","details"]);
+ const extra=Object.entries(t||{}).filter(([k,v])=>{
+  if(known.has(k)||/^(id|name|title|category|difficulty|chinese|pinyin|favorite|createdAt|updatedAt|media|blob|file|sourceUrl|source_url|url|titleReview|sourceDocument|sourcePage)/i.test(k))return false;
+  return /(description|technical|point|consigne|instruction|step|etape|objectif|application|deroulement|correction|mistake|detail|content|texte|extract|note|comment|procedure|method|movement|grip|target|action)/i.test(k);
+ }).map(([k,v])=>[k,evidenceValueText(v)]);
+ const all=[...priority.map(([k,v])=>[k,evidenceValueText(v)]),...extra];
+ const seen=new Set();
+ return all.filter(([k,v])=>v&&!seen.has(k+"|"+v)&&(seen.add(k+"|"+v),true)).map(([k,v])=>k+" : "+v).join("\n").slice(0,40000);
 }
 async function reviewTechniqueTitle(t,key,signal){
- const context=techniqueContextText(t),evidence=techniqueEvidenceText(t),pdfMedia=(t.media||[]).find(m=>(m.type||"").toLowerCase().includes("pdf")||/\\.pdf$/i.test(m.name||""));
- let parts=[{text:TITLE_REVIEW_PROMPT+"\\nFiche à examiner :\\n"+context+"\\nINFORMATIONS TECHNIQUES À EXPLOITER :\\n"+evidence+"\\nConsigne impérative : si la description ou les points techniques contiennent une action identifiable, donne un titre français. Ne réponds pas par une chaîne vide dans ce cas. Ne t'appuie jamais sur la vidéo."}],uploaded=null;
+ const context=techniqueContextText(t),evidence=techniqueEvidenceText(t);
+ const pdfMedia=(t.media||[]).find(m=>(m.type||"").toLowerCase().includes("pdf")||/\.pdf$/i.test(m.name||""));
+ let uploaded=null;
  try{
-  if(!evidence&&pdfMedia?.blob){
-   uploaded=await geminiUploadPdf(restoreFile(pdfMedia.blob),key,signal);
-   parts=[{text:TITLE_REVIEW_PROMPT+"\\nFiche actuelle : "+String(t.name||"(sans titre)")+"\\nLis le PDF et donne un titre français descriptif dès qu'un geste est identifiable. Ne t'appuie jamais sur la vidéo."},{fileData:{mimeType:"application/pdf",fileUri:uploaded.uri}}];
-  }else if(!evidence)return {suggested_title:"",title_type:"unknown",confidence:"low",reason:"Aucune information écrite exploitable."};
+  if(!evidence&&!pdfMedia?.blob)return {suggested_title:"",title_type:"unknown",confidence:"low",reason:"Aucune information écrite ni PDF exploitable."};
   async function askGemini(requestParts){
    let lastError;
    for(let attempt=0;attempt<4;attempt++){
@@ -357,16 +366,26 @@ async function reviewTechniqueTitle(t,key,signal){
    throw lastError||Error("Échec temporaire de Gemini");
   }
   const getTitle=r=>cleanTechniqueTitle(r?.suggested_title||r?.suggestedTitle||r?.title||r?.name||"");
-  let result=await askGemini(parts),title=getTitle(result);
   const current=String(t.name||"").trim();
-  const unusable=()=>!title||isLikelyEnglishTitle(title)||(isWeakSavedTitle(current)&&title.toLocaleLowerCase("fr-FR")===current.toLocaleLowerCase("fr-FR"));
-  if(unusable()&&evidence){
-   const fallbackPrompt="Tu es expert en arts martiaux. À partir du contenu ci-dessous, écris UN titre court en français qui nomme précisément l'action décrite. Cherche les verbes d'action, les saisies, les cibles, les déplacements, les contrôles et les enchaînements dans la DESCRIPTION et les POINTS TECHNIQUES. Transforme l'action en intitulé naturel, par exemple « Projection sur saisie de coup de pied circulaire », « Dégagement sur saisie de poignet », « Clé de poignet en contrôle debout ». Si le geste est identifiable, tu DOIS proposer un titre, même si son nom exact n'est jamais écrit. N'ajoute aucun détail absent. Réponds en JSON strict avec suggested_title, title_type, confidence, reason.\\n\\n"+evidence;
+  const unusable=title=>!title||isLikelyEnglishTitle(title)||(isWeakSavedTitle(current)&&title.toLocaleLowerCase("fr-FR")===current.toLocaleLowerCase("fr-FR"));
+  const textPrompt=TITLE_REVIEW_PROMPT+"\nFICHE À EXAMINER :\n"+context+"\nTOUTES LES INFORMATIONS TECHNIQUES RÉCUPÉRÉES :\n"+(evidence||"Aucun texte extrait.")+"\nConsigne : identifie le geste à partir de la description, des points techniques, des étapes, des objectifs et des consignes. Donne un titre français précis dès qu'une action est identifiable. Ne te limite pas au titre actuel et n'analyse jamais la vidéo.";
+  let result;
+  if(evidence)result=await askGemini([{text:textPrompt}]);
+  let title=getTitle(result);
+  if(unusable(title)&&pdfMedia?.blob){
+   uploaded=await geminiUploadPdf(restoreFile(pdfMedia.blob),key,signal);
+   const pdfPrompt="Tu es spécialiste des arts martiaux et rédacteur français. Lis attentivement le PDF joint et utilise aussi les informations déjà extraites de la fiche. Trouve le nom concret de l'exercice ou de la technique : action, saisie, cible, déplacement, contrôle ou enchaînement. Si un geste est identifiable, tu dois proposer un titre français descriptif de 3 à 8 mots. Exemple : « Projection sur saisie de coup de pied circulaire », « Clé de poignet sur saisie », « Dégagement sur saisie de poignet ». N'invente aucune précision. Réponds uniquement en JSON strict avec suggested_title, title_type, confidence, reason.\nTitre actuel : "+(current||"(vide)")+"\nInformations déjà récupérées :\n"+(evidence||"(aucune)")+"\nDescription de la fiche :\n"+context;
+   const fromPdf=await askGemini([{text:pdfPrompt},{fileData:{mimeType:"application/pdf",fileUri:uploaded.uri}}]);
+   const pdfTitle=getTitle(fromPdf);
+   if(pdfTitle&&!isLikelyEnglishTitle(pdfTitle)){result=fromPdf;title=pdfTitle;}
+  }
+  if(unusable(title)&&evidence){
+   const fallbackPrompt="À partir des informations ci-dessous, écris UN titre français simple et précis pour l'exercice. Repère les verbes d'action et transforme-les en intitulé. Même si le nom exact n'est pas écrit, formule une description fidèle du mouvement. N'écris jamais une réponse vide si une action est décrite. N'invente aucun détail. Réponds en JSON strict : suggested_title, title_type, confidence, reason.\n\n"+evidence+"\n\nContexte : "+context;
    const fallback=await askGemini([{text:fallbackPrompt}]);
    const fallbackTitle=getTitle(fallback);
    if(fallbackTitle&&!isLikelyEnglishTitle(fallbackTitle)){result=fallback;title=fallbackTitle;}
   }
-  return {...result,suggested_title:title};
+  return {...(result||{}),suggested_title:title||""};
  }finally{await geminiDeletePdf(uploaded,key);}
 }
 async function classifyTechniqueCategory(t,key,signal){
@@ -409,9 +428,9 @@ async function scanLibraryQuality(){
 
 const REPAIR_STATE_PREFIX="wukong-repair-job-v10-";
 const TITLE_REVIEW_STATE_PREFIX="wukong-repair-job-v12-";
-const TITLE_REVIEW_VERSION=10;
+const TITLE_REVIEW_VERSION=11;
 function repairStateKey(kind){return (kind==="titles"?TITLE_REVIEW_STATE_PREFIX:REPAIR_STATE_PREFIX)+kind;}
-function titleReviewFingerprint(t){return JSON.stringify([t.name,t.category,t.chinese,t.pinyin,t.description,t.steps,t.objectives,t.technicalCues,t.commonMistakes,t.equipment,(t.tags||[]).join("|"),t.pdfExtractedText,t.sourceDescriptorText,t.sourceDocumentTitle,(t.media||[]).map(m=>m.name||"").join("|")]);}
+function titleReviewFingerprint(t){return JSON.stringify([t.name,t.category,t.chinese,t.pinyin,t.description,t.steps,t.objectives,t.technicalCues,t.technicalPoints,t.pointsTechniques,t.technical_details,t.technicalDetails,t.instructions,t.etapes,t.commonMistakes,t.equipment,(t.tags||[]).join("|"),t.pdfExtractedText,t.sourceDescriptorText,t.sourceDocumentTitle,t.extractedText,t.pdfText,t.documentText,(t.media||[]).map(m=>(m.name||"")+"|"+(m.type||"")).join("|")]);}
 function needsTitleReview(t){const fingerprint=titleReviewFingerprint(t);if(t.titleReviewIgnoredFingerprint===fingerprint)return false;if(t.titleReviewFingerprint!==fingerprint)return true;const version=Number(t.titleReviewVersion||0);if(!version)return true;if(version<TITLE_REVIEW_VERSION)return isWeakSavedTitle(t.name);return false;}
 function markTitleReviewed(t){t.titleReviewVersion=TITLE_REVIEW_VERSION;t.titleReviewFingerprint=titleReviewFingerprint(t);t.titleReviewedAt=Date.now();}
 function isLikelyEnglishTitle(value){const words=String(value||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").match(/[a-z0-9]+/g)||[];if(!words.length)return false;const signals=new Set(["kick","kicks","punch","punches","throw","throws","takedown","claw","claws","palm","palms","fist","fists","boxing","kickboxing","wrestling","martial","arts","combat","offensive","defensive","counterattack","sword","staff","saber","sabre","spear","knife","knives","sweep","sweeps","stance","drill","workout","warmup","footwork","grappling","striking","sparring","lock","locks","hold","holds","guard","mount","escape","escapes","block","blocking","strike","strikes","grip","grips","joint","armbar","roundhouse","hook","jab","uppercut","elbow","knee","heel","fist","wrist","shoulder","hip","ankle","defense","defence","attack","attacks","counter","counters","movement","movements","posture","position","positions","technique","techniques","exercise","exercises","training","partner","beginner","intermediate","advanced","basic","basics","front","rear","side","back","reverse","spinning","jumping","straight","double","single","inside","outside","upper","lower","body","hand","hands","arm","arms","leg","legs","step","steps","form","forms","the","and","with","from","for","of","into","over","under","against","how","to"]);const hits=words.filter(w=>signals.has(w));const joined=words.join(" ");const phrases=/\b(front|roundhouse|side|back|hook|straight|spinning|jumping|reverse)\s+(kick|punch)\b|\b(wrist|arm|leg|shoulder|joint)\s+(lock|bar|hold)\b|\b(single|double)\s+leg\b|\b(warm\s?up|guard\s+pass|mount\s+escape|foot\s+work)\b/;return phrases.test(joined)||hits.some(w=>["kick","punch","throw","takedown","sweep","stance","drill","workout","footwork","grappling","striking","sparring","armbar","roundhouse","jab","uppercut","elbow","knee","defense","defence","attack","technique","techniques","exercise","exercises","training","beginner","intermediate","advanced","basics","blocking","counter"].includes(w))||hits.length>=2;}

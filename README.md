@@ -85,3 +85,11 @@
 - Deuxième génération ciblée si la première réponse est vide, anglaise ou simplement répétitive d'un titre faible.
 - Les fiches sans proposition restent éligibles à une nouvelle analyse au lieu d'être considérées comme définitivement traitées.
 - Cache PWA et version de contrôle renouvelés.
+
+
+## V10.11 — récupération renforcée des titres
+- Recherche élargie dans les champs techniques connus et les variantes de champs importés.
+- Si la première analyse textuelle ne trouve pas de titre fiable, Gemini examine aussi le PDF associé, même lorsqu'une description partielle existe déjà.
+- Une seconde tentative textuelle exploite ensuite les informations récupérées.
+- Les fiches sans proposition restent réexaminables ; les titres français déjà validés restent protégés.
+- Les médias et les données locales ne sont pas supprimés.
