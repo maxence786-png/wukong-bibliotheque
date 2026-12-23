@@ -1,3 +1,11 @@
+## V10.45 — Vue d’ensemble des parcours techniques
+- Nouvel écran « Parcours techniques » accessible depuis le menu principal.
+- Regroupe les fiches reliées et affiche les relations sous forme d’arborescence à partir des liens pédagogiques définis manuellement.
+- Affiche les compteurs de parcours, techniques et relations, avec une recherche par nom ou catégorie.
+- Chaque technique de l’arborescence ouvre sa fiche ; les liens et contenus locaux ne sont pas modifiés par l’affichage.
+- Correction du suivi de la fiche actuellement ouverte pour les actions sur les liens.
+- Version visible et cache PWA renouvelés en V10.45.
+
 ## V10.44 — Parcours pédagogique entre techniques
 - Chaque fiche peut être reliée manuellement à une technique fondamentale, à une application ou à une variante.
 - Les relations sont visibles dans les deux sens depuis les fiches concernées, avec un accès direct à chaque technique.
