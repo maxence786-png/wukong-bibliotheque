@@ -326,7 +326,7 @@ function evidenceValueText(value){
  if(Array.isArray(value))return value.map(evidenceValueText).filter(Boolean).join(" ; ");
  if(typeof value==="object"){
   if(value instanceof Blob)return "";
-  return Object.entries(value).map(([k,v])=>k+" : "+evidenceValueText(v)).filter(x=>!/:\\s*$/.test(x)).join(" ; ");
+  return Object.entries(value).map(([k,v])=>k+" : "+evidenceValueText(v)).filter(x=>!/:\s*$/.test(x)).join(" ; ");
  }
  return "";
 }
@@ -341,11 +341,11 @@ function techniqueEvidenceText(t){
  }).map(([k,v])=>[k,evidenceValueText(v)]);
  const all=[...priority.map(([k,v])=>[k,evidenceValueText(v)]),...extra];
  const seen=new Set();
- return all.filter(([k,v])=>v&&!seen.has(k+"|"+v)&&(seen.add(k+"|"+v),true)).map(([k,v])=>k+" : "+v).join("\\n").slice(0,40000);
+ return all.filter(([k,v])=>v&&!seen.has(k+"|"+v)&&(seen.add(k+"|"+v),true)).map(([k,v])=>k+" : "+v).join("\n").slice(0,40000);
 }
 async function reviewTechniqueTitle(t,key,signal){
  const context=techniqueContextText(t),evidence=techniqueEvidenceText(t);
- const pdfMedia=(t.media||[]).find(m=>(m.type||"").toLowerCase().includes("pdf")||/\\.pdf$/i.test(m.name||""));
+ const pdfMedia=(t.media||[]).find(m=>(m.type||"").toLowerCase().includes("pdf")||/\.pdf$/i.test(m.name||""));
  let uploaded=null;
  try{
   if(!evidence&&!pdfMedia?.blob)return {suggested_title:"",title_type:"unknown",confidence:"low",reason:"Aucune information écrite ni PDF exploitable."};
@@ -368,19 +368,19 @@ async function reviewTechniqueTitle(t,key,signal){
   const getTitle=r=>cleanTechniqueTitle(r?.suggested_title||r?.suggestedTitle||r?.title||r?.name||"");
   const current=String(t.name||"").trim();
   const unusable=title=>!title||isLikelyEnglishTitle(title)||(isWeakSavedTitle(current)&&title.toLocaleLowerCase("fr-FR")===current.toLocaleLowerCase("fr-FR"));
-  const textPrompt=TITLE_REVIEW_PROMPT+"\\nFICHE À EXAMINER :\\n"+context+"\\nTOUTES LES INFORMATIONS TECHNIQUES RÉCUPÉRÉES :\\n"+(evidence||"Aucun texte extrait.")+"\\nConsigne : identifie le geste à partir de la description, des points techniques, des étapes, des objectifs et des consignes. Donne un titre français précis dès qu'une action est identifiable. Ne te limite pas au titre actuel et n'analyse jamais la vidéo.";
+  const textPrompt=TITLE_REVIEW_PROMPT+"\nFICHE À EXAMINER :\n"+context+"\nTOUTES LES INFORMATIONS TECHNIQUES RÉCUPÉRÉES :\n"+(evidence||"Aucun texte extrait.")+"\nConsigne : identifie le geste à partir de la description, des points techniques, des étapes, des objectifs et des consignes. Donne un titre français précis dès qu'une action est identifiable. Ne te limite pas au titre actuel et n'analyse jamais la vidéo.";
   let result;
   if(evidence)result=await askGemini([{text:textPrompt}]);
   let title=getTitle(result);
   if(unusable(title)&&pdfMedia?.blob){
    uploaded=await geminiUploadPdf(restoreFile(pdfMedia.blob),key,signal);
-   const pdfPrompt="Tu es spécialiste des arts martiaux et rédacteur français. Lis attentivement le PDF joint et utilise aussi les informations déjà extraites de la fiche. Trouve le nom concret de l'exercice ou de la technique : action, saisie, cible, déplacement, contrôle ou enchaînement. Si un geste est identifiable, tu dois proposer un titre français descriptif de 3 à 8 mots. Exemple : « Projection sur saisie de coup de pied circulaire », « Clé de poignet sur saisie », « Dégagement sur saisie de poignet ». N'invente aucune précision. Réponds uniquement en JSON strict avec suggested_title, title_type, confidence, reason.\\nTitre actuel : "+(current||"(vide)")+"\\nInformations déjà récupérées :\\n"+(evidence||"(aucune)")+"\\nDescription de la fiche :\\n"+context;
+   const pdfPrompt="Tu es spécialiste des arts martiaux et rédacteur français. Lis attentivement le PDF joint et utilise aussi les informations déjà extraites de la fiche. Trouve le nom concret de l'exercice ou de la technique : action, saisie, cible, déplacement, contrôle ou enchaînement. Si un geste est identifiable, tu dois proposer un titre français descriptif de 3 à 8 mots. Exemple : « Projection sur saisie de coup de pied circulaire », « Clé de poignet sur saisie », « Dégagement sur saisie de poignet ». N'invente aucune précision. Réponds uniquement en JSON strict avec suggested_title, title_type, confidence, reason.\nTitre actuel : "+(current||"(vide)")+"\nInformations déjà récupérées :\n"+(evidence||"(aucune)")+"\nDescription de la fiche :\n"+context;
    const fromPdf=await askGemini([{text:pdfPrompt},{fileData:{mimeType:"application/pdf",fileUri:uploaded.uri}}]);
    const pdfTitle=getTitle(fromPdf);
    if(pdfTitle&&!isLikelyEnglishTitle(pdfTitle)){result=fromPdf;title=pdfTitle;}
   }
   if(unusable(title)&&evidence){
-   const fallbackPrompt="À partir des informations ci-dessous, écris UN titre français simple et précis pour l'exercice. Repère les verbes d'action et transforme-les en intitulé. Même si le nom exact n'est pas écrit, formule une description fidèle du mouvement. N'écris jamais une réponse vide si une action est décrite. N'invente aucun détail. Réponds en JSON strict : suggested_title, title_type, confidence, reason.\\n\\n"+evidence+"\\n\\nContexte : "+context;
+   const fallbackPrompt="À partir des informations ci-dessous, écris UN titre français simple et précis pour l'exercice. Repère les verbes d'action et transforme-les en intitulé. Même si le nom exact n'est pas écrit, formule une description fidèle du mouvement. N'écris jamais une réponse vide si une action est décrite. N'invente aucun détail. Réponds en JSON strict : suggested_title, title_type, confidence, reason.\n\n"+evidence+"\n\nContexte : "+context;
    const fallback=await askGemini([{text:fallbackPrompt}]);
    const fallbackTitle=getTitle(fallback);
    if(fallbackTitle&&!isLikelyEnglishTitle(fallbackTitle)){result=fallback;title=fallbackTitle;}
