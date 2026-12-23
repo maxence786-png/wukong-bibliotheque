@@ -383,11 +383,11 @@ async function renderLearningPaths(){
  const children=new Map();
  for(const e of edges){const key=String(e.target.id);if(!children.has(key))children.set(key,[]);children.get(key).push(e);}
  const relationName={foundation:"S’appuie sur ce fondamental",application:"Application",variant:"Variante"};
- const renderNode=(t,visited=new Set(),depth=0)=>{
+ const renderNode=(t,visited=new Set(),depth=0,incomingKind="")=>{
   const id=String(t.id);if(visited.has(id))return "";
   const nextVisited=new Set(visited);nextVisited.add(id);
   const descendants=(children.get(id)||[]).filter(e=>!nextVisited.has(String(e.source.id))).sort((a,b)=>(a.source.name||"").localeCompare(b.source.name||"","fr"));
-  return '<li class="path-node"><div class="path-node-card"><div class="path-node-main"><span class="path-depth">N'+(depth+1)+'</span><button type="button" class="path-node-open" data-open="'+escape(t)+'"><b>'+escapeHTML(t.name||"Technique sans titre")+'</b><small>'+escapeHTML(techniqueCategories(t).join(" · ")||"Catégorie à déterminer")+'</small></button><button type="button" class="path-edit-link" data-path-edit="'+escape(t)+'">Ouvrir la fiche ↗</button></div>'+(descendants.length?'<div class="path-relation-label">'+descendants.map(e=>'<span>'+escapeHTML(relationName[e.kind])+'</span>').join("")+'</div>':'')+'</div>'+(descendants.length?'<ul>'+descendants.map(e=>renderNode(e.source,nextVisited,depth+1)).join("")+'</ul>':'')+'</li>';
+  return '<li class="path-node"><div class="path-node-card"><div class="path-node-main"><span class="path-depth">N'+(depth+1)+'</span><button type="button" class="path-node-open" data-open="'+escape(t)+'"><b>'+escapeHTML(t.name||"Technique sans titre")+'</b><small>'+escapeHTML(techniqueCategories(t).join(" · ")||"Catégorie à déterminer")+'</small></button><button type="button" class="path-edit-link" data-open="'+escape(t)+'">Ouvrir la fiche ↗</button></div>'+(incomingKind?'<div class="path-relation-label"><span>'+escapeHTML(relationName[incomingKind])+'</span></div>':'')+'</div>'+(descendants.length?'<ul>'+descendants.map(e=>renderNode(e.source,nextVisited,depth+1,e.kind)).join("")+'</ul>':'')+'</li>';
  };
  host.innerHTML=matching.map((component,index)=>{
   const childIds=new Set(component.edges.map(e=>String(e.source.id)));
