@@ -1,3 +1,10 @@
+## V10.37 — navigation simplifiée et contrôle des classements
+- Dans Explorer la bibliothèque, la recherche et les filtres restent immédiatement visibles ; les actions de gestion groupée, IA, archivage et contrôle sont regroupées dans un panneau repliable « Outils de bibliothèque ».
+- Présentation plus compacte sur téléphone, avec filtres sur une ligne dédiée sous la recherche.
+- Le contrôle qualité repère désormais les catégories inconnues ou répétées dans les fiches et propose une vérification manuelle ou une amélioration IA fiche par fiche.
+- Aucun classement n’est modifié automatiquement ; les données et médias existants sont conservés.
+- Version visible et cache PWA V10.37.
+
 ## V10.36 — rapprochement guidé des médias vidéo / PDF
 - Le contrôle qualité permet de rechercher un média complémentaire dans les autres fiches locales.
 - Les candidats sont classés par proximité indicative du nom et catégorie, puis sélectionnés manuellement.
