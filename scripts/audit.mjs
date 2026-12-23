@@ -79,5 +79,14 @@ check("Sauvegarde et restauration en deux phases", () => {
   assert.match(app, /db\.transaction\(\[STORE,DOC_STORE\],"readwrite"\)/, "Restauration atomique multi-magasins absente");
   assert.match(app, /if\(!confirm\(message\)\)/, "Confirmation avant restauration absente");
 });
+check("File d'import remplacée uniquement après préparation réussie", () => {
+  const prep = app.slice(app.indexOf("async function prepareBatch()"), app.indexOf("async function restoreBatchQueue()"));
+  assert.ok(prep.indexOf("await saveJob(q)") < prep.lastIndexOf("for(const old of previous)await deleteJob(old.id)"), "L'ancienne file est supprimée avant la sauvegarde du nouveau lot");
+  assert.match(prep, /catch\(e\).*ancienne file a été conservée/s, "La restauration de l'ancienne file après erreur est absente");
+});
+check("Fiche importée et état de file enregistrés ensemble", () => {
+  assert.match(app, /async function commitImportedQueueItem\(q,technique=null\)/, "Commit fiche + file absent");
+  assert.match(app, /transaction\.objectStore\(JOB_STORE\)\.put\(next\)/, "État importé non écrit dans la transaction");
+});
 if (process.exitCode) process.exit(process.exitCode);
 console.log("\nAudit Wukong terminé.");
