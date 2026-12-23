@@ -388,17 +388,45 @@ async function reviewTechniqueTitle(t,key,signal){
   return {...(result||{}),suggested_title:title||""};
  }finally{await geminiDeletePdf(uploaded,key);}
 }
+const CATEGORY_REVIEW_PROMPT = "Tu es un expert en arts martiaux chinois et en pédagogie du kung-fu. Classe chaque fiche dans UNE SEULE des catégories autorisées, en fonction du geste réellement décrit et non de son titre seul. Catégories autorisées : " + CATEGORIES.map(c=>c[0]+" ("+c[1]+")").join("; ") + ". Règles : Projections pour balayages, fauchages, déséquilibres et chutes provoquées ; Clés articulaires pour clés de poignet, coude, épaule et autres articulations ; Taolu pour formes codifiées et enchaînements ; Fondamentaux pour postures, techniques isolées de poings/jambes/blocages de base ; Combat pour attaques, défenses, esquives et échanges ; Applications martiales pour exercices à deux, saisies, contrôles et mises en situation ; Armes traditionnelles pour techniques avec bâton, sabre, épée ou autre arme ; Préparation physique pour force, endurance et conditionnement ; Souplesse pour étirements ; Mobilité pour mobilité articulaire ; Échauffement pour activation et préparation ; Exercices techniques pour répétitions, coordination et apprentissage gestuel sans famille plus précise. Priorise la description, les étapes, les points techniques et les objectifs. N'utilise pas la catégorie actuelle comme seule justification. Réponds uniquement en JSON strict avec les champs category, confidence (high, medium ou low), reason. category doit être exactement le nom d'une catégorie autorisée, ou une chaîne vide uniquement si aucune information exploitable n'existe."; 
+function categoryReviewFingerprint(t){return JSON.stringify([t.name,t.chinese,t.pinyin,t.description,t.steps,t.objectives,t.technicalCues,t.technicalPoints,t.pointsTechniques,t.instructions,t.commonMistakes,t.equipment,(t.tags||[]).join("|"),t.pdfExtractedText,t.sourceDescriptorText,t.sourceDocumentTitle,(t.media||[]).filter(m=>(m.type||"").toLowerCase().includes("pdf")||/\.pdf$/i.test(m.name||"")).map(m=>m.name||"").join("|")]);}
+function needsCategoryReview(t){return t.categoryReviewFingerprint!==categoryReviewFingerprint(t);}
 async function classifyTechniqueCategory(t,key,signal){
  const context=techniqueContextText(t),evidence=techniqueEvidenceText(t),pdfMedia=(t.media||[]).find(m=>(m.type||"").toLowerCase().includes("pdf")||/\.pdf$/i.test(m.name||""));
- let parts=[{text:CATEGORY_REVIEW_PROMPT+"\nClasse cette fiche à partir des informations écrites disponibles :\n"+context+"\nInformations techniques :\n"+evidence+"\nUtilise en priorité la description, les étapes, les objectifs et les mots-clés. N'analyse pas la vidéo. Si les informations ne suffisent pas, renvoie une catégorie vide."}],uploaded=null;
+ let uploaded=null;
  try{
-  if(!evidence&&pdfMedia?.blob){
+  const parts=[{text:CATEGORY_REVIEW_PROMPT+"\\nFiche à classer :\\n"+context+"\\nInformations techniques :\\n"+(evidence||"Aucune information textuelle extraite.")+"\\nLa catégorie actuelle est un indice secondaire seulement. Vérifie la famille réelle du geste."}];
+  if(pdfMedia?.blob){
    uploaded=await geminiUploadPdf(restoreFile(pdfMedia.blob),key,signal);
-   parts=[{text:CATEGORY_REVIEW_PROMPT+"\nClasse le contenu du PDF joint. N'analyse pas la vidéo."},{fileData:{mimeType:"application/pdf",fileUri:uploaded.uri}}];
-  }else if(!evidence){return {skip:true,reason:"Aucune description, étape, information technique ou PDF disponible."};}
-  const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+getGeminiModel()+":generateContent?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:"application/json",temperature:0.1}}),signal});
-  const body=await response.json();if(!response.ok)throw Error("Gemini HTTP "+response.status+" : "+(body.error?.message||"requête refusée"));
-  return parseAIJson(aiText(body));
+   parts.push({fileData:{mimeType:"application/pdf",fileUri:uploaded.uri}});
+  }else if(!evidence){
+   return {category:"",confidence:"low",reason:"Aucune description, étape, information technique ou PDF disponible."};
+  }
+  async function ask(partsToSend){
+   let lastError;
+   for(let attempt=0;attempt<4;attempt++){
+    if(signal?.aborted)throw new DOMException("Analyse interrompue","AbortError");
+    try{
+     const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+getGeminiModel()+":generateContent?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:partsToSend}],generationConfig:{responseMimeType:"application/json",temperature:0.1}},signal});
+     const body=await response.json();
+     if(!response.ok){
+      const error=Error("Gemini HTTP "+response.status+" : "+(body.error?.message||"requête refusée"));
+      if(![429,500,502,503,504].includes(response.status))throw error;
+      lastError=error;
+     }else return parseAIJson(aiText(body));
+    }catch(error){if(error?.name==="AbortError"||signal?.aborted)throw error;lastError=error;if(!/HTTP (429|500|502|503|504)/.test(String(error.message||"")))throw error;}
+    if(attempt<3)await new Promise((resolve,reject)=>{const timer=setTimeout(resolve,1000*Math.pow(2,attempt));if(signal){const abort=()=>{clearTimeout(timer);reject(new DOMException("Analyse interrompue","AbortError"));};if(signal.aborted)abort();else signal.addEventListener("abort",abort,{once:true});}});
+   }
+   throw lastError||Error("Échec temporaire de Gemini");
+  }
+  let result=await ask(parts);
+  let category=String(result?.category||result?.suggested_category||result?.suggestedCategory||result?.categorie||"").trim();
+  if(!CATEGORIES.some(c=>c[0]===category)&&evidence){
+   const retryPrompt="Reclasse cette fiche. Tu dois choisir exactement une catégorie parmi : "+CATEGORIES.map(c=>c[0]).join(" ; ")+". Compare précisément les verbes d'action, les mouvements, les objectifs et le contexte. Ne réponds pas par une catégorie absente de la liste. JSON strict : category, confidence, reason.\\n\\n"+context+"\\n"+evidence;
+   result=await ask([{text:retryPrompt}]);
+   category=String(result?.category||result?.suggested_category||result?.suggestedCategory||result?.categorie||"").trim();
+  }
+  return {...result,category:CATEGORIES.some(c=>c[0]===category)?category:""};
  }finally{await geminiDeletePdf(uploaded,key);}
 }
 function showRepairProgress(el,label,current=0,total=0){
@@ -460,7 +488,7 @@ async function runRepairJob(kind){
   let state=getRepairState(kind),all=await allTech();
   if(!state)state={kind,pendingIds:[],doneIds:[],candidates:[],errors:[],skipped:[],running:false,paused:false,stopped:false,createdAt:Date.now(),cycle:1};
   if(!state.pendingIds?.length){
-   const eligible=kind==="titles"?all.filter(needsTitleReview):all.filter(t=>!CATEGORIES.some(c=>c[0]===String(t.category||"").trim()));
+   const eligible=kind==="titles"?all.filter(needsTitleReview):all.filter(needsCategoryReview);
    state.pendingIds=eligible.map(t=>t.id);state.doneIds=[];state.errors=[];state.skipped=[];state.cycle=(Number(state.cycle)||0)+1;
    if(kind==="titles"){
     const currentById=new Map(all.map(t=>[String(t.id),t]));
@@ -496,8 +524,9 @@ async function runRepairJob(kind){
      }
     }else{
      const category=String(result?.category||"").trim(),confidence=String(result?.confidence||"low").toLowerCase();
+     t.categoryReviewFingerprint=categoryReviewFingerprint(t);t.categoryReviewVersion=1;await saveTech(t);
      state.candidates=state.candidates.filter(c=>String(c.id)!==String(t.id));
-     state.candidates.push({id:t.id,name:String(t.name||"Fiche sans titre"),current:String(t.category||"À déterminer"),category:CATEGORIES.some(c=>c[0]===category)?category:"",confidence,reason:String(result?.reason||"Aucune justification fournie.").slice(0,260),selected:CATEGORIES.some(c=>c[0]===category)&&confidence==="high",ignored:false,applied:false});
+     if(category&&category!==String(t.category||"").trim())state.candidates.push({id:t.id,name:String(t.name||"Fiche sans titre"),current:String(t.category||"À déterminer"),category:CATEGORIES.some(c=>c[0]===category)?category:"",confidence,reason:String(result?.reason||"Aucune justification fournie.").slice(0,260),selected:CATEGORIES.some(c=>c[0]===category)&&confidence==="high",ignored:false,applied:false});
     }
    }catch(e){if(e?.name==="AbortError"||controller.signal.aborted){interrupted=true;if(!state.pendingIds.some(x=>String(x)===String(id)))state.pendingIds.unshift(id);}else{state.errors.push({id,name:String(t.name||"Fiche"),reason:String(e.message||e)});}}
    finally{if(repairControllers[kind]===controller)repairControllers[kind]=null;}
@@ -519,6 +548,10 @@ async function resetRepairJob(kind){
  if(kind==="titles"&&state?.candidates?.length){
   const all=await allTech();
   for(const c of state.candidates){if(c.applied||c.ignored)continue;const t=all.find(x=>String(x.id)===String(c.id));if(t){t.titleReviewVersion=0;t.titleReviewFingerprint="";await saveTech(t);}}
+ }
+ if(kind==="categories"){
+  const all=await allTech();
+  for(const t of all){delete t.categoryReviewFingerprint;delete t.categoryReviewVersion;await saveTech(t);}
  }
  localStorage.removeItem(repairStateKey(kind));const el=repairElements(kind);el.list.innerHTML="";el.progress.textContent="Liste réinitialisée. Les fiches déjà validées ou ignorées restent exclues.";el.apply.disabled=true;el.start.disabled=false;el.start.textContent="Analyser les nouvelles fiches";
 }
