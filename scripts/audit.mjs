@@ -98,6 +98,13 @@ check("Délais et reprises des appels Gemini", () => {
   assert.match(app, /async function analyzePdfWithGemini\(file,key,signal\)/, "Analyse PDF avec interruption absente");
   assert.match(app, /async function geminiDeletePdf\(file,key\)/, "Nettoyage des fichiers PDF temporaires absent");
 });
+check("Diagnostic de stockage non destructif", () => {
+  assert.match(app, /async function renderStorage\(\)[\s\S]*navigator\.storage\?\.estimate/, "Estimation du stockage absente");
+  assert.match(app, /navigator\.storage\?\.persisted/, "État de conservation persistante absent");
+  assert.match(app, /missingMedia/, "Détection des médias manquants absente");
+  assert.match(html, /id="storageHealth"/, "Zone de diagnostic absente");
+  assert.match(html, /id="refreshStorageBtn"/, "Bouton d'actualisation absent");
+});
 check("Navigation vers des vues existantes", () => {
   const ids = new Set([...html.matchAll(/\bid=["']([^"']+)["']/g)].map((match) => match[1]));
   const views = [...html.matchAll(/data-view=["']([^"']+)["']/g)].map((match) => match[1]);
