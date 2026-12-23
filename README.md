@@ -358,3 +358,9 @@
 - Ajout de délais d'attente réseau configurés pour les vérifications de clé, les générations IA, l'envoi et le suivi des PDF ainsi que leur suppression temporaire.
 - L'analyse PDF manuelle reprend automatiquement les erreurs temporaires (429, 5xx et délais dépassés) avec une attente progressive.
 - Les interruptions demandées restent distinctes des délais dépassés ; le nettoyage des fichiers PDF temporaires reste exécuté en fin d'analyse.
+
+
+## V10.53 — Navigation et contrôles d'interface
+- La navigation vérifie qu'une vue cible existe avant de modifier l'état de l'interface ; un lien obsolète affiche un message au lieu de provoquer une erreur JavaScript.
+- Ajout de contrôles automatiques vérifiant les destinations de tous les liens de navigation et le typage explicite des boutons à l'intérieur des formulaires.
+- Aucun changement des fiches ou médias.
