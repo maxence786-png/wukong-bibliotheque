@@ -531,18 +531,53 @@ async function runRepairJob(kind){
 function requestRepairPause(kind){const state=getRepairState(kind);if(!state?.running)return;state.pauseRequested=true;putRepairState(kind,state);repairControllers[kind]?.abort();const el=repairElements(kind);el.pause.disabled=true;el.pause.textContent="Mise en pause…";el.progress.textContent="Pause immédiate : la requête en cours est interrompue et la fiche reste en attente pour la reprise.";}
 function requestRepairStop(kind){const state=getRepairState(kind);if(!state?.running)return;state.stopped=true;state.pauseRequested=false;putRepairState(kind,state);repairControllers[kind]?.abort();repairElements(kind).progress.textContent="Arrêt immédiat : la requête en cours est interrompue, les résultats déjà obtenus sont conservés.";}
 async function resetRepairJob(kind){
- if(repairRuntime[kind])return;
+ const el=repairElements(kind);
+ if(repairRuntime[kind]){
+  el.progress.textContent="Impossible de réinitialiser pendant une analyse. Mets d’abord l’analyse en pause ou arrête-la.";
+  return;
+ }
+ if(kind==="categories"){
+  if(!confirm("Réinitialiser le classement automatique des catégories ? Toutes les fiches seront proposées à une nouvelle analyse. Les fiches, médias et catégories actuelles seront conservés."))return;
+  el.reset.disabled=true;
+  el.progress.textContent="Réinitialisation du classement en cours…";
+  try{
+   const all=await allTech();
+   let resetCount=0;
+   for(const t of all){
+    delete t.categoryReviewFingerprint;
+    delete t.categoryReviewVersion;
+    delete t.categoryReviewIgnoredFingerprint;
+    await saveTech(t);
+    resetCount++;
+   }
+   const freshState={kind:"categories",pendingIds:[],doneIds:[],candidates:[],errors:[],skipped:[],running:false,paused:false,stopped:false,pauseRequested:false,createdAt:Date.now(),cycle:0};
+   putRepairState(kind,freshState);
+   renderRepairJob(kind,freshState);
+   el.progress.textContent=resetCount+" fiche(s) réinitialisée(s). Appuie sur « Analyser à nouveau » pour relancer le classement complet.";
+   el.start.disabled=false;
+   el.start.textContent="Analyser à nouveau";
+   el.apply.disabled=true;
+   toast("Classement réinitialisé : "+resetCount+" fiche(s) prêtes à être réanalysées.");
+  }catch(error){
+   el.progress.textContent="Échec de la réinitialisation : "+String(error?.message||error)+". Aucune fiche n’a été supprimée ; réessaie.";
+   toast("La réinitialisation du classement a échoué.");
+  }finally{
+   el.reset.disabled=false;
+  }
+  return;
+ }
  const state=getRepairState(kind);
- if(!confirm("Réinitialiser la liste de vérification ? Les titres déjà validés ou ignorés resteront mémorisés."))return;
+ if(!confirm("Réinitialiser la liste de vérification des titres ? Les titres déjà validés ou ignorés resteront mémorisés."))return;
  if(kind==="titles"&&state?.candidates?.length){
   const all=await allTech();
   for(const c of state.candidates){if(c.applied||c.ignored)continue;const t=all.find(x=>String(x.id)===String(c.id));if(t){t.titleReviewVersion=0;t.titleReviewFingerprint="";await saveTech(t);}}
  }
- if(kind==="categories"){
-  const all=await allTech();
-  for(const t of all){delete t.categoryReviewFingerprint;delete t.categoryReviewVersion;await saveTech(t);}
- }
- localStorage.removeItem(repairStateKey(kind));const el=repairElements(kind);el.list.innerHTML="";el.progress.textContent="Liste réinitialisée. Les fiches déjà validées ou ignorées restent exclues.";el.apply.disabled=true;el.start.disabled=false;el.start.textContent="Analyser les nouvelles fiches";
+ localStorage.removeItem(repairStateKey(kind));
+ el.list.innerHTML="";
+ el.progress.textContent="Liste réinitialisée. Les fiches déjà validées ou ignorées restent exclues.";
+ el.apply.disabled=true;
+ el.start.disabled=false;
+ el.start.textContent="Analyser les nouvelles fiches";
 }
 function persistRepairEdit(kind,e){
  const state=getRepairState(kind);if(!state)return;const target=e.target;
