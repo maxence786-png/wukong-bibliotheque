@@ -1,4 +1,4 @@
-# Wukong — Bibliothèque technique (V10.8.1)
+# Wukong — Bibliothèque technique (V10.9)
 
 ## Import vidéo + fiche PDF déjà analysée
 - Les vidéos et PDF sont associés automatiquement par chemin ou nom exact.
@@ -51,10 +51,10 @@
 - Le retour depuis la fiche ramène directement au contrôle des titres.
 - Les titres anglais doivent être traduits simplement et fidèlement en français, sans ajout de précision ni reformulation descriptive.
 - Les titres français corrects sont conservés.
-- Version visible et cache PWA renouvelés en V10.8.1.
+- Version visible et cache PWA renouvelés en V10.9.
 
 
-## V10.8.1 — contrôle des titres simplifié et persistant
+## V10.9 — contrôle des titres simplifié et persistant
 - Les fiches examinées sont mémorisées individuellement avec une empreinte de leur titre et de leurs informations techniques.
 - Les titres validés ou ignorés ne réapparaissent plus dans les contrôles suivants tant que la fiche n'a pas changé.
 - Une modification du titre ou des informations techniques rend uniquement cette fiche à nouveau vérifiable.
@@ -62,8 +62,16 @@
 - Les propositions françaises suffisamment fiables sont présélectionnées ; la sélection globale ignore les propositions vides ou anglaises.
 - L'écran ne conserve que l'essentiel : titre actuel, proposition, validation, ouverture de la fiche et possibilité d'ignorer.
 - La réinitialisation de la liste conserve les validations et exclusions déjà mémorisées.
-- Version visible et cache PWA renouvelés en V10.8.1.
+- Version visible et cache PWA renouvelés en V10.9.
 
 
-## V10.8.1 — libellé de relance clarifié
+## V10.9 — libellé de relance clarifié
 - Après une analyse terminée, le bouton indique toujours « Analyser les nouvelles fiches » : il ne suggère plus à tort de relancer toute la bibliothèque.
+
+
+## V10.9 — recherche de titre à partir du contenu technique
+- La recherche de titre exploite en priorité la description, les points techniques, le déroulement, les objectifs et les corrections.
+- Si la première proposition est vide, une seconde demande ciblée cherche un titre descriptif dans ces champs.
+- Les requêtes Gemini sujettes aux limitations temporaires (429/5xx) sont réessayées avec un délai progressif.
+- Aucun titre n'est inventé si les informations ne permettent pas d'identifier le geste.
+- Version de relecture et cache PWA renouvelés en V10.9.
