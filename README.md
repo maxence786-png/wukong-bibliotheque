@@ -1,4 +1,17 @@
-## V10.46 — Créateur visuel de parcours pédagogiques\n- Création d’un parcours nommé, sélection de techniques et organisation de leur ordre avec des commandes simples.\n- Modification et suppression d’un parcours sans supprimer les fiches ni leurs médias.\n- Les parcours personnalisés sont enregistrés dans les fiches locales ; les relations fondamentales/applications/variantes existantes restent inchangées.\n- Cache PWA et version visible renouvelés en V10.46.\n\n## V10.45 — Vue d’ensemble des parcours techniques
+## V10.47 — Niveaux, objectifs par étape et duplication des parcours
+- Chaque parcours peut être classé Débutant, Intermédiaire ou Avancé.
+- Chaque technique du parcours peut recevoir un objectif pédagogique précis.
+- Les parcours existants peuvent être dupliqués pour créer une variante sans modifier l’original.
+- Les parcours affichent désormais leur niveau et les objectifs renseignés.
+- Les métadonnées sont enregistrées dans les fiches locales ; aucun média ni contenu technique existant n’est supprimé.
+
+## V10.46 — Créateur visuel de parcours pédagogiques
+- Création d’un parcours nommé, sélection de techniques et organisation de leur ordre avec des commandes simples.
+- Modification et suppression d’un parcours sans supprimer les fiches ni leurs médias.
+- Les parcours personnalisés sont enregistrés dans les fiches locales ; les relations fondamentales/applications/variantes existantes restent inchangées.
+- Cache PWA et version visible renouvelés en V10.46.
+
+## V10.45 — Vue d’ensemble des parcours techniques
 - Nouvel écran « Parcours techniques » accessible depuis le menu principal.
 - Regroupe les fiches reliées et affiche les relations sous forme d’arborescence à partir des liens pédagogiques définis manuellement.
 - Affiche les compteurs de parcours, techniques et relations, avec une recherche par nom ou catégorie.
