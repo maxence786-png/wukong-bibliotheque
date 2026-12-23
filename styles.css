@@ -245,3 +245,14 @@
 .library-quality-results h4{margin:14px 0 7px;font-size:13px}
 .quality-scan-row{display:flex;flex-direction:column;gap:4px;padding:9px 0;border-top:1px solid var(--line,#e7e8eb)}
 .quality-scan-row .text-btn{align-self:flex-start;padding:4px 0}
+
+
+/* V10.23 — propositions d'amélioration IA vérifiables */
+.quality-suggestion-card{margin:12px 0;padding:13px;border:1px solid var(--line,#d8dce3);border-radius:12px;background:var(--surface,#fff)}
+.quality-suggestion-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.quality-field-choice{display:flex;align-items:flex-start;gap:9px;padding:9px 0;border-top:1px solid var(--line,#e7e8eb);cursor:pointer}
+.quality-field-choice input{width:18px;height:18px;flex:0 0 auto;margin-top:2px;accent-color:var(--accent,#3757a6)}
+.quality-field-choice span{display:flex;flex-direction:column;gap:4px;min-width:0}
+.quality-field-choice small,.quality-reason{font-size:12px;line-height:1.45;color:var(--muted,#687080);overflow-wrap:anywhere}
+.quality-field-choice .quality-proposed{color:var(--text,#252a33);font-weight:600}
+.quality-reason{display:block;margin-top:9px}
