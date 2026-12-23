@@ -376,7 +376,9 @@ async function renderPathEditor(){
 async function saveLearningPath(){const name=$("#pathNameInput")?.value.trim()||"";if(!name){toast("Donne un nom au parcours.");return;}if(pathDraft.length<2){toast("Ajoute au moins deux techniques.");return;}const all=await allTech(),id=pathEditingId||("path-"+crypto.randomUUID());for(const t of all){const before=Array.isArray(t.learningPathMemberships)?t.learningPathMemberships:[],after=before.filter(p=>p.id!==id),order=pathDraft.indexOf(String(t.id));if(order>=0)after.push({id,name,order});if(order>=0||after.length!==before.length){t.learningPathMemberships=after;await saveTech(t);}}pathDraft=[];pathEditingId="";toast("Parcours enregistré.");await renderPathEditor();await renderLearningPaths();}
 async function editLearningPath(id){const all=await allTech(),members=all.flatMap(t=>(t.learningPathMemberships||[]).filter(p=>p.id===id).map(p=>({id:String(t.id),order:p.order,name:p.name}))).sort((a,b)=>a.order-b.order);pathEditingId=id;pathDraft=members.map(x=>x.id);await renderPathEditor();$("#pathNameInput").value=members[0]?.name||"";}
 async function deleteLearningPath(id){if(!confirm("Supprimer ce parcours ? Les fiches seront conservées."))return;const all=await allTech();for(const t of all){const before=t.learningPathMemberships||[],after=before.filter(p=>p.id!==id);if(after.length!==before.length){t.learningPathMemberships=after;await saveTech(t);}}if(pathEditingId===id){pathEditingId="";pathDraft=[];}toast("Parcours supprimé.");await renderPathEditor();await renderLearningPaths();}
-\nasync function renderLearningPaths(){\n await renderPathEditor();
+
+async function renderLearningPaths(){
+ await renderPathEditor();
  const host=$("#learningPathsOverview"),summary=$("#pathOverviewSummary");if(!host||!summary)return;
  const all=(await allTech()).filter(t=>!t.archivedAt),byId=new Map(all.map(t=>[String(t.id),t]));
  const edges=[];
