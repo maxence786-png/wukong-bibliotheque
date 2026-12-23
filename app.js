@@ -407,7 +407,7 @@ async function classifyTechniqueCategory(t,key,signal){
    for(let attempt=0;attempt<4;attempt++){
     if(signal?.aborted)throw new DOMException("Analyse interrompue","AbortError");
     try{
-     const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+getGeminiModel()+":generateContent?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:partsToSend}],generationConfig:{responseMimeType:"application/json",temperature:0.1}},signal});
+     const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+getGeminiModel()+":generateContent?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:partsToSend}],generationConfig:{responseMimeType:"application/json",temperature:0.1}}),signal});
      const body=await response.json();
      if(!response.ok){
       const error=Error("Gemini HTTP "+response.status+" : "+(body.error?.message||"requête refusée"));
