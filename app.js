@@ -330,7 +330,7 @@ async function editTechnique(id){
 }
 async function mountPdfViewer(host,blob,title="Document PDF"){
  if(!host||!blob)return;
- const fallback='<div class="pdf-reader-error">Le lecteur PDF intégré n’est pas disponible. <a class="detail-file-link" target="_blank" rel="noopener" href="'+URL.createObjectURL(blob)+'">Ouvrir le PDF séparément</a></div>';
+ const fallback='<div class="pdf-reader-error"><b>Lecture intégrée indisponible</b><p>'+escapeHTML(title)+' · '+formatBytes(blob.size)+'</p><p>Le fichier original est conservé. Tu peux l’ouvrir dans un lecteur PDF externe.</p><a class="detail-file-link" target="_blank" rel="noopener" href="'+URL.createObjectURL(blob)+'">Ouvrir le PDF séparément</a></div>';
  if(!window.pdfjsLib){host.innerHTML=fallback;return;}
  try{
   window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
