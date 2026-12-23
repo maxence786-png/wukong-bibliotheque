@@ -1,10 +1,10 @@
-## V10.39 — audit intelligent des classements
+## V10.40 — audit intelligent des classements
 - Gemini compare les catégories déjà présentes au contenu technique réel de chaque fiche.
 - Les fiches signalées comme potentiellement mal classées ou incomplètes apparaissent dans le contrôle avec un niveau de priorité, la confiance et une explication courte.
 - La proposition correspond à un classement final recommandé ; les catégories ne sont jamais modifiées sans validation explicite.
 - Les fiches validées en V10.38 ou avant sont réexaminées une fois avec cette nouvelle logique ; les contrôles suivants ne retraitent pas une fiche inchangée.
 - L’analyse conserve les catégories multiples et les fiches sans source exploitable restent non modifiées.
-- Version visible et cache PWA renouvelés en V10.39.
+- Version visible et cache PWA renouvelés en V10.40.
 
 ## V10.38 — sélection groupée des classements IA
 - Dans le contrôle des catégories, ajout de « Tout sélectionner » pour cocher en un geste toutes les propositions valides, y compris les propositions de confiance moyenne ou faible déjà disponibles.
@@ -267,3 +267,10 @@
 - Le nombre de catégories sélectionnées est indiqué pour chaque exercice.
 - Aucun changement des fiches ni des classements déjà enregistrés ; seule la présentation est simplifiée.
 - Cache PWA renouvelé en V10.14.
+
+
+## V10.40 — Contrôle de complétude des fiches
+- Le contrôle qualité repère aussi les titres génériques, les champs contenant uniquement un texte indicatif et les descriptions/étapes/objectifs/points techniques trop courts.
+- Les champs signalés sont présentés individuellement pour guider la correction. Les propositions IA existantes restent soumises à validation champ par champ.
+- Fiabilisation de la seconde tentative de catégorisation : elle redemande les indicateurs de classement incohérent et normalise les booléens reçus. Une fiche sans aucun élément exploitable reste à examiner plutôt que d’être considérée comme correctement classée.
+- Aucun contenu ni média n’est modifié automatiquement.
