@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import { readFileSync, existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const read = (file) => readFileSync(resolve(root, file), "utf8");
+const app = read("app.js");
+const html = read("index.html");
+const sw = read("sw.js");
+const manifest = JSON.parse(read("manifest.webmanifest"));
+
+function check(label, fn) {
+  try { fn(); console.log("✓ " + label); }
+  catch (error) { console.error("✗ " + label + ": " + error.message); process.exitCode = 1; }
+}
+
+check("Syntaxe app.js", () => {
+  const result = spawnSync(process.execPath, ["--check", resolve(root, "app.js")], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+});
+check("Syntaxe sw.js", () => {
+  const result = spawnSync(process.execPath, ["--check", resolve(root, "sw.js")], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+});
+check("Identifiants HTML uniques", () => {
+  const ids = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map((match) => match[1]);
+  assert.ok(ids.length > 0, "Aucun identifiant HTML trouvé");
+  assert.equal(new Set(ids).size, ids.length, "Des identifiants HTML sont dupliqués");
+});
+check("Sélecteurs DOM statiques présents", () => {
+  const ids = new Set([...html.matchAll(/\bid=["']([^"']+)["']/g)].map((match) => match[1]));
+  const selectors = [...app.matchAll(/document\.querySelector\(["']#([A-Za-z][\w-]*)["']\)/g)].map((match) => match[1]);
+  const missing = [...new Set(selectors.filter((id) => !ids.has(id)))];
+  assert.deepEqual(missing, [], "Sélecteurs statiques absents du HTML : " + missing.join(", "));
+});
+check("Version visible et cache PWA cohérents", () => {
+  const versions = [...html.matchAll(/version (10\.\d+(?:\.\d+)?)/g)].map((match) => match[1]);
+  assert.ok(versions.length >= 3, "Les références de version visibles sont introuvables");
+  assert.equal(new Set(versions).size, 1, "Plusieurs versions visibles différentes : " + [...new Set(versions)].join(", "));
+  const cache = sw.match(/const CACHE="wukong-shell-v(10-\d+(?:-\d+)?)"/)?.[1];
+  assert.ok(cache, "Version du cache introuvable");
+  assert.equal(cache.replaceAll("-", "."), versions[0], "La version du cache ne correspond pas à l'interface");
+});
+check("Ressources du service worker présentes", () => {
+  const match = sw.match(/const ASSETS=\[([^\]]+)\]/);
+  assert.ok(match, "Liste ASSETS introuvable");
+  const assets = [...match[1].matchAll(/["']([^"']+)["']/g)].map((item) => item[1]);
+  assert.ok(assets.length >= 4, "Liste de ressources trop courte");
+  for (const asset of assets) assert.ok(existsSync(resolve(root, asset.replace(/^\.\//, ""))), "Ressource absente : " + asset);
+});
+check("Manifest PWA cohérent", () => {
+  assert.equal(manifest.display, "standalone");
+  assert.ok(manifest.start_url && manifest.scope);
+  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length > 0);
+  for (const icon of manifest.icons) assert.ok(existsSync(resolve(root, icon.src)), "Icône absente : " + icon.src);
+});
+check("Protection des données IndexedDB", () => {
+  assert.match(app, /indexedDB\.open\(["']wukong-local-v1["'],\s*3\)/, "Base ou version IndexedDB inattendue");
+  assert.match(app, /createObjectStore\(["']techniques["']/, "Magasin des techniques absent");
+  assert.match(app, /createObjectStore\(["']documents["']/, "Magasin des documents absent");
+  assert.match(app, /createObjectStore\(["']importJobs["']/, "Magasin des imports absent");
+  assert.doesNotMatch(app, /indexedDB\.deleteDatabase\s*\(/, "Suppression globale de la base détectée");
+  assert.doesNotMatch(app, /objectStore\(["'][^"']+["']\)\.clear\s*\(/, "Effacement global d'un magasin détecté");
+});
+if (process.exitCode) process.exit(process.exitCode);
+console.log("\nAudit Wukong terminé.");
