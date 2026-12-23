@@ -69,9 +69,11 @@
 - Après une analyse terminée, le bouton indique toujours « Analyser les nouvelles fiches » : il ne suggère plus à tort de relancer toute la bibliothèque.
 
 
-## V10.9 — recherche de titre à partir du contenu technique
+## V10.9.1 — recherche de titre à partir du contenu technique
 - La recherche de titre exploite en priorité la description, les points techniques, le déroulement, les objectifs et les corrections.
 - Si la première proposition est vide, une seconde demande ciblée cherche un titre descriptif dans ces champs.
 - Les requêtes Gemini sujettes aux limitations temporaires (429/5xx) sont réessayées avec un délai progressif.
 - Aucun titre n'est inventé si les informations ne permettent pas d'identifier le geste.
 - Version de relecture et cache PWA renouvelés en V10.9.
+
+- Les erreurs précédentes d'une fiche sont automatiquement retirées dès qu'une nouvelle tentative aboutit, afin que le compteur reflète les échecs encore non résolus.
