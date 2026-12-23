@@ -345,3 +345,10 @@
 - Validation intégrale du JSON et des données médias avant toute écriture ; les fichiers mal formés sont refusés.
 - Confirmation récapitulative avant restauration et import atomique des fiches et documents dans une transaction IndexedDB multi-magasins.
 - Les doublons sont ignorés ; les fiches et documents existants ne sont jamais remplacés.
+
+
+## V10.51 — Fiabilisation des imports en lot
+- L'ancienne file temporaire n'est supprimée qu'après la préparation et l'enregistrement complet du nouveau lot ; une annulation, un manque d'espace ou une erreur de lecture conserve l'ancienne file.
+- Les nouveaux éléments temporaires sont nettoyés si la préparation échoue.
+- L'enregistrement d'une fiche importée et le passage de son élément de file à « importé » sont effectués dans une même transaction IndexedDB.
+- Une erreur d'automatisation IA après l'enregistrement ne présente plus la fiche comme perdue : elle reste enregistrée et l'analyse pourra être reprise dans Contrôle.
