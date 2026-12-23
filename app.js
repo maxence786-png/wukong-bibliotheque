@@ -160,7 +160,7 @@ const MERGEABLE_FIELDS=[
  ["description","Description"],["steps","Étapes techniques"],["objectives","Objectifs"],
  ["technicalCues","Points techniques"],["commonMistakes","Erreurs fréquentes"],["equipment","Matériel"],
  ["chinese","Nom chinois"],["pinyin","Pinyin"],["sourceUrl","Lien source"],
- ["sourceFederation","Fédération"],["sourceGrade","Grade"],["sourceDocument","Document source"]
+ ["sourceFederation","Fédération"],["sourceGrade","Grade"],["sourceDocument","Document source"],["tags","Mots-clés"]
 ];
 async function openMergeReview(targetId,sourceId){
  const all=await allTech(),target=all.find(t=>String(t.id)===String(targetId)),source=all.find(t=>String(t.id)===String(sourceId));
