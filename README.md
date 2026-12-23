@@ -1,3 +1,10 @@
+## V10.33 — Rapprochement et nettoyage sécurisé des médias
+- Dans la comparaison de deux fiches, chaque média nouveau peut être copié vers la fiche de référence.
+- Par défaut, la copie conserve le média original dans la fiche source.
+- Une option distincte permet de demander le retrait du média source après copie ; elle est décochée par défaut et déclenche une confirmation explicite avant toute modification.
+- La fiche source elle-même est toujours conservée. Les champs textuels, titres et catégories existants ne sont pas remplacés.
+- Version visible et cache PWA renouvelés en V10.33.
+
 ## V10.32 — Audit global des médias vidéo et PDF
 - Le contrôle qualité recherche les PDF identiques entre fiches grâce à leur empreinte SHA-256 lorsque le navigateur le permet.
 - Les vidéos sont comparées par nom normalisé et taille ; ces correspondances restent indicatives et doivent être vérifiées.
