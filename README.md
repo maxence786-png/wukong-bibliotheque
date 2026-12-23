@@ -1,4 +1,4 @@
-# Wukong — Bibliothèque technique (V10.3)
+# Wukong — Bibliothèque technique (V10.4)
 
 ## Import vidéo + fiche PDF déjà analysée
 - Les vidéos et PDF sont associés automatiquement par chemin ou nom exact.
