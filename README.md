@@ -1,4 +1,4 @@
-# Wukong — Bibliothèque technique (V7.5)
+# Wukong — Bibliothèque technique (V10.1)
 
 ## Import vidéo + fiche PDF déjà analysée
 - Les vidéos et PDF sont associés automatiquement par chemin ou nom exact.
@@ -14,3 +14,8 @@
 - Le complément Gemini transmet le PDF à Google et peut entraîner des coûts.
 - La clé Gemini saisie dans le navigateur reste accessible au code exécuté sur cet appareil.
 - Commencer par 5 à 10 paires avant les gros lots ; le stockage mobile peut limiter le volume.
+
+## V10.1 — version visible et actualisation PWA
+- Harmonisation des numéros de version affichés dans l'application et dans cette documentation.
+- Cache PWA renouvelé (V10.1) pour forcer le chargement des fichiers actualisés.
+- Aucune modification ni suppression de la bibliothèque locale.
