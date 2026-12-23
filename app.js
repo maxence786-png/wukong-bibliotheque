@@ -459,7 +459,7 @@ function matchingFile(video,files){
   const tokens=batchNameTokens(file),common=[...sourceTokens].filter(token=>tokens.has(token)).length;
   const dice=2*common/Math.max(1,sourceTokens.size+tokens.size);
   const folder=sourceFolder&&sourceFolder===batchFolderKey(file);
-  return {file,score:Math.min(1,dice+(folder?.12:0)),dice,folder};
+  return {file,score:Math.min(1,dice+(folder ? 0.12 : 0)),dice,folder};
  }).filter(x=>x.dice>=.72).sort((a,b)=>b.score-a.score);
  if(!ranked.length)return {file:null,method:"aucune correspondance fiable"};
  const best=ranked[0],second=ranked[1];
