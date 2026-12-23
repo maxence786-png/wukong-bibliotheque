@@ -30,16 +30,85 @@ async function setupDocumentOptions(){const docs=await allDocs();const select=$(
 function techniqueCategories(t){const values=Array.isArray(t.categories)?t.categories:[];return [...new Set([t.category,...values].filter(x=>CATEGORIES.some(c=>c[0]===x)))];}
 function card(t){const cats=techniqueCategories(t);const thumb=t.media?.find(m=>m.type.startsWith("image/"));const bg=thumb?`style="background-image:url('${URL.createObjectURL(thumb.blob)}')"`:"";return `<article class="tech-card" data-open="${t.id}"><div class="tech-thumb ${thumb?"photo":""}" ${bg}>${thumb?"":(CATEGORIES.find(c=>c[0]===cats[0])?.[2]||"武")}<span class="kind">${t.media?.length?`${t.media.length} média(s)`:"Fiche technique"}</span></div><div class="tech-info"><h3>${escapeHTML(t.name)}</h3><p>${escapeHTML(cats.join(" · ")||"À déterminer")} · ${escapeHTML(t.chinese||t.pinyin||"Nom chinois à compléter")}</p><div class="tech-meta"><span class="difficulty">${escapeHTML(t.difficulty)}</span><button class="fav-btn ${t.favorite?"on":""}" data-fav="${t.id}" aria-label="Favori">${t.favorite?"★":"☆"}</button></div></div></article>`;}
 async function renderHome(){const items=(await allTech()).filter(t=>!t.archivedAt);$("#recentGrid").innerHTML=items.length?items.slice(0,3).map(card).join(""):'<div class="empty"><b>La bibliothèque commence ici.</b>Ajoute ta première technique pour créer le répertoire Wukong.</div>';$("#categoryCount").textContent=`${CATEGORIES.length} catégories`;}
-function normalizeSearchText(value){return String(value||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[’'\x60]/g," ").replace(/[^a-z0-9]+/g," ").trim();}
+function normalizeSearchText(value){return String(value??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[’'\x60]/g," ").replace(/[^a-z0-9]+/g," ").trim();}
+function searchValueText(value){
+ if(value==null)return "";
+ if(Array.isArray(value))return value.map(searchValueText).join(" ");
+ if(typeof value==="object")return Object.values(value).map(searchValueText).join(" ");
+ return String(value);
+}
+const SEARCH_SYNONYMS={
+ projection:["throw","projeter","lancer"],projections:["throw","projeter"],throw:["projection","projeter"],
+ balayage:["sweep","fauchage"],sweep:["balayage","fauchage"],fauchage:["balayage","sweep"],
+ cle:["lock","clé"],lock:["cle","clé"],armbar:["clé de bras","cle de bras","bras"],
+ poignet:["wrist"],wrist:["poignet"],epaule:["shoulder"],shoulder:["epaule"],coude:["elbow"],elbow:["coude"],
+ etranglement:["choke","strangulation"],choke:["etranglement"],saisie:["grab","prise"],grab:["saisie","prise"],
+ esquive:["dodge"],dodge:["esquive"],blocage:["block"],block:["blocage"],
+ pied:["kick"],kick:["coup de pied","pied"],poing:["punch"],punch:["coup de poing","poing"],
+ deplacement:["footwork"],footwork:["deplacement"],taolu:["forme","kata"],kata:["taolu","forme"],
+ souplesse:["flexibilite","flexibility"],flexibility:["souplesse"],mobilite:["mobility"],mobility:["mobilite"],
+ attaque:["strike"],strike:["attaque"],defense:["defence","defense"],combat:["fighting","fight"],fighting:["combat"]
+};
+const SEARCH_STOP_WORDS=new Set(["de","du","des","la","le","les","un","une","et","sur","en","a","au","aux","pour","par","the","of","and"]);
+function searchEditDistance(a,b,limit=1){
+ if(Math.abs(a.length-b.length)>limit)return limit+1;
+ let prev=Array.from({length:b.length+1},(_,i)=>i);
+ for(let i=1;i<=a.length;i++){
+  const row=[i];let min=i;
+  for(let j=1;j<=b.length;j++){const v=Math.min(row[j-1]+1,prev[j]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));row[j]=v;if(v<min)min=v;}
+  if(min>limit)return limit+1;prev=row;
+ }
+ return prev[b.length];
+}
+function techniqueSearchFields(t){
+ const categories=techniqueCategories(t).join(" ");
+ const title=normalizeSearchText(t.name);
+ const chinese=normalizeSearchText([t.chinese,t.pinyin].join(" "));
+ const category=normalizeSearchText([categories,t.category,t.tags].join(" "));
+ const technique=normalizeSearchText([t.description,t.steps,t.objectives,t.technicalCues,t.technicalPoints,t.pointsTechniques,t.instructions,t.commonMistakes,t.equipment,t.application,t.deroulement,t.sourceDescriptorText,t.sourceDescription,t.sourceDocumentTitle,t.sourceGrade,t.sourceFederation,t.pdfExtractedText].map(searchValueText).join(" "));
+ const media=normalizeSearchText((t.media||[]).map(m=>[m.name,m.filename,m.type,m.role].join(" ")).join(" "));
+ return [{text:title,weight:100},{text:chinese,weight:85},{text:category,weight:75},{text:technique,weight:45},{text:media,weight:20}];
+}
+function searchTermMatch(term,fields){
+ const alternatives=[term,...(SEARCH_SYNONYMS[term]||[]).map(normalizeSearchText)].filter(Boolean);
+ let best=0;
+ for(const field of fields){
+  const words=field.text.split(/\s+/).filter(Boolean);
+  for(const alt of alternatives){
+   if(field.text.includes(alt)){best=Math.max(best,field.weight+(alt===term?20:5));continue;}
+   const altWords=alt.split(/\s+/).filter(Boolean);
+   if(altWords.length>1&&altWords.every(word=>words.includes(word)))best=Math.max(best,field.weight+3);
+   if(altWords.length===1&&alt.length>=5){
+    const limit=alt.length>=9?2:1;
+    if(words.some(word=>word.length>=5&&searchEditDistance(alt,word,limit)<=limit))best=Math.max(best,field.weight-12);
+   }
+  }
+ }
+ return best;
+}
+function matchesMediaFilter(t,filter){
+ if(!filter)return true;
+ const media=t.media||[];
+ if(filter==="none")return media.length===0;
+ if(filter==="video")return media.some(m=>String(m.type||"").startsWith("video/")||/video/i.test(String(m.role||"")));
+ if(filter==="pdf")return media.some(m=>String(m.type||"").toLowerCase().includes("pdf")||/\.pdf$/i.test(String(m.name||m.filename||"")));
+ if(filter==="image")return media.some(m=>String(m.type||"").startsWith("image/"));
+ return true;
+}
 async function renderLibrary(){
- const items=await allTech(),terms=normalizeSearchText($("#searchInput").value).split(/\s+/).filter(Boolean),cat=$("#categoryFilter").value,diff=$("#difficultyFilter").value;
- const showArchived=$("#showArchivedToggle")?.checked||false;const filtered=items.filter(t=>(showArchived?!!t.archivedAt:!t.archivedAt)&&(!cat||techniqueCategories(t).includes(cat))&&(!diff||t.difficulty===diff)&&(!terms.length||terms.every(term=>normalizeSearchText([t.name,t.chinese,t.pinyin,t.description,t.steps,t.objectives,t.technicalCues,t.commonMistakes,t.equipment,t.tags?.join(" "),techniqueCategories(t).join(" "),t.category,t.sourceGrade,t.sourceFederation,t.sourceDocumentTitle].join(" ")).includes(term))));
+ const items=await allTech(),query=normalizeSearchText($("#searchInput").value),terms=query.split(/\s+/).filter(term=>term&&!SEARCH_STOP_WORDS.has(term)),cat=$("#categoryFilter").value,diff=$("#difficultyFilter").value,mediaFilter=$("#mediaFilter")?.value||"";
+ const showArchived=$("#showArchivedToggle")?.checked||false;
+ const ranked=items.filter(t=>(showArchived?!!t.archivedAt:!t.archivedAt)&&(!cat||techniqueCategories(t).includes(cat))&&(!diff||t.difficulty===diff)&&matchesMediaFilter(t,mediaFilter)).map(t=>{
+  const fields=techniqueSearchFields(t),scores=terms.map(term=>searchTermMatch(term,fields));
+  return {t,score:scores.reduce((sum,n)=>sum+n,0),matched:!terms.length||scores.every(n=>n>0)};
+ }).filter(x=>x.matched).sort((a,b)=>terms.length?(b.score-a.score||(b.t.createdAt||0)-(a.t.createdAt||0)):(b.t.createdAt||0)-(a.t.createdAt||0));
+ const filtered=ranked.map(x=>x.t);
  libraryVisibleIds=filtered.map(t=>String(t.id));
- $("#resultMeta").textContent=filtered.length+" technique(s) · "+librarySelectedIds.size+" sélectionnée(s)";
+ $("#resultMeta").textContent=filtered.length+" technique(s) · "+librarySelectedIds.size+" sélectionnée(s)"+(terms.length?" · résultats triés par pertinence":"");
  const choices=CATEGORIES.map(c=>'<label class="category-choice"><input type="checkbox" data-bulk-category value="'+escapeHTML(c[0])+'"><span>'+escapeHTML(c[0])+'</span></label>').join("");
  const toolbar='<details class="library-tools-disclosure"><summary><span>Outils de bibliothèque</span><small>'+librarySelectedIds.size+' sélectionnée(s) · gestion avancée</small></summary><section class="bulk-library-tools" aria-label="Actions groupées"><div class="bulk-tools-head"><b>Gestion groupée</b><span>'+librarySelectedIds.size+' sélectionnée(s)</span></div><div class="bulk-tools-actions"><button type="button" class="secondary-btn" data-bulk-select-visible>Tout sélectionner (résultats)</button><button type="button" class="secondary-btn" data-bulk-clear>Tout désélectionner</button></div><div class="bulk-tools-section"><b>Catégories</b><div class="bulk-category-options">'+choices+'</div><div class="bulk-tools-actions"><button type="button" class="secondary-btn" data-bulk-add-categories>Ajouter aux catégories</button><button type="button" class="secondary-btn" data-bulk-remove-categories>Retirer des catégories</button></div></div><div class="bulk-tools-section"><b>Amélioration IA</b><div class="bulk-tools-actions"><button type="button" class="secondary-btn" data-quality-enhance>Préparer les corrections IA pour la sélection</button></div><small>Analyse jusqu’à 8 fiches par lancement. Rien n’est modifié avant validation.</small></div><div class="bulk-tools-section"><b>Archivage</b><div class="bulk-tools-actions"><button type="button" class="secondary-btn" data-bulk-archive>Archiver la sélection</button><button type="button" class="secondary-btn" data-bulk-restore>Restaurer la sélection</button></div><label class="archive-toggle"><input type="checkbox" id="showArchivedToggle" > Afficher les fiches archivées</label><div class="bulk-tools-actions"><button type="button" class="secondary-btn" data-quality-scan>Lancer le contrôle qualité complet</button></div></div><div class="bulk-tools-section"><b>Difficulté</b><div class="bulk-difficulty-row"><select id="bulkDifficulty"><option value="">Choisir une difficulté</option><option>À déterminer</option><option>Débutant</option><option>Intermédiaire</option><option>Avancé</option></select><button type="button" class="secondary-btn" data-bulk-apply-difficulty>Appliquer</button></div></div><p class="bulk-tools-note">Les modifications s’appliquent uniquement aux fiches sélectionnées. Les médias et les autres informations sont conservés.</p></section></details>';
  $("#bulkLibraryTools").innerHTML=toolbar;$("#showArchivedToggle").checked=showArchived;
- $("#libraryGrid").innerHTML=filtered.length?filtered.map(t=>{const html=card(t);return html.replace('<article class="tech-card" data-open="'+t.id+'">','<article class="tech-card" data-open="'+t.id+'"><label class="bulk-card-select" title="Sélectionner cette fiche"><input type="checkbox" data-bulk-select="'+escapeHTML(String(t.id))+'" '+(librarySelectedIds.has(String(t.id))?'checked':'')+'><span>Sélectionner</span></label>');}).join(""):'<div class="empty"><b>Aucun résultat.</b>Essaie un autre terme ou ajoute une fiche.</div>';
+ $("#libraryGrid").innerHTML=filtered.length?filtered.map(t=>{const html=card(t);return html.replace('<article class="tech-card" data-open="'+t.id+'">','<article class="tech-card" data-open="'+t.id+'"><label class="bulk-card-select" title="Sélectionner cette fiche"><input type="checkbox" data-bulk-select="'+escapeHTML(String(t.id))+'" '+(librarySelectedIds.has(String(t.id))?'checked':'')+'><span>Sélectionner</span></label>');}).join(""):'<div class="empty"><b>Aucun résultat.</b>Essaie un autre terme, un filtre moins strict ou ajoute une fiche.</div>';
 }
 async function applyBulkLibraryAction(action){
  const ids=[...librarySelectedIds];if(!ids.length){toast("Sélectionne d’abord des exercices.");return;}
