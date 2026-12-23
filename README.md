@@ -394,3 +394,10 @@
 - Les sauvegardes volumineuses déclenchent un avertissement mémoire avant de commencer.
 - Le bouton est protégé contre les doubles lancements et toujours réactivé en fin d'opération.
 - Les erreurs sont affichées avec leur cause ; l'export reste non destructif et ne modifie aucune donnée locale.
+
+
+## V10.58 — Restauration guidée
+- Affiche les étapes de lecture, de vérification, de confirmation et d'enregistrement de la sauvegarde.
+- Avertit avant de lire un fichier JSON de sauvegarde supérieur à 200 Mo.
+- Affiche les erreurs JSON et les erreurs de validation sans masquer leur cause.
+- La restauration reste atomique et n'écrase pas les fiches ou documents existants.
