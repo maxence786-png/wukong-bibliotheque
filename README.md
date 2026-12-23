@@ -1,4 +1,4 @@
-# Wukong — Bibliothèque technique (V10.1)
+# Wukong — Bibliothèque technique (V10.2)
 
 ## Import vidéo + fiche PDF déjà analysée
 - Les vidéos et PDF sont associés automatiquement par chemin ou nom exact.
@@ -19,3 +19,12 @@
 - Harmonisation des numéros de version affichés dans l'application et dans cette documentation.
 - Cache PWA renouvelé (V10.1) pour forcer le chargement des fichiers actualisés.
 - Aucune modification ni suppression de la bibliothèque locale.
+
+
+## V10.2 — fiabilisation des titres
+- Détection élargie des titres anglais et réexamen des fiches déjà marquées comme vérifiées lorsqu'un titre semble anglais.
+- Suggestions anglaises rejetées : une proposition qui reste anglaise ne peut pas être validée par erreur.
+- Sélection groupée de toutes les propositions disponibles, y compris les niveaux de confiance moyens ou faibles, avec possibilité de tout désélectionner.
+- Saisie manuelle possible lorsqu'aucune proposition française fiable n'est fournie.
+- Nettoyage automatique des résultats obsolètes correspondant à des fiches déjà validées en français.
+- Cache PWA renouvelé (V10.2). Aucune suppression de fiche ni de média.
