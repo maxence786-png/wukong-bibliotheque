@@ -372,12 +372,14 @@ async function scanLibraryQuality(){
  }catch(e){progress.classList.remove("is-running");progress.textContent="Erreur pendant le contrôle : "+e.message;}finally{btn.disabled=false;}
 }
 
-const REPAIR_STATE_PREFIX="wukong-repair-job-v11-";
+const REPAIR_STATE_PREFIX="wukong-repair-job-v10-";
+const TITLE_REVIEW_STATE_PREFIX="wukong-repair-job-v11-";
 const TITLE_REVIEW_VERSION=2;
+function repairStateKey(kind){return (kind==="titles"?TITLE_REVIEW_STATE_PREFIX:REPAIR_STATE_PREFIX)+kind;}
 function isLikelyEnglishTitle(value){const words=String(value||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");return /\b(front kick|roundhouse kick|side kick|back kick|hook punch|straight punch|wrist lock|arm bar|armbar|leg lock|shoulder lock|hip throw|single leg|double leg|take down|takedown|sweep|guard pass|mount escape|stance|drill|warm up|warmup|workout|exercise|training|block|strike|punch|kick|throw|grip|hold|lock)\b/.test(words);}
 const repairRuntime={titles:false,categories:false};
-function getRepairState(kind){try{return JSON.parse(localStorage.getItem(REPAIR_STATE_PREFIX+kind)||"null");}catch{return null;}}
-function putRepairState(kind,state){localStorage.setItem(REPAIR_STATE_PREFIX+kind,JSON.stringify(state));}
+function getRepairState(kind){try{return JSON.parse(localStorage.getItem(repairStateKey(kind))||"null");}catch{return null;}}
+function putRepairState(kind,state){localStorage.setItem(repairStateKey(kind),JSON.stringify(state));}
 function repairElements(kind){return kind==="titles"?{progress:$("#titleRepairProgress"),list:$("#titleRepairList"),apply:$("#applyTitlesBtn"),start:$("#scanTitlesBtn"),pause:$("#pauseTitlesBtn"),stop:$("#stopTitlesBtn"),reset:$("#resetTitlesBtn")}:{progress:$("#categoryRepairProgress"),list:$("#categoryRepairList"),apply:$("#applyCategoriesBtn"),start:$("#scanCategoriesBtn"),pause:$("#pauseCategoriesBtn"),stop:$("#stopCategoriesBtn"),reset:$("#resetCategoriesBtn")};}
 function renderRepairJob(kind,state){
  const el=repairElements(kind),candidates=state?.candidates||[];
@@ -428,7 +430,7 @@ async function runRepairJob(kind){
 }
 function requestRepairPause(kind){const state=getRepairState(kind);if(!state?.running)return;state.pauseRequested=true;putRepairState(kind,state);const el=repairElements(kind);el.pause.disabled=true;el.pause.textContent="Pause demandée…";el.progress.textContent="La fiche en cours sera terminée, puis la vérification sera mise en pause.";}
 function requestRepairStop(kind){const state=getRepairState(kind);if(!state?.running)return;state.stopped=true;putRepairState(kind,state);repairElements(kind).progress.textContent="Arrêt demandé : la fiche en cours sera terminée et les résultats conservés.";}
-function resetRepairJob(kind){if(repairRuntime[kind])return;if(!confirm("Réinitialiser cette vérification ? Les résultats enregistrés de ce contrôle seront effacés, mais aucune fiche de la bibliothèque ne sera supprimée."))return;localStorage.removeItem(REPAIR_STATE_PREFIX+kind);const el=repairElements(kind);el.list.innerHTML="";el.progress.textContent="Vérification réinitialisée.";el.apply.disabled=true;el.start.disabled=false;el.start.textContent="Démarrer / reprendre";}
+function resetRepairJob(kind){if(repairRuntime[kind])return;if(!confirm("Réinitialiser cette vérification ? Les résultats enregistrés de ce contrôle seront effacés, mais aucune fiche de la bibliothèque ne sera supprimée."))return;localStorage.removeItem(repairStateKey(kind));const el=repairElements(kind);el.list.innerHTML="";el.progress.textContent="Vérification réinitialisée.";el.apply.disabled=true;el.start.disabled=false;el.start.textContent="Démarrer / reprendre";}
 function persistRepairEdit(kind,e){
  const state=getRepairState(kind);if(!state)return;const target=e.target;
  const check=target.matches(kind==="titles"?"[data-title-check]":"[data-category-check]");
