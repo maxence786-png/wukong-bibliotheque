@@ -343,7 +343,7 @@ async function mountPdfViewer(host,blob,title="Document PDF"){
    if(renderTask){try{renderTask.cancel();}catch(e){}renderTask=null;}
    pageLabel.textContent="Page "+page+" / "+pdf.numPages;
    host.querySelector("[data-pdf-prev]").disabled=page<=1;host.querySelector("[data-pdf-next]").disabled=page>=pdf.numPages;
-   foot.textContent="Rendu de la page "+page+"…";
+   foot.textContent="Rendu de la page "+page+" sur "+pdf.numPages+"…";
    try{
     const p=await pdf.getPage(page);if(token!==renderToken)return;
     const base=p.getViewport({scale:1}),wrap=host.querySelector(".pdf-reader-canvas-wrap");
