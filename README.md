@@ -1,3 +1,10 @@
+## V10.36 — rapprochement guidé des médias vidéo / PDF
+- Le contrôle qualité permet de rechercher un média complémentaire dans les autres fiches locales.
+- Les candidats sont classés par proximité indicative du nom et catégorie, puis sélectionnés manuellement.
+- La copie ajoute les fichiers à la fiche cible sans écraser ses informations ; les fiches sources et leurs originaux restent inchangés.
+- Les médias déjà présents dans la fiche cible sont ignorés.
+- Version visible et cache PWA renouvelés en V10.36.
+
 ## V10.35 — Assistant de correction fiche par fiche
 - Depuis le contrôle qualité, lancement d’une proposition IA sur une fiche précise sans devoir la sélectionner dans la bibliothèque.
 - Les propositions restent comparables et cochables champ par champ ; rien n’est appliqué avant confirmation.
