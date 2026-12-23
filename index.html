@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111318">
-  <meta name="description" content="Bibliothèque technique de l’école Wukong — version 8.8.">
+  <meta name="description" content="Bibliothèque technique de l’école Wukong — version 10.2.">
   <title>Wukong — Bibliothèque technique</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -27,7 +27,7 @@
       <button class="nav-link" data-view="add"><span>＋</span> Ajouter une technique</button>
       <div class="sidebar-bottom">
         <div class="sync-state"><i></i><span id="connectionText">Vérification de la connexion…</span></div>
-        <div class="profile"><div class="avatar">W</div><span><b>Espace instructeur</b><small>Version 10.0 · Contrôle intelligent</small></span></div>
+        <div class="profile"><div class="avatar">W</div><span><b>Espace instructeur</b><small>Version 10.2 · Contrôle intelligent</small></span></div>
       </div>
     </aside>
 
@@ -35,7 +35,7 @@
       <header class="topbar">
         <div class="mobile-brand"><span class="brand-mark">武</span><b>WUKONG</b></div>
         <div class="breadcrumb">Bibliothèque <span>/</span> <b id="crumb">Accueil</b></div>
-        <div class="top-actions"><span class="top-version">Version 9.4</span><button class="control-shortcut" id="controlShortcut" type="button" aria-label="Ouvrir le centre de contrôle" title="Centre de contrôle">✓ <span>Contrôle</span></button><button class="settings-btn" id="settingsBtn" aria-label="Configuration de l'intelligence artificielle" title="Configuration IA">⚙</button><button class="top-add" id="topAdd">＋ <span>Ajouter</span></button></div>
+        <div class="top-actions"><span class="top-version">Version 10.2</span><button class="control-shortcut" id="controlShortcut" type="button" aria-label="Ouvrir le centre de contrôle" title="Centre de contrôle">✓ <span>Contrôle</span></button><button class="settings-btn" id="settingsBtn" aria-label="Configuration de l'intelligence artificielle" title="Configuration IA">⚙</button><button class="top-add" id="topAdd">＋ <span>Ajouter</span></button></div>
       </header>
 
       <section class="view active" id="homeView">
@@ -147,8 +147,8 @@
         <div class="title-repair-card">
           <div class="eyebrow">ENTRETIEN DE LA BIBLIOTHÈQUE</div>
           <h2>Vérifier et corriger les titres</h2>
-          <p>Gemini vérifie les informations écrites de chaque fiche et propose des titres courts en français. Les vidéos ne sont jamais analysées. Les suggestions restent soumises à ta validation ; après correction, la fiche disparaît de cette liste et ne sera pas retraitée inutilement.</p>
-          <div class="title-repair-actions"><button class="primary-btn" id="applyTitlesBtn" disabled>Valider les titres sélectionnés</button></div><div class="repair-job-controls"><button type="button" class="secondary-btn" id="scanTitlesBtn">Démarrer / reprendre</button><button type="button" class="secondary-btn" id="pauseTitlesBtn" disabled>Pause</button><button type="button" class="secondary-btn" id="stopTitlesBtn" disabled>Arrêter</button><button type="button" class="text-btn" id="resetTitlesBtn">Réinitialiser</button></div>
+          <p>Gemini vérifie les informations écrites de chaque fiche et propose des titres courts en français. Les vidéos ne sont jamais analysées. Les titres anglais déjà validés sont aussi recontrôlés. Les titres déjà validés en français sont retirés automatiquement de la liste. Tu peux sélectionner en un clic toutes les propositions, y compris celles à confiance moyenne ou faible, puis relire avant validation.</p>
+          <div class="title-repair-actions"><button type="button" class="secondary-btn" id="selectAllTitlesBtn">Tout sélectionner</button><button type="button" class="text-btn" id="deselectAllTitlesBtn">Tout désélectionner</button><button class="primary-btn" id="applyTitlesBtn" disabled>Valider les titres sélectionnés</button></div><div class="repair-job-controls"><button type="button" class="secondary-btn" id="scanTitlesBtn">Démarrer / reprendre</button><button type="button" class="secondary-btn" id="pauseTitlesBtn" disabled>Pause</button><button type="button" class="secondary-btn" id="stopTitlesBtn" disabled>Arrêter</button><button type="button" class="text-btn" id="resetTitlesBtn">Réinitialiser</button></div>
           <div id="titleRepairProgress" class="title-repair-progress" aria-live="polite"></div>
           <div id="titleRepairList" class="title-repair-list"></div>
           <p class="fine-print">L’analyse utilise la clé Gemini enregistrée dans Configuration IA. Les PDF peuvent être transmis à Google pour cette vérification ; les vidéos ne sont jamais envoyées. Chaque correction ne modifie que le titre, après ta validation.</p>
