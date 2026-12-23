@@ -101,3 +101,13 @@
 - Les catégories existantes ne sont pas modifiées automatiquement : les propositions différentes sont présentées pour validation.
 - Mémorisation de l'analyse par contenu pour éviter de retraiter les mêmes fiches ; le bouton de réinitialisation relance un cycle complet.
 - Analyse du PDF associé en complément des champs texte et nouvelle tentative si la catégorie renvoyée n'est pas valide.
+
+
+## V10.13 — catégories multiples par exercice
+- Une fiche peut appartenir à plusieurs catégories, par exemple Projections + Applications martiales + Combat.
+- Gemini propose un ensemble de catégories justifiées par la description, les étapes, les points techniques, les objectifs et le PDF associé.
+- L'instructeur peut cocher ou décocher chaque catégorie avant validation ; aucune catégorie n'est appliquée sans validation.
+- La sélection manuelle de plusieurs catégories est disponible dans le formulaire d'une fiche.
+- La recherche par catégorie retrouve une fiche dès qu'elle appartient à la catégorie choisie.
+- Les fiches et sauvegardes antérieures restent compatibles : leur catégorie existante est reprise comme catégorie unique. Aucune donnée ni média local n'est supprimé.
+- Cache PWA renouvelé en V10.13.
