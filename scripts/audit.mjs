@@ -158,7 +158,15 @@ check("Boutons des formulaires explicitement typés", () => {
 check("Dépendances PDF.js préchargées pour le mode hors connexion", () => {
   const scriptUrl = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
   const workerUrl = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
-  assert.match(html, new RegExp(scriptUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\if (process.exitCode) process.exit(process.exitCode);")), "Script PDF.js absent ou version différente");
+  assert.ok(html.includes(scriptUrl), "Script PDF.js absent ou version différente");
+  assert.ok(app.includes(workerUrl), "Worker PDF.js absent ou version différente");
+  assert.match(sw, /const PDF_ASSETS=\[/, "Liste des dépendances PDF.js absente du cache PWA");
+  assert.ok(sw.includes(scriptUrl) && sw.includes(workerUrl), "Les deux dépendances PDF.js doivent être préchargées");
+  assert.match(sw, /Promise\.allSettled\(PDF_ASSETS\.map\(asset=>cache\.add\(asset\)\)\)/, "L'échec du préchargement PDF ne doit pas bloquer l'installation");
+  assert.match(sw, /if\(PDF_ASSETS\.includes\(url\.href\)\)/, "Cache réseau des dépendances PDF.js absent");
+});
+
+if (process.exitCode) process.exit(process.exitCode);")), "Script PDF.js absent ou version différente");
   assert.match(app, new RegExp(workerUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\if (process.exitCode) process.exit(process.exitCode);")), "Worker PDF.js absent ou version différente");
   assert.match(sw, /const PDF_ASSETS=\[/, "Liste des dépendances PDF.js absente du cache PWA");
   assert.ok(sw.includes(scriptUrl) && sw.includes(workerUrl), "Les deux dépendances PDF.js doivent être préchargées");
