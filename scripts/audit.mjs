@@ -124,7 +124,7 @@ check("Audit final V10.59 à V10.67", () => {
   assert.match(app, /pixelBudget=16000000/, "Limite mémoire canvas PDF absente");
   assert.match(app, /aria-live","polite"/, "Annonce accessible du rendu PDF absente");
   assert.match(app, /role","alert"/, "Alerte accessible PDF absente");
-  assert.match(sw, /wukong-shell-v10-67/, "Cache PWA non synchronisé avec la version");
+  assert.match(sw, /wukong-shell-v10-68/, "Cache PWA non synchronisé avec la version");
 });
 check("Récupération des erreurs de démarrage", () => {
   assert.match(app, /function showStartupError\(error\)/, "Gestionnaire d'erreur de démarrage absent");
@@ -154,5 +154,16 @@ check("Boutons des formulaires explicitement typés", () => {
     assert.equal(missing.length, 0, "Bouton sans type dans un formulaire");
   }
 });
-if (process.exitCode) process.exit(process.exitCode);
+
+check("Dépendances PDF.js préchargées pour le mode hors connexion", () => {
+  const scriptUrl = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+  const workerUrl = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+  assert.match(html, new RegExp(scriptUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\if (process.exitCode) process.exit(process.exitCode);")), "Script PDF.js absent ou version différente");
+  assert.match(app, new RegExp(workerUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\if (process.exitCode) process.exit(process.exitCode);")), "Worker PDF.js absent ou version différente");
+  assert.match(sw, /const PDF_ASSETS=\[/, "Liste des dépendances PDF.js absente du cache PWA");
+  assert.ok(sw.includes(scriptUrl) && sw.includes(workerUrl), "Les deux dépendances PDF.js doivent être préchargées");
+  assert.match(sw, /Promise\.allSettled\(PDF_ASSETS\.map\(asset=>cache\.add\(asset\)\)\)/, "L'échec du préchargement PDF ne doit pas bloquer l'installation");
+  assert.match(sw, /if\(PDF_ASSETS\.includes\(url\.href\)\)/, "Cache réseau des dépendances PDF.js absent");
+});
+\nif (process.exitCode) process.exit(process.exitCode);
 console.log("\nAudit Wukong terminé.");
