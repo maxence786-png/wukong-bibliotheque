@@ -166,12 +166,5 @@ check("Dépendances PDF.js préchargées pour le mode hors connexion", () => {
   assert.match(sw, /if\(PDF_ASSETS\.includes\(url\.href\)\)/, "Cache réseau des dépendances PDF.js absent");
 });
 
-if (process.exitCode) process.exit(process.exitCode);")), "Script PDF.js absent ou version différente");
-  assert.match(app, new RegExp(workerUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\if (process.exitCode) process.exit(process.exitCode);")), "Worker PDF.js absent ou version différente");
-  assert.match(sw, /const PDF_ASSETS=\[/, "Liste des dépendances PDF.js absente du cache PWA");
-  assert.ok(sw.includes(scriptUrl) && sw.includes(workerUrl), "Les deux dépendances PDF.js doivent être préchargées");
-  assert.match(sw, /Promise\.allSettled\(PDF_ASSETS\.map\(asset=>cache\.add\(asset\)\)\)/, "L'échec du préchargement PDF ne doit pas bloquer l'installation");
-  assert.match(sw, /if\(PDF_ASSETS\.includes\(url\.href\)\)/, "Cache réseau des dépendances PDF.js absent");
-});
-\nif (process.exitCode) process.exit(process.exitCode);
+if (process.exitCode) process.exit(process.exitCode);
 console.log("\nAudit Wukong terminé.");
