@@ -2,6 +2,8 @@ name: Contrôle qualité Wukong
 
 on:
   push:
+    branches: [main, "maintenance/**"]
+  pull_request:
     branches: [main]
 
 jobs:

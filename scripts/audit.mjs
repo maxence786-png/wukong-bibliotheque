@@ -118,13 +118,13 @@ check("Validation de signature des PDF avant stockage", () => {
   assert.match(app, /for\(const pdf of pdfs\)\{const validation=await validatePdfFile\(pdf\)/, "Préparation de lot non protégée");
   assert.match(app, /const validation=await validatePdfFile\(q\.pdf\)/, "Rattachement PDF isolé non protégé");
 });
-check("Audit final V10.59 à V10.67", () => {
+check("Audit final V10.59 à V10.68", () => {
   assert.match(app, /validateRestoredPdfBlob/, "Contrôle des PDF de sauvegarde absent");
   assert.match(app, /quotaKnown/, "Repli si quota navigateur indisponible absent");
   assert.match(app, /pixelBudget=16000000/, "Limite mémoire canvas PDF absente");
   assert.match(app, /aria-live","polite"/, "Annonce accessible du rendu PDF absente");
   assert.match(app, /role","alert"/, "Alerte accessible PDF absente");
-  assert.match(sw, /wukong-shell-v10-67/, "Cache PWA non synchronisé avec la version");
+  assert.match(sw, /wukong-shell-v10-68/, "Cache PWA non synchronisé avec la version");
 });
 check("Récupération des erreurs de démarrage", () => {
   assert.match(app, /function showStartupError\(error\)/, "Gestionnaire d'erreur de démarrage absent");
@@ -154,5 +154,17 @@ check("Boutons des formulaires explicitement typés", () => {
     assert.equal(missing.length, 0, "Bouton sans type dans un formulaire");
   }
 });
+
+check("Dépendances PDF.js préchargées pour le mode hors connexion", () => {
+  const scriptUrl = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+  const workerUrl = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+  assert.ok(html.includes(scriptUrl), "Script PDF.js absent ou version différente");
+  assert.ok(app.includes(workerUrl), "Worker PDF.js absent ou version différente");
+  assert.match(sw, /const PDF_ASSETS=\[/, "Liste des dépendances PDF.js absente du cache PWA");
+  assert.ok(sw.includes(scriptUrl) && sw.includes(workerUrl), "Les deux dépendances PDF.js doivent être préchargées");
+  assert.match(sw, /Promise\.allSettled\(PDF_ASSETS\.map\(asset=>cache\.add\(asset\)\)\)/, "L'échec du préchargement PDF ne doit pas bloquer l'installation");
+  assert.match(sw, /if\(PDF_ASSETS\.includes\(url\.href\)\)/, "Cache réseau des dépendances PDF.js absent");
+});
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log("\nAudit Wukong terminé.");
