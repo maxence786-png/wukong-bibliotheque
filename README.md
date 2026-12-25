@@ -1,3 +1,15 @@
+## V10.68 — Fiabilisation du mode hors connexion PDF
+
+- Le service worker précharge désormais les deux dépendances PDF.js utilisées par l'application (script et worker), avec une version explicitement épinglée.
+- Ces ressources externes sont mises en cache séparément : leur indisponibilité pendant l'installation ne bloque pas la mise à jour du shell de l'application.
+- En mode hors connexion, le lecteur PDF peut réutiliser les ressources PDF.js si leur préchargement a réussi lors d'une connexion précédente.
+- Les autres domaines et les appels API ne sont pas ajoutés au cache externe.
+- Le cache PWA et l'indication de version passent en V10.68.
+- Limite : le préchargement reste dépendant d'une première installation/mise à jour en ligne et des règles CORS du CDN ; il ne transforme pas les appels Gemini en fonctionnalités hors connexion.
+
+## Portée de cette version
+Cette version améliore le cache des dépendances PDF.js. Elle ne prétend pas activer la synchronisation entre instructeurs : les données de bibliothèque restent locales à chaque appareil. Les tests automatisés vérifient la présence et la cohérence du mécanisme, mais un essai réel hors connexion sur Android et iPad reste nécessaire.
+
 ## V10.47 — Niveaux, objectifs par étape et duplication des parcours
 - Chaque parcours peut être classé Débutant, Intermédiaire ou Avancé.
 - Chaque technique du parcours peut recevoir un objectif pédagogique précis.
