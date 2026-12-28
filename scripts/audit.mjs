@@ -175,6 +175,12 @@ check("File d'import remplacée uniquement après préparation réussie", () => 
   assert.match(prep, /catch\(e\).*ancienne file a été conservée/s, "La restauration de l'ancienne file après erreur est absente");
   assert.match(app, /async function deleteJobsAtomically\(ids\)/, "Remplacement atomique de l'ancienne file absent");
 });
+check("Comptage exact des PDF ambigus et manifest du ZIP", () => {
+  const prep = app.slice(app.indexOf("async function prepareBatch()"), app.indexOf("async function restoreBatchQueue()"));
+  assert.match(prep, /if\(pm\.ambiguous&&Array\.isArray\(pm\.candidates\)\)[\s\S]*?usedPdfs\.add\(candidate\)/, "Les PDF ambigus doivent rester attachés à leur vidéo et ne pas devenir des éléments isolés supplémentaires");
+  assert.match(prep, /const orphanPdfs=pdfs\.filter\(file=>!usedPdfs\.has\(file\)\)/, "Seuls les PDF réellement non associés doivent devenir des éléments isolés");
+  assert.match(prep, /batchInputCounts:\{extracted:unique\.length,videos:videos\.length,pdfs:pdfs\.length,texts:texts\.length\}/, "Le nombre de fichiers extraits doit être conservé dans chaque tâche");
+});
 check("Fiche importée et état de file enregistrés ensemble", () => {
   assert.match(app, /async function commitImportedQueueItem\(q,technique=null\)/, "Commit fiche + file absent");
   assert.match(app, /transaction\.objectStore\(JOB_STORE\)\.put\(next\)/, "État importé non écrit dans la transaction");
