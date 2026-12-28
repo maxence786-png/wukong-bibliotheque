@@ -1550,7 +1550,7 @@ async function summarizeImportChunks(){
   const grouped=new Map();let settled=false,transaction;
   const fail=error=>{if(settled)return;settled=true;reject(error||new Error("Lecture du stockage des morceaux impossible."));};
   try{transaction=db.transaction(CHUNK_STORE,"readonly");const request=transaction.objectStore(CHUNK_STORE).openCursor();
-   request.onsuccess=()=>{const cursor=request.result;if(!cursor)return;const chunk=cursor.value,key=String(chunk.jobId)+"|"+String(chunk.role),index=Number(chunk.index),bytes=Number(chunk.blob?.size||0);let item=grouped.get(key);if(!item){item={count:0,bytes:0,minIndex:Infinity,maxIndex:-Infinity,invalidIndex:false};grouped.set(key,item);}item.count++;item.bytes+=bytes;if(!Number.isInteger(index)||index<0)item.invalidIndex=true;else{item.minIndex=Math.min(item.minIndex,index);item.maxIndex=Math.max(item.maxIndex,index);}cursor.continue();};
+   request.onsuccess=()=>{const cursor=request.result;if(!cursor)return;const chunk=cursor.value,key=String(chunk.jobId)+"|"+String(chunk.role),index=Number(chunk.index),bytes=Number(chunk.blob?.size||0);let item=grouped.get(key);if(!item){item={count:0,bytes:0,minIndex:Infinity,maxIndex:-Infinity,invalidIndex:false,sizes:new Map()};grouped.set(key,item);}item.count++;item.bytes+=bytes;if(!Number.isInteger(index)||index<0)item.invalidIndex=true;else{item.minIndex=Math.min(item.minIndex,index);item.maxIndex=Math.max(item.maxIndex,index);item.sizes.set(index,bytes);}cursor.continue();};
    request.onerror=()=>fail(request.error);
    transaction.oncomplete=()=>{if(!settled){settled=true;resolve(grouped);}};
    transaction.onerror=()=>fail(transaction.error);
@@ -1564,9 +1564,9 @@ async function collectImportDiagnostics(){
  const describeMeta=(job,meta)=>{
   if(!meta?.chunked)return {name:meta?.name||"Fichier",role:meta?.role||"fichier",chunked:false,expected:0,actual:0,expectedBytes:Number(meta?.size||0),actualBytes:Number(meta?.size||0),integrity:"non découpé"};
   const key=String(meta.jobId||job.id)+"|"+String(meta.role||"");
-  const summary=grouped.get(key)||{count:0,bytes:0,minIndex:Infinity,maxIndex:-Infinity,invalidIndex:false};
+  const summary=grouped.get(key)||{count:0,bytes:0,minIndex:Infinity,maxIndex:-Infinity,invalidIndex:false,sizes:new Map()};
   const size=Number(meta.size||0),expected=Math.ceil(size/(1024*1024));
-  const valid=summary.count===expected&&!summary.invalidIndex&&(expected===0||summary.minIndex===0&&summary.maxIndex===expected-1)&&summary.bytes===size;
+  const valid=summary.count===expected&&!summary.invalidIndex&&summary.sizes.size===expected&&(expected===0||summary.minIndex===0&&summary.maxIndex===expected-1)&&summary.bytes===size&&Array.from(summary.sizes).every(([index,bytes])=>bytes===Math.min(1024*1024,size-index*1024*1024));
   return {name:meta.name||"Fichier",role:meta.role||"fichier",chunked:true,expected,actual:summary.count,expectedBytes:size,actualBytes:summary.bytes,integrity:valid?"intègre":"incomplet ou désordonné"};
  };
  return jobs.map(job=>{
