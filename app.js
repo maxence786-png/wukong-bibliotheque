@@ -146,6 +146,7 @@ function matchesMediaFilter(t,filter){
  return true;
 }
 async function renderLibrary(){
+ revokeViewObjectURLs("library");
  const items=await allTech(),query=normalizeSearchText($("#searchInput").value),terms=query.split(/\s+/).filter(term=>term&&!SEARCH_STOP_WORDS.has(term)),cat=$("#categoryFilter").value,diff=$("#difficultyFilter").value,mediaFilter=$("#mediaFilter")?.value||"";
  const showArchived=$("#showArchivedToggle")?.checked||false;
  const ranked=items.filter(t=>(showArchived?!!t.archivedAt:!t.archivedAt)&&(!cat||techniqueCategories(t).includes(cat))&&(!diff||t.difficulty===diff)&&matchesMediaFilter(t,mediaFilter)).map(t=>{
@@ -503,7 +504,7 @@ async function deleteTechniqueAndRelations(id){
  librarySelectedIds.delete(String(id));
 }
 async function openDetail(id){
- currentDetailId=id;
+ revokeViewObjectURLs("detail");currentDetailId=id;
  const t=(await allTech()).find(x=>x.id===id);if(!t)return;
  go("detail");
  const media=t.media||[];
