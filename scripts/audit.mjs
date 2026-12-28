@@ -1079,6 +1079,15 @@ check("V10.114 — diagnostic précis des morceaux orphelins", () => {
  assert.ok(sw.includes('const CACHE="wukong-shell-v10-114"'),"Cache PWA renouvelé");
 });
 
+check("V10.115 — export non destructif des groupes orphelins", () => {
+ assert.match(app,/async function exportOrphanedChunkGroup\(jobId,role\)/,"Fonction de récupération des morceaux absente");
+ assert.match(app,/item\.index\)===index/,"L’export doit refuser les index manquants ou désordonnés");
+ assert.match(app,/unknown-completeness\.bin/,"Le fichier exporté doit signaler que sa complétude est inconnue");
+ assert.match(app,/Aucun morceau ne sera supprimé/,"L’export doit garantir l’absence de suppression");
+ assert.match(app,/data-orphan-export=/,"L’action d’export doit être visible");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-115"'),"Cache PWA renouvelé");
+});
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log("\nAudit Wukong terminé.");
 
