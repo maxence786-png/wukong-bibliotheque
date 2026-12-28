@@ -687,5 +687,41 @@ await checkAsync("Écriture ZIP en morceaux : intégrité, taille et nettoyage a
   assert.ok(cleanup.some(item => item.jobId === "job-write-fail" && item.role === "video"), "Les morceaux partiellement écrits doivent être nettoyés après erreur");
 });
 
+await checkAsync("Reprise au redémarrage : travaux interrompus, importés et file prête", async () => {
+  const start = app.indexOf("async function restoreBatchQueue()");
+  const end = app.indexOf("\nasync function clearBatchQueue()", start);
+  assert.ok(start >= 0 && end > start, "Fonction de restauration de la file introuvable");
+  const jobs = [
+    { id: "preparing", state: "preparing", createdAt: 1 },
+    { id: "staged", state: "staged", createdAt: 2 },
+    { id: "retired", state: "retired", createdAt: 3 },
+    { id: "ready", state: "ready", createdAt: 4, video: { name: "ready.mp4" } },
+    { id: "imported", state: "ready", imported: true, createdAt: 5, video: { name: "done.mp4", chunked: true } }
+  ];
+  const calls = [];
+  let batchQueue = [];
+  const context = {
+    console,
+    batchQueue,
+    allJobs: async () => jobs.map(job => ({ ...job })),
+    deleteImportChunks: async id => { calls.push("chunks:" + id); if (id === "staged") throw new Error("simulated cleanup failure"); },
+    deleteJob: async id => { calls.push("job:" + id); },
+    cleanupImportedQueueChunks: async q => { calls.push("imported-cleanup:" + q.id); },
+    restoreFile: file => ({ ...file, restored: true }),
+    renderBatchPreview: async () => { calls.push("render"); },
+    $: selector => ({ textContent: "", hidden: true }),
+  };
+  vm.runInNewContext(app.slice(start, end) + String.fromCharCode(10) + "globalThis.restoreBatchQueue = restoreBatchQueue; globalThis.getBatchQueue = () => batchQueue;", context);
+  await context.restoreBatchQueue();
+  const restored = context.getBatchQueue();
+  assert.deepEqual(restored.map(q => q.id), ["ready", "imported"], "Seuls les éléments prêts ou déjà importés doivent réapparaître dans la file");
+  assert.equal(restored[0].video.restored, true, "Les métadonnées des fichiers prêts doivent être réhydratées");
+  assert.ok(calls.indexOf("chunks:preparing") < calls.indexOf("job:preparing"), "Les morceaux doivent être supprimés avant l'enregistrement interrompu");
+  assert.ok(calls.includes("chunks:retired") && calls.includes("job:retired"), "Les anciens travaux retirés doivent être nettoyés");
+  assert.ok(calls.includes("chunks:staged") && !calls.includes("job:staged"), "Si le nettoyage échoue, l'enregistrement staged doit rester pour retenter au prochain démarrage");
+  assert.ok(calls.includes("imported-cleanup:imported"), "Les morceaux d'un élément déjà importé doivent être nettoyés à la reprise");
+  assert.ok(calls.includes("render"), "La file récupérée doit être affichée");
+});
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log("\nAudit Wukong terminé.");
