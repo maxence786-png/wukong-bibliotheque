@@ -194,7 +194,7 @@ check("Comptage exact des PDF ambigus et manifest du ZIP", () => {
   assert.equal((prep.match(/batchInputCounts:\{extracted:unique\.length/g)||[]).length, 3, "Les métadonnées de comptage doivent être présentes pour les vidéos et les deux cas de PDF isolés");
 });
 check("Fiche importée et état de file enregistrés ensemble", () => {
-  assert.match(app, /async function commitImportedQueueItem\(q,technique=null\)/, "Commit fiche + file absent");
+  assert.match(app, /async function commitImportedQueueItem\(q,technique=null,reportResult=null\)/, "Commit fiche + file + résultat attendu absent");
   assert.match(app, /transaction\.objectStore\(JOB_STORE\)\.put\(next\)/, "État importé non écrit dans la transaction");
 });
 check("Délais et reprises des appels Gemini", () => {
@@ -290,11 +290,11 @@ check("Nettoyage de tous les PDF sélectionnés après validation", () => {
 });
 check("Nettoyage différé des morceaux après import validé", () => {
   assert.match(app, /async function cleanupImportedQueueChunks\(q,extraMetas=\[\]\)/, "Le nettoyage différé des fichiers temporaires importés est absent");
-  assert.match(app, /const completed=jobs\.filter\(q=>q\.imported\);for\(const q of completed\)\{const cleaned=await cleanupImportedQueueChunks\(q\)/, "La reprise ne nettoie pas les morceaux des imports déjà validés");
+  assert.match(app, /const completed=jobs\.filter\(q=>q\.imported\);for\(const q of completed\)\{[\s\S]*?cleanupImportedQueueChunks\(q\)/, "La reprise doit finaliser les imports terminés après avoir vérifié le bilan");
   assert.match(app, /\.\.\.\(q\.pdfCandidates\|\|\[\]\)\.map\(candidate=>candidate\.meta\)/, "Les PDF candidats temporaires ne sont pas inclus dans le nettoyage différé");
 });
 check("Validation asynchrone de l’import et reprise", () => {
-  assert.match(app, /async function commitImportedQueueItem\(q,technique=null\)\s*\{/, "La validation de la file doit être asynchrone pour attendre la transaction IndexedDB");
+  assert.match(app, /async function commitImportedQueueItem\(q,technique=null,reportResult=null\)\s*\{/, "La validation transactionnelle doit aussi conserver le résultat attendu");
   assert.match(app, /transaction\.oncomplete=\(\)=>\{if\(settled\)return;settled=true;resolve\(\);\}/, "La file doit être marquée importée après validation de la transaction");
   const recoveryStart = app.indexOf("async function restoreBatchQueue()");
   const recoveryEnd = app.indexOf("async function clearBatchQueue()", recoveryStart);
@@ -335,7 +335,7 @@ check("Ajout de médias sans faux doublons de même nom et taille", () => {
   assert.match(app, /sharedPdfFiles=new Set\(\)/, "Le partage volontaire des PDF déjà présents doit être suivi explicitement");
   assert.match(app, /Veux-tu aussi le partager avec/, "Le partage d’un PDF entre plusieurs techniques doit demander une confirmation explicite");
   assert.match(app, /await appendNewMediaByContent\(target,\[\{name:pdfFile\.name/, "Le rattachement d’un PDF orphelin doit comparer les octets au lieu de se fier au nom");
-  assert.match(app, /await commitImportedQueueItem\(q,item\);existing\.push\(item\)/, "Les fiches créées pendant le lot doivent être ajoutées immédiatement à la liste anti-doublons");
+  assert.match(app, /await commitImportedQueueItem\(q,item,\{status:"saved",label:"Nouvelle fiche enregistrée"\}\);existing\.push\(item\)/, "Les fiches créées pendant le lot doivent être ajoutées immédiatement à la liste anti-doublons");
 });
 await checkAsync("Comparaison réelle des octets pour le rattachement de médias", async () => {
   const start = app.indexOf("async function blobsHaveSameContent(");
@@ -419,7 +419,7 @@ await checkAsync("Détection des doublons vidéo ajoutés plus tôt dans le mêm
   assert.equal(await context.findExistingVideoByIdentity(existing, file), justImported, "Une fiche importée plus tôt dans le même lot doit être reconnue");
   const changed = Object.assign(fakeBlob(Uint8Array.from([9, 8, 7, 5])), { name: file.name, type: file.type });
   assert.equal(await context.findExistingVideoByIdentity(existing, changed), null, "Une vidéo différente de même nom et taille ne doit pas être confondue");
-  assert.match(app, /await commitImportedQueueItem\(q,item\);existing\.push\(item\)/, "L’import doit actualiser sa liste anti-doublons après chaque nouvelle fiche");
+  assert.match(app, /await commitImportedQueueItem\(q,item,\{status:"saved",label:"Nouvelle fiche enregistrée"\}\);existing\.push\(item\)/, "L’import doit actualiser sa liste anti-doublons après chaque nouvelle fiche");
 });
 await checkAsync("Vidage global : conserver les éléments non nettoyés et reprendre", async () => {
   const start = app.indexOf("async function clearBatchQueue()");
@@ -787,7 +787,7 @@ await checkAsync("Reprise au redémarrage : travaux interrompus, importés et fi
     { id: "staged", state: "staged", createdAt: 2 },
     { id: "retired", state: "retired", createdAt: 3 },
     { id: "ready", state: "ready", createdAt: 4, video: { name: "ready.mp4" } },
-    { id: "imported", state: "ready", imported: true, createdAt: 5, video: { name: "done.mp4", chunked: true } }
+    { id: "imported", state: "ready", imported: true, batchId:"batch", importResultStatus:"saved", importResultLabel:"Nouvelle fiche enregistrée", createdAt: 5, video: { name: "done.mp4", chunked: true } }
   ];
   const calls = [];
   const context = {
@@ -797,7 +797,8 @@ await checkAsync("Reprise au redémarrage : travaux interrompus, importés et fi
     saveJob: async job => { calls.push("save:"+job.id+":"+job.state);const i=jobs.findIndex(x=>x.id===job.id);if(i>=0)jobs[i]={...job}; },
     deleteJob: async id => { calls.push("job:"+id);const i=jobs.findIndex(x=>x.id===id);if(i>=0)jobs.splice(i,1); },
     cleanupImportedQueueChunks: async q => { calls.push("imported-cleanup:"+q.id);return true; },
-    loadLastBatchImportReport: () => null,
+    loadLastBatchImportReport: () => ({batchId:"batch",results:[],manifest:[]}),
+    persistBatchImportReport: report => { calls.push("report:"+report.results.length); return true; },
     renderBatchImportReport: () => {},
     restoreFile: file => ({ ...file, restored: true }),
     renderBatchPreview: async () => { calls.push("render"); },
@@ -811,6 +812,7 @@ await checkAsync("Reprise au redémarrage : travaux interrompus, importés et fi
   assert.equal(restored[1].state,"interrupted","La préparation interrompue doit être identifiée");
   assert.equal(restored[2].video.restored, true, "Les métadonnées des fichiers prêts doivent être réhydratées");
   assert.ok(calls.includes("save:preparing:interrupted")&&calls.includes("save:staged:interrupted"),"Les états interrompus doivent être persistés");
+  assert.ok(calls.includes("report:1"),"Le résultat doit être reconstitué avant le nettoyage");
   assert.ok(calls.includes("imported-cleanup:imported")&&calls.includes("job:imported"),"Seul un travail déjà importé peut être nettoyé automatiquement après commit");
   assert.ok(jobs.some(q=>q.id==="retired"),"Un ancien lot retiré ne doit pas être supprimé silencieusement par la reprise");
 });
@@ -982,8 +984,8 @@ check("Interruption de préparation : conservation des éléments non terminés"
 });
 check("Nettoyage des imports terminés sans perte des fiches enregistrées", () => {
   assert.match(app, /const cleaned=await cleanupImportedQueueChunks\(q,extraPdfMetas\);/, "Les morceaux temporaires doivent être nettoyés après la transaction d'enregistrement");
-  assert.match(app, /if\(cleaned\)\{try\{await deleteJob\(q\.id\);batchQueue=batchQueue\.filter\(item=>item\.id!==q\.id\);\}/, "Un import terminé doit quitter la file après nettoyage réussi");
-  assert.match(app, /const completed=jobs\.filter\(q=>q\.imported\);for\(const q of completed\)\{const cleaned=await cleanupImportedQueueChunks\(q\);if\(cleaned\)\{try\{await deleteJob\(q\.id\);/, "Les marqueurs d'import terminés doivent être récupérés après redémarrage");
+  assert.match(app, /Le marqueur imported reste dans IndexedDB jusqu’à la sauvegarde du résultat/, "Le marqueur doit rester jusqu’à la confirmation du bilan");
+  assert.match(app, /const completed=jobs\.filter\(q=>q\.imported\);for\(const q of completed\)\{[\s\S]*?const cleaned=await cleanupImportedQueueChunks\(q\);if\(cleaned\)\{try\{await deleteJob\(q\.id\);/, "Les marqueurs terminés doivent être nettoyés après récupération du bilan");
   assert.match(app, /const remaining=batchQueue\.filter\(q=>!q\.imported\)\.length/, "Le bilan doit distinguer les éléments restants des éléments enregistrés");
   assert.match(app, /await renderBatchPreview\(\);await renderHome\(\);/, "La file affichée doit être actualisée après l'import");
 });
@@ -1038,8 +1040,23 @@ check("V10.111 — export CSV du manifeste source", () => {
  assert.match(app,/text\/csv;charset=utf-8/,"Le manifeste doit être exporté en CSV UTF-8");
  assert.match(app,/data-export-batch-manifest-csv/,"L’action d’export CSV doit être visible après réconciliation");
  assert.match(app,/Fichier source.*Type MIME.*Taille/,"Le CSV doit inclure les métadonnées des fichiers sources");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-111"'),"Cache PWA renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-112"'),"Cache PWA renouvelé");
 });
+check("V10.112 — finalisation du bilan résistante aux fermetures brutales", () => {
+ assert.match(app,/async function commitImportedQueueItem\(q,technique=null,reportResult=null\)/,"Le commit doit conserver les informations de résultat attendues");
+ assert.match(app,/importResultStatus:reportResult\?\.status\|\|"saved"/,"Le résultat attendu doit être écrit avec le marqueur importé");
+ assert.match(app,/Le marqueur imported reste dans IndexedDB jusqu’à la sauvegarde du résultat/,"Le travail terminé ne doit plus être supprimé avant l’écriture du bilan");
+ assert.match(app,/recoveredAfterInterruption:true/,"Un résultat manquant doit être reconstitué au redémarrage");
+ assert.match(app,/return true;\}catch\(error\).*return false;\}\}/,"La sauvegarde du bilan doit signaler explicitement son succès ou son échec");
+ assert.match(app,/Bilan non sauvegardé : le marqueur importé reste dans IndexedDB/,"Un bilan non sauvegardé ne doit pas entraîner la suppression du marqueur de reprise");
+ assert.match(app,/Bilan du lot absent ou différent ; marqueur importé conservé/,"Le marqueur doit rester si le bilan source est introuvable");
+ assert.match(app,/Résultat enregistré ; le marqueur importé sera nettoyé au prochain démarrage/,"Un échec de nettoyage ne doit pas annuler le résultat enregistré");
+ assert.match(app,/report\.results\.some\(item=>String\(item\.id\)===String\(q\.id\)\)/,"La récupération doit éviter les résultats en double");
+ assert.match(app,/await commitImportedQueueItem\(q,item,\{status:"saved"/,"Les nouvelles fiches doivent enregistrer leur résultat attendu dans le marqueur");
+ assert.match(app,/await commitImportedQueueItem\(q,linked\?videoMatch:null,\{status:"duplicate"/,"Les compléments doivent conserver leur statut doublon");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-112"'),"Le cache PWA doit être renouvelé");
+});
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log("\nAudit Wukong terminé.");
 
