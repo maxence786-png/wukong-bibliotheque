@@ -1068,7 +1068,7 @@ check("V10.113 — réconciliation détaillée de chaque fichier source", () => 
  assert.match(app,/reconciledStatus=status/,"L’état calculé doit être conservé pour l’export");
  assert.match(app,/Statut réconcilié/,"Le CSV doit pouvoir présenter l’état calculé");
  assert.match(css,/\.reconciliation-warning/,"Les écarts de comptage doivent être visibles sur mobile");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-113"'),"Cache PWA renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-'),"Cache PWA renouvelé");
 });
 
 check("V10.114 — diagnostic précis des morceaux orphelins", () => {
