@@ -280,6 +280,22 @@ check("Associations ZIP testées sur des noms réels", () => {
     ]
   );
   assert.equal(ambiguous.ambiguous, true, "Deux fiches de score équivalent doivent rester ambiguës");
+  const archiveScoped = match(
+    { name: "Tao-video.mp4", webkitRelativePath: "Lot/Tao-video.mp4", wukongArchiveId: "archive-A" },
+    [
+      { name: "Tao-fiche.pdf", webkitRelativePath: "Lot/Tao-fiche.pdf", wukongArchiveId: "archive-B" }
+    ]
+  );
+  assert.equal(archiveScoped.file, null, "Une fiche d'un autre ZIP ne doit jamais être associée automatiquement par nom");
+  const archivePreferred = match(
+    { name: "Tao-video.mp4", webkitRelativePath: "Lot/Tao-video.mp4", wukongArchiveId: "archive-A" },
+    [
+      { name: "Tao-fiche.pdf", webkitRelativePath: "Lot/Tao-fiche.pdf", wukongArchiveId: "archive-B" },
+      { name: "Tao-fiche.pdf", webkitRelativePath: "Lot/Tao-fiche.pdf", wukongArchiveId: "archive-A" }
+    ]
+  );
+  assert.equal(archivePreferred.file?.wukongArchiveId, "archive-A", "Le PDF du même ZIP doit être privilégié malgré un homonyme dans un autre ZIP");
+
 });
 check("Import ZIP massif sécurisé", () => {
   assert.match(html, /id="batchZipFiles"/, "Sélecteur de fichiers ZIP absent");
@@ -288,6 +304,10 @@ check("Import ZIP massif sécurisé", () => {
   assert.ok(sw.includes("@zip.js/zip.js@2.29.0/index-native.min.js"), "ZIP.js absent du cache hors connexion");
   assert.doesNotMatch(html+sw, /jszip/i, "Ancienne dépendance JSZip encore présente");
   assert.ok(app.includes("async function expandZipArchives(selectedFiles,globalCategory)"), "Lecture ZIP locale absente");
+  assert.ok(app.includes("const archive=archives[a],archiveId=crypto.randomUUID()"), "Identité unique par archive ZIP absente");
+  assert.ok(app.includes("wukongArchiveId:archiveId"), "Identité de l'archive absente des métadonnées des fichiers");
+  assert.ok(app.includes("files.filter(file=>file.wukongArchiveId===video.wukongArchiveId)"), "Filtrage des candidats par archive absent");
+
   assert.ok(app.includes("const unique=sourceSet.files;"), "Les fichiers ZIP distincts doivent rester distincts même si nom, chemin, taille et date coïncident");
   assert.doesNotMatch(app, /new Map\(sourceSet\.files\.map\(file=>\[\(file\.webkitRelativePath\|\|file\.name\)\+"\|"\+file\.size\+"\|"\+file\.lastModified/, "Déduplication risquée de sources ZIP sur des métadonnées non uniques");
   assert.ok(app.includes("new zipApi.ZipReader(new zipApi.BlobReader(archive)"), "Lecture ZIP par accès aléatoire BlobReader absente");
