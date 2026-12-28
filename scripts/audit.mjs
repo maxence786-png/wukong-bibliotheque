@@ -1060,7 +1060,7 @@ check("V10.96 — récupération guidée et ciblée des imports", () => {
   assert.match(app, /data-diagnostic-verify/, "L’action de vérification doit être affichée");
   assert.match(app, /data-diagnostic-gemini/, "L’action de reprise Gemini doit être affichée");
   assert.match(app, /analyzeBatchPdfWithGemini\(jobId\)/, "L’analyse doit pouvoir cibler un seul import");
-  assert.match(app, /Aucun fichier n’a été modifié/, "Le diagnostic doit rester non destructif");
+  assert.match(app, /Aucun média source n’a été modifié/, "Le diagnostic doit rester non destructif");
   assert.ok(sw.includes('const CACHE="wukong-shell-v10-'), "Le cache PWA doit être versionné et renouvelé");
 });
 
