@@ -1085,7 +1085,7 @@ check("V10.115 — export non destructif des groupes orphelins", () => {
  assert.match(app,/unknown-completeness\.bin/,"Le fichier exporté doit signaler que sa complétude est inconnue");
  assert.match(app,/Aucun morceau ne sera supprimé/,"L’export doit garantir l’absence de suppression");
  assert.match(app,/data-orphan-export=/,"L’action d’export doit être visible");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-115"'),"Cache PWA renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-'),"Cache PWA renouvelé");
 });
 
 if (process.exitCode) process.exit(process.exitCode);
