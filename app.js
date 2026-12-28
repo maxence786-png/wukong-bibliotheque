@@ -36,11 +36,31 @@ const allJobs=()=>new Promise((res,rej)=>{const r=jobTx().getAll();r.onsuccess=(
 const saveJob=j=>committedStoreRequest(JOB_STORE,"readwrite",store=>store.put(j)).then(()=>j);
 const deleteJob=id=>committedStoreRequest(JOB_STORE,"readwrite",store=>store.delete(id)).then(()=>undefined);
 function saveImportChunk(jobId,role,index,blob){return committedStoreRequest(CHUNK_STORE,"readwrite",store=>store.put({jobId,role,index,blob}));}
-async function persistBlobInChunks(blob,meta,jobId,role,onProgress){
+async function fingerprintBlobInChunks(blob){
+ if(!globalThis.crypto?.subtle||typeof TextEncoder==="undefined")return null;
+ const CHUNK_SIZE=1024*1024,total=Number(blob.size||0),count=Math.ceil(total/CHUNK_SIZE),parts=[];
+ for(let index=0;index<count;index++){
+  const bytes=await blob.slice(index*CHUNK_SIZE,Math.min(total,(index+1)*CHUNK_SIZE)).arrayBuffer();
+  const digest=await crypto.subtle.digest("SHA-256",bytes);
+  parts.push(Array.from(new Uint8Array(digest),value=>value.toString(16).padStart(2,"0")).join(""));
+ }
+ const manifest="wukong-sha256-chunks-v1|"+total+"|"+parts.join("|");
+ const finalDigest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(manifest));
+ return "sha256-chunked-v1:"+Array.from(new Uint8Array(finalDigest),value=>value.toString(16).padStart(2,"0")).join("");
+}
+async function persistBlobInChunks(blob,meta,jobId,role,onProgress,knownFingerprint=undefined){
  const CHUNK_SIZE=1024*1024,total=Number(blob.size||0),count=Math.ceil(total/CHUNK_SIZE);
- try{for(let index=0;index<count;index++){const part=blob.slice(index*CHUNK_SIZE,Math.min(total,(index+1)*CHUNK_SIZE));await saveImportChunk(jobId,role,index,part);if(onProgress)onProgress(Math.min(total,(index+1)*CHUNK_SIZE),total);}}
- catch(error){try{await deleteImportChunks(jobId,role);}catch(cleanupError){console.warn("Nettoyage des morceaux incomplets impossible",cleanupError);}throw error;}
- return {name:meta.name,type:meta.type||blob.type||"application/octet-stream",size:total,lastModified:meta.lastModified||Date.now(),webkitRelativePath:meta.webkitRelativePath||meta.name,chunked:true,jobId,role};
+ let fingerprint=knownFingerprint===undefined?null:knownFingerprint;const calculateFingerprint=knownFingerprint===undefined;
+ try{
+  for(let index=0;index<count;index++){
+   const part=blob.slice(index*CHUNK_SIZE,Math.min(total,(index+1)*CHUNK_SIZE));
+   if(calculateFingerprint&&index===0){try{fingerprint=await fingerprintBlobInChunks(blob);}catch(error){console.warn("Empreinte SHA-256 indisponible ; le fichier reste importable mais son identité ne pourra pas être certifiée.",error);}}
+   await saveImportChunk(jobId,role,index,part);
+   if(onProgress)onProgress(Math.min(total,(index+1)*CHUNK_SIZE),total);
+  }
+  if(count===0&&calculateFingerprint){try{fingerprint=await fingerprintBlobInChunks(blob);}catch(error){console.warn("Empreinte SHA-256 indisponible.",error);}}
+ }catch(error){try{await deleteImportChunks(jobId,role);}catch(cleanupError){console.warn("Nettoyage des morceaux incomplets impossible",cleanupError);}throw error;}
+ return {name:meta.name,type:meta.type||blob.type||"application/octet-stream",size:total,lastModified:meta.lastModified||Date.now(),webkitRelativePath:meta.webkitRelativePath||meta.name,chunked:true,jobId,role,fingerprint,fingerprintAlgorithm:fingerprint?"sha256-chunked-v1":null};
 }
 async function loadChunkedFile(meta){
  if(!meta?.chunked)return restoreFile(meta);
@@ -55,8 +75,12 @@ async function deleteImportChunks(jobId,role=null){
  await new Promise((resolve,reject)=>{let settled=false;const transaction=db.transaction(CHUNK_STORE,"readwrite"),store=transaction.objectStore(CHUNK_STORE),range=role?IDBKeyRange.only([jobId,role]):IDBKeyRange.bound([jobId,""],[jobId,"\uffff"]);const request=store.index("byJobRole").openCursor(range);request.onsuccess=()=>{const cursor=request.result;if(cursor){cursor.delete();cursor.continue();}};request.onerror=()=>{if(!settled){settled=true;reject(request.error);}};transaction.oncomplete=()=>{if(!settled){settled=true;resolve();}};transaction.onerror=()=>{if(!settled){settled=true;reject(transaction.error);}};transaction.onabort=()=>{if(!settled){settled=true;reject(transaction.error);}};});
 }
 async function storeZipEntryInChunks(entry,meta,jobId,role,maxSize){
- const CHUNK_SIZE=1024*1024;let total=0,index=0,carry=new Uint8Array(0);
- const writePart=async bytes=>{total+=bytes.byteLength;if(total>maxSize)throw new Error("Le contenu réel de "+meta.name+" dépasse la limite autorisée. Extraction arrêtée.");await saveImportChunk(jobId,role,index++,new Blob([bytes],{type:meta.type}));};
+ const CHUNK_SIZE=1024*1024;let total=0,index=0,carry=new Uint8Array(0),fingerprintAvailable=!!globalThis.crypto?.subtle;const chunkHashes=[];
+ const writePart=async bytes=>{
+  total+=bytes.byteLength;if(total>maxSize)throw new Error("Le contenu réel de "+meta.name+" dépasse la limite autorisée. Extraction arrêtée.");
+  if(fingerprintAvailable){try{const digest=await crypto.subtle.digest("SHA-256",bytes);chunkHashes.push(Array.from(new Uint8Array(digest),value=>value.toString(16).padStart(2,"0")).join(""));}catch(error){fingerprintAvailable=false;chunkHashes.length=0;console.warn("Empreinte SHA-256 indisponible pendant l’extraction ZIP.",error);}}
+  await saveImportChunk(jobId,role,index++,new Blob([bytes],{type:meta.type}));
+ };
  try{
   const sink=new WritableStream({async write(chunk){const bytes=chunk instanceof Uint8Array?chunk:new Uint8Array(chunk);let offset=0;
    if(carry.length){const needed=CHUNK_SIZE-carry.length,take=Math.min(needed,bytes.length),joined=new Uint8Array(carry.length+take);joined.set(carry);joined.set(bytes.subarray(0,take),carry.length);carry=joined;offset=take;if(carry.length===CHUNK_SIZE){await writePart(carry);carry=new Uint8Array(0);}}
@@ -65,7 +89,9 @@ async function storeZipEntryInChunks(entry,meta,jobId,role,maxSize){
   },async close(){if(carry.length)await writePart(carry);}});
   await entry.getData(sink);
   if(total!==Number(meta.size))throw new Error("Extraction incomplète ou taille incorrecte pour "+meta.name+". Le fichier n’a pas été ajouté à la file.");
-  return {...meta,chunked:true,jobId,role};
+  let fingerprint=null;
+  if(fingerprintAvailable){try{const manifest="wukong-sha256-chunks-v1|"+total+"|"+chunkHashes.join("|");const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(manifest));fingerprint="sha256-chunked-v1:"+Array.from(new Uint8Array(digest),value=>value.toString(16).padStart(2,"0")).join("");}catch(error){console.warn("Finalisation de l’empreinte SHA-256 impossible.",error);}}
+  return {...meta,chunked:true,jobId,role,fingerprint,fingerprintAlgorithm:fingerprint?"sha256-chunked-v1":null};
  }catch(error){try{await deleteImportChunks(jobId,role);}catch(cleanupError){console.warn("Nettoyage des morceaux ZIP impossible",cleanupError);}throw error;}
 }
 const $=s=>document.querySelector(s);
@@ -1562,12 +1588,12 @@ async function collectImportDiagnostics(){
  const jobs=(await allJobs()).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
  const grouped=await summarizeImportChunks();
  const describeMeta=(job,meta)=>{
-  if(!meta?.chunked)return {name:meta?.name||"Fichier",role:meta?.role||"fichier",chunked:false,expected:0,actual:0,expectedBytes:Number(meta?.size||0),actualBytes:Number(meta?.size||0),integrity:"non découpé"};
+  if(!meta?.chunked)return {name:meta?.name||"Fichier",role:meta?.role||"fichier",chunked:false,expected:0,actual:0,expectedBytes:Number(meta?.size||0),actualBytes:Number(meta?.size||0),integrity:"non découpé",hasFingerprint:!!meta?.fingerprint};
   const key=String(meta.jobId||job.id)+"|"+String(meta.role||"");
   const summary=grouped.get(key)||{count:0,bytes:0,minIndex:Infinity,maxIndex:-Infinity,invalidIndex:false,sizes:new Map()};
   const size=Number(meta.size||0),expected=Math.ceil(size/(1024*1024));
   const valid=summary.count===expected&&!summary.invalidIndex&&summary.sizes.size===expected&&(expected===0||summary.minIndex===0&&summary.maxIndex===expected-1)&&summary.bytes===size&&Array.from(summary.sizes).every(([index,bytes])=>bytes===Math.min(1024*1024,size-index*1024*1024));
-  return {name:meta.name||"Fichier",role:meta.role||"fichier",chunked:true,expected,actual:summary.count,expectedBytes:size,actualBytes:summary.bytes,integrity:valid?"intègre":"incomplet ou désordonné"};
+  return {name:meta.name||"Fichier",role:meta.role||"fichier",chunked:true,expected,actual:summary.count,expectedBytes:size,actualBytes:summary.bytes,integrity:valid?"intègre":"incomplet ou désordonné",hasFingerprint:!!meta.fingerprint};
  };
  return jobs.map(job=>{
   const metas=[job.video,job.pdf,job.descriptor,...(job.pdfs||[]),...(job.pdfCandidates||[]).map(item=>item.meta),...(job.cleanupMetas||[])].filter(Boolean);
@@ -1582,7 +1608,7 @@ async function renderImportDiagnostics(){
  host.innerHTML='<p>Vérification des fichiers temporaires…</p>';
  try{
   const rows=await collectImportDiagnostics(),bad=rows.filter(row=>row.integrity==="à vérifier").length,interrupted=rows.filter(row=>row.state==="préparation interrompue").length,pending=rows.filter(row=>row.gemini==="pending"||row.gemini==="running").length;
-  const details=rows.map(row=>'<article class="import-diagnostic-item"><div><b>'+escapeHTML(row.name)+'</b><span class="batch-status '+(row.integrity==="à vérifier"?"is-warning":row.imported?"is-done":"")+'">'+escapeHTML(row.state)+'</span></div><p>'+escapeHTML(row.integrity)+' · '+row.files.length+' fichier(s) suivi(s) · Gemini : '+escapeHTML(row.gemini)+'</p>'+(row.files.length?'<ul>'+row.files.map(file=>'<li>'+escapeHTML(file.name)+' — '+escapeHTML(file.role)+' : '+escapeHTML(file.integrity)+(file.chunked?' ('+file.actual+'/'+file.expected+' morceaux · '+file.actualBytes+'/'+file.expectedBytes+' octets)':'')+'</li>').join("")+'</ul>':'')+(row.files.filter(file=>file.integrity!=="intègre"&&["video","pdf","descriptor"].includes(file.role)).map(file=>'<label class="diagnostic-repair-source">Réassocier '+escapeHTML(file.role)+' · '+escapeHTML(file.name)+'<input type="file" accept="'+(file.role==="video"?"video/*":file.role==="pdf"?".pdf,application/pdf":"*/*")+'" data-diagnostic-repair="'+escapeHTML(row.id)+'" data-diagnostic-repair-role="'+escapeHTML(file.role)+'"></label>').join(""))+(row.lastError?'<small>'+escapeHTML(row.lastError)+'</small>':'')+(row.diagnosticLastCheck?'<div class="diagnostic-last-check"><b>Dernier test : </b>'+new Date(row.diagnosticLastCheck.at||0).toLocaleString('fr-FR')+' · '+Number(row.diagnosticLastCheck.passed||0)+' lisible(s) · '+Number(row.diagnosticLastCheck.failed||0)+' problème(s)<ul>'+(row.diagnosticLastCheck.messages||[]).map(message=>'<li>'+escapeHTML(message)+'</li>').join('')+'</ul></div>':'')+(row.imported?'':'<div class="import-diagnostic-actions"><button type="button" class="secondary-btn" data-diagnostic-verify="'+escapeHTML(row.id)+'">Tester la lecture des fichiers</button>'+(row.gemini!=="done"&&row.files.some(file=>file.role==="pdf")?'<button type="button" class="secondary-btn" data-diagnostic-gemini="'+escapeHTML(row.id)+'">Réessayer Gemini pour ce PDF</button>':'')+'</div>')+'</article>').join("");
+  const details=rows.map(row=>'<article class="import-diagnostic-item"><div><b>'+escapeHTML(row.name)+'</b><span class="batch-status '+(row.integrity==="à vérifier"?"is-warning":row.imported?"is-done":"")+'">'+escapeHTML(row.state)+'</span></div><p>'+escapeHTML(row.integrity)+' · '+row.files.length+' fichier(s) suivi(s) · Gemini : '+escapeHTML(row.gemini)+'</p>'+(row.files.length?'<ul>'+row.files.map(file=>'<li>'+escapeHTML(file.name)+' — '+escapeHTML(file.role)+' : '+escapeHTML(file.integrity)+(file.chunked?' ('+file.actual+'/'+file.expected+' morceaux · '+file.actualBytes+'/'+file.expectedBytes+' octets)':'')+' · '+(file.hasFingerprint?'empreinte SHA-256 disponible':'empreinte à établir lors d’une réparation')+'</li>').join("")+'</ul>':'')+(row.files.filter(file=>file.integrity!=="intègre"&&["video","pdf","descriptor"].includes(file.role)).map(file=>'<label class="diagnostic-repair-source">Réassocier '+escapeHTML(file.role)+' · '+escapeHTML(file.name)+'<input type="file" accept="'+(file.role==="video"?"video/*":file.role==="pdf"?".pdf,application/pdf":"*/*")+'" data-diagnostic-repair="'+escapeHTML(row.id)+'" data-diagnostic-repair-role="'+escapeHTML(file.role)+'"></label>').join(""))+(row.lastError?'<small>'+escapeHTML(row.lastError)+'</small>':'')+(row.diagnosticLastCheck?'<div class="diagnostic-last-check"><b>Dernier test : </b>'+new Date(row.diagnosticLastCheck.at||0).toLocaleString('fr-FR')+' · '+Number(row.diagnosticLastCheck.passed||0)+' lisible(s) · '+Number(row.diagnosticLastCheck.failed||0)+' problème(s)<ul>'+(row.diagnosticLastCheck.messages||[]).map(message=>'<li>'+escapeHTML(message)+'</li>').join('')+'</ul></div>':'')+(row.imported?'':'<div class="import-diagnostic-actions"><button type="button" class="secondary-btn" data-diagnostic-verify="'+escapeHTML(row.id)+'">Tester la lecture des fichiers</button>'+(row.gemini!=="done"&&row.files.some(file=>file.role==="pdf")?'<button type="button" class="secondary-btn" data-diagnostic-gemini="'+escapeHTML(row.id)+'">Réessayer Gemini pour ce PDF</button>':'')+'</div>')+'</article>').join("");
   host.innerHTML='<div class="import-diagnostic-summary"><b>'+rows.length+' travail(aux) local(aux)</b><span>'+bad+' intégrité(s) à vérifier</span><span>'+interrupted+' préparation(s) interrompue(s)</span><span>'+pending+' analyse(s) Gemini à reprendre</span></div>'+(rows.length?details:'<p>Aucun travail temporaire enregistré.</p>');
   host.dataset.diagnostics=JSON.stringify(rows);
  }catch(error){host.innerHTML='<p class="diagnostic-error">Diagnostic impossible : '+escapeHTML(error.message||String(error))+'</p>';}
@@ -1597,13 +1623,23 @@ async function repairImportDiagnosticSource(jobId,role,file){
  if(!current){toast("Aucun fichier source de ce type n’est référencé pour ce travail.");return;}
  if(Number(file.size)!==Number(current.size)){toast("Taille différente : le fichier n’a pas été associé. Sélectionne la source de même taille.");return;}
  const oldName=String(current.name||"").trim().toLowerCase(),newName=String(file.name||"").trim().toLowerCase();
- if(oldName!==newName&&!confirm("Le nom du fichier est différent. Sa taille correspond ("+file.size+" octets), mais cela ne garantit pas que son contenu soit identique. Confirmer l’association de « "+file.name+" » à la place de « "+current.name+" » ?"))return;
  const expected=role==="video"?"video/":role==="pdf"?"application/pdf":"";
  if(expected&&file.type&&!file.type.startsWith(expected)){toast("Le type du fichier ne correspond pas au média attendu.");return;}
+ let oldFingerprint=current.fingerprint||null,newFingerprint=null;
+ try{newFingerprint=await fingerprintBlobInChunks(file);}catch(error){console.warn("Empreinte du fichier de remplacement impossible.",error);}
+ if(!oldFingerprint){
+  try{const previous=await loadChunkedFile(current);oldFingerprint=await fingerprintBlobInChunks(previous);}catch(error){console.warn("L’ancienne source ne peut pas être empreintée ; une validation manuelle sera nécessaire.",error);}
+ }
+ const sameContent=!!oldFingerprint&&!!newFingerprint&&oldFingerprint===newFingerprint;
+ if(!sameContent){
+  const reason=!oldFingerprint||!newFingerprint?"L’identité du contenu ne peut pas être certifiée (empreinte indisponible ou ancien fichier illisible).":"Le contenu du fichier est différent de l’original.";
+  if(!confirm(reason+" La taille correspond ("+file.size+" octets), mais cela ne garantit pas une identité. Confirmer explicitement le remplacement de « "+current.name+" » par « "+file.name+" » ?"))return;
+ }else if(oldName!==newName&&!confirm("Le contenu est identique (empreinte SHA-256 vérifiée), mais le nom diffère. Confirmer cette réassociation ?"))return;
  const stagingId=String(job.id)+"-repair-"+role+"-"+Date.now();
  let staged=null,committed=false;
  try{
-  staged=await persistBlobInChunks(file,file,stagingId,role);
+  staged=await persistBlobInChunks(file,file,stagingId,role,null,newFingerprint);
+  if(newFingerprint&&staged.fingerprint!==newFingerprint)throw new Error("L’empreinte du fichier a changé pendant sa préparation ; l’ancienne source est conservée.");
   await loadChunkedFile(staged);
   const oldMeta=current;
   job[role]=staged;
