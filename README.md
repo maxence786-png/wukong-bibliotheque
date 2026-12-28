@@ -478,3 +478,7 @@ Cette version améliore le cache des dépendances PDF.js. Elle ne prétend pas a
 - La fiche suggérée est présélectionnée, mais le rattachement reste manuel et demande confirmation : aucun PDF n'est associé automatiquement.
 - Si plusieurs fiches sont trop proches, aucune suggestion n'est faite ; le choix manuel reste disponible.
 - Les fiches existantes ne sont jamais remplacées.
+
+
+### V10.125 — création d’une fiche depuis un PDF isolé
+Un PDF isolé peut directement créer une nouvelle fiche technique, avec un titre prérempli depuis le nom du fichier et une catégorie à choisir. Le document est validé et les doublons sont contrôlés avant l’enregistrement. La fiche conserve le PDF original ; son contenu technique reste à compléter. En cas d’échec, le PDF reste dans la file.
