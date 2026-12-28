@@ -1483,7 +1483,9 @@ async function prepareBatch(){
      await saveJob(q);batchQueue.push(q);
      $("#batchProgress").textContent="PDF isolé sauvegardé · "+(i+1)+"/"+pdfs.length;
     }
-    await commitPreparedBatch(batchQueue,previous);await cleanupRetiredImportJobs(previous);oldQueueReplaced=true;
+    if(batchQueue.length>unique.length)throw new Error("Anomalie de comptage : "+batchQueue.length+" éléments préparés pour "+unique.length+" fichiers extraits. L’ancienne file est conservée.");
+    if(batchQueue.length>unique.length)throw new Error("Anomalie de comptage : "+batchQueue.length+" éléments préparés pour "+unique.length+" fichiers extraits. Le nouveau lot n’a pas remplacé l’ancienne file.");
+   await commitPreparedBatch(batchQueue,previous);await cleanupRetiredImportJobs(previous);oldQueueReplaced=true;
     await renderBatchPreview();$("#batchProgress").textContent=batchQueue.length+" PDF isolé(s) ajoutés à la file. Choisis une fiche existante pour rattacher chaque document.";
     $("#resumeBatchBtn").hidden=false;$("#clearBatchBtn").hidden=false;return;
    }
@@ -1506,7 +1508,6 @@ async function prepareBatch(){
     await saveJob(q);batchQueue.push(q);
     $("#batchProgress").textContent="Fiche préparée et sauvegardée · "+(i+1)+"/"+videos.length;
    }
-   if(batchQueue.length>unique.length)throw new Error("Anomalie de comptage : "+batchQueue.length+" éléments préparés pour "+unique.length+" fichiers extraits. Le nouveau lot n’a pas remplacé l’ancienne file.");
    const orphanPdfs=pdfs.filter(file=>!usedPdfs.has(file));
    for(let i=0;i<orphanPdfs.length;i++){
     const id=crypto.randomUUID();createdIds.push(id);await saveJob({id,state:"preparing",createdAt:Date.now()});const pdf=await orphanPdfs[i].store(id,"pdf"),pdfFile=await loadChunkedFile(pdf),validation=await validatePdfFile(pdfFile);
