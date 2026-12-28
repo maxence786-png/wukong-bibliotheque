@@ -114,6 +114,16 @@ check("Audit de lecture des PDF et vidéos", () => {
   assert.match(app, /URL\.createObjectURL\(primaryVideo\.blob\)/, "Lecture de la vidéo locale absente");
   assert.match(app, /Lecture intégrée indisponible/, "Solution de repli PDF absente");
 });
+check("Libération des URL médias lors des changements de vue", () => {
+  assert.match(app, /const viewObjectUrls=new Map\(\)/, "Registre des URL médias absent");
+  assert.match(app, /function createViewObjectURL\(blob\)/, "Création suivie des URL médias absente");
+  assert.match(app, /function revokeViewObjectURLs\(view\)/, "Libération des URL médias absente");
+  assert.match(app, /if\(currentView!==view\)revokeViewObjectURLs\(currentView\)/, "La navigation ne libère pas les URL de la vue quittée");
+  assert.match(app, /revokeViewObjectURLs\("library"\)/, "Le rafraîchissement de bibliothèque ne libère pas ses anciennes miniatures");
+  assert.match(app, /revokeViewObjectURLs\("detail"\)/, "Le changement de fiche ne libère pas les anciens médias");
+  assert.match(app, /href="\'\+createViewObjectURL\(blob\)\+'"/, "Le lien PDF de secours n'utilise pas le registre de nettoyage");
+  assert.match(app, /function downloadBlob\(blob,name\).*URL\.createObjectURL\(blob\)/, "L'URL de téléchargement doit conserver son nettoyage autonome");
+});
 check("Protection des données IndexedDB", () => {
   assert.match(app, /const DB_NAME = ["']wukong-local-v1["']/, "Nom de base IndexedDB inattendu");
   assert.match(app, /const CATEGORIES[\s\S]*?const DB_NAME = ["']wukong-local-v1["'], STORE = ["']techniques["'], DOC_STORE = ["']documents["'], JOB_STORE = ["']importJobs["']/, "Noms des magasins IndexedDB inattendus");
