@@ -520,3 +520,5 @@
 .diagnostic-orphan-summary li{overflow-wrap:anywhere}.diagnostic-orphan-summary small{display:block;margin-top:8px}
 
 .diagnostic-orphan-summary li button{margin:6px 0 10px;display:inline-flex;max-width:100%;white-space:normal;text-align:left}
+
+.diagnostic-orphan-summary li{padding-bottom:8px}.diagnostic-orphan-summary li button{margin-top:7px}
