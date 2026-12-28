@@ -1290,7 +1290,7 @@ async function expandZipArchives(selectedFiles,globalCategory){
  const files=[...selectedFiles],archives=files.filter(f=>/\.zip$/i.test(f.name||"")||/application\/(?:zip|x-zip-compressed)/i.test(f.type||""));
  const readers=[],sources=files.filter(f=>!archives.includes(f)).map(file=>({name:file.name,type:file.type||"application/octet-stream",size:file.size,lastModified:file.lastModified||Date.now(),webkitRelativePath:file.webkitRelativePath||file.name,store:async(jobId,role)=>persistBlobInChunks(file,file,jobId,role)}));
  if(!archives.length)return{files:sources,close:async()=>{}};
- const zipApi=window.WukongZip;
+ const zipApi=window.WukongZip||(window.WukongZipPromise?await window.WukongZipPromise:null);
  if(!zipApi?.ZipReader||!zipApi?.BlobReader||typeof WritableStream==="undefined")throw new Error("Le lecteur ZIP sécurisé n’est pas encore chargé ou les flux de fichiers ne sont pas pris en charge. Vérifie la connexion puis recharge l’application.");
  const isAndroid=/Android/i.test(navigator.userAgent||"");
  const MAX_ENTRIES=1200,MAX_SINGLE=300*1024*1024,MAX_RATIO=1500;
