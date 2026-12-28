@@ -988,6 +988,16 @@ check("Nettoyage des imports terminés sans perte des fiches enregistrées", () 
   assert.match(app, /await renderBatchPreview\(\);await renderHome\(\);/, "La file affichée doit être actualisée après l'import");
 });
 
+
+check("V10.99 — réassociation non destructive des sources manquantes", () => {
+  assert.match(app, /async function repairImportDiagnosticSource\(/, "La réparation ciblée d’une source doit exister");
+  assert.match(app, /Number\(file\.size\)!==Number\(current\.size\)/, "La taille de la source doit être comparée avant association");
+  assert.match(app, /await loadChunkedFile\(staged\)/, "Le fichier temporaire doit être relu avant validation");
+  assert.match(app, /job\.cleanupMetas=\[\.\.\.\(job\.cleanupMetas\|\|\[\]\),oldMeta\]/, "L’ancienne source doit rester référencée pour un nettoyage ultérieur contrôlé");
+  assert.match(app, /data-diagnostic-repair-role/, "Le diagnostic doit permettre de choisir le rôle à réparer");
+  assert.match(sw, /wukong-shell-v10-99/, "Le cache PWA doit être renouvelé en V10.99");
+});
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log("\nAudit Wukong terminé.");
 
