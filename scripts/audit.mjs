@@ -173,6 +173,15 @@ check("Partage volontaire des PDF entre plusieurs fiches", () => {
   assert.match(app, /sans créer un doublon dans la fiche cible/, "La confirmation de partage ne précise pas la prévention du doublon local");
   assert.match(app, /function appendNewMedia\(target,media\)/, "Le mécanisme de rattachement sans écrasement est absent");
 });
+check("Correction manuelle des associations PDF ambiguës", () => {
+  assert.match(app, /candidates:hits/, "Les candidats de correspondances exactes ambiguës ne sont pas conservés");
+  assert.match(app, /candidates:folderHits/, "Les candidats du même dossier ne sont pas conservés");
+  assert.match(app, /candidates:close\.map\(x=>x\.file\)/, "Les candidats de noms proches ne sont pas conservés");
+  assert.match(app, /pdfCandidates\.push\(\{name:candidate\.name,size:candidate\.size,role,meta:stored\}\)/, "Les PDF candidats ne sont pas stockés en morceaux");
+  assert.match(app, /data-pdf-candidate=/, "Le sélecteur manuel de PDF est absent");
+  assert.match(app, /q\.pdfAmbiguous=false;q\.pdfNeedsConfirmation=true;q\.pdfMatchMethod="choix manuel"/, "Le choix manuel ne lève pas l'ambiguïté avec confirmation obligatoire");
+  assert.match(app, /Nettoyage des PDF candidats impossible/, "Le nettoyage des PDF candidats après import est absent");
+});
 check("Associations ZIP testées sur des noms réels", () => {
   const start = app.indexOf("function batchStem(");
   const end = app.indexOf("async function extractPdfText(", start);
