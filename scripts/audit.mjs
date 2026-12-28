@@ -3,6 +3,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
+import vm from "node:vm";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (file) => readFileSync(resolve(root, file), "utf8");
@@ -131,6 +132,34 @@ check("Audit final V10.59 à V10.71", () => {
   assert.match(app, /aria-live","polite"/, "Annonce accessible du rendu PDF absente");
   assert.match(app, /role","alert"/, "Alerte accessible PDF absente");
   assert.match(sw, /wukong-shell-v10-71/, "Cache PWA non synchronisé avec la version");
+});
+check("Associations ZIP testées sur des noms réels", () => {
+  const start = app.indexOf("function batchStem(");
+  const end = app.indexOf("async function extractPdfText(", start);
+  assert.ok(start >= 0 && end > start, "Fonctions d'association ZIP introuvables");
+  const context = {};
+  vm.runInNewContext(app.slice(start, end) + "\\nglobalThis.matchingFile = matchingFile;", context);
+  const match = context.matchingFile;
+  const exact = match(
+    { name: "Projection-sacrifice-video.mp4", webkitRelativePath: "Lot/Projection-sacrifice-video.mp4" },
+    [{ name: "Projection-sacrifice-fiche.pdf", webkitRelativePath: "Lot/Projection-sacrifice-fiche.pdf" }]
+  );
+  assert.equal(exact.file?.name, "Projection-sacrifice-fiche.pdf", "Les mots communs ne sont pas reconnus");
+  assert.equal(exact.needsConfirmation, true, "Une correspondance par similarité doit être confirmée");
+  const sharedFolder = match(
+    { name: "Tao-video.mp4", webkitRelativePath: "Lot/Tao-video.mp4" },
+    [{ name: "Fiche-generale.pdf", webkitRelativePath: "Lot/Fiche-generale.pdf" }]
+  );
+  assert.equal(sharedFolder.method, "document unique du même dossier", "La fiche commune du dossier n'est pas reconnue");
+  assert.equal(sharedFolder.needsConfirmation, true, "La fiche commune doit demander confirmation");
+  const ambiguous = match(
+    { name: "Projection-sacrifice-video.mp4", webkitRelativePath: "Lot/Projection-sacrifice-video.mp4" },
+    [
+      { name: "Projection-sacrifice-fiche-A.pdf", webkitRelativePath: "Docs/A.pdf" },
+      { name: "Projection-sacrifice-fiche-B.pdf", webkitRelativePath: "Docs/B.pdf" }
+    ]
+  );
+  assert.equal(ambiguous.ambiguous, true, "Deux fiches de score équivalent doivent rester ambiguës");
 });
 check("Import ZIP massif sécurisé", () => {
   assert.match(html, /id="batchZipFiles"/, "Sélecteur de fichiers ZIP absent");
