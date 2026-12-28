@@ -124,7 +124,7 @@ check("Libération des URL médias lors des changements de vue", () => {
   assert.match(app, /const viewObjectUrls=new Map\(\)/, "Registre des URL médias absent");
   assert.match(app, /function createViewObjectURL\(blob\)/, "Création suivie des URL médias absente");
   assert.match(app, /function revokeViewObjectURLs\(view\)/, "Libération des URL médias absente");
-  assert.match(app, /if\(currentView!==view\)revokeViewObjectURLs\(currentView\)/, "La navigation ne libère pas les URL de la vue quittée");
+  assert.ok(app.includes('if(currentView!==view){if(currentView==="detail")cleanupPdfViewers();revokeViewObjectURLs(currentView);'), "La navigation ne libère pas les URL de la vue quittée");
   assert.match(app, /revokeViewObjectURLs\("library"\)/, "Le rafraîchissement de bibliothèque ne libère pas ses anciennes miniatures");
   assert.match(app, /revokeViewObjectURLs\("detail"\)/, "Le changement de fiche ne libère pas les anciens médias");
   assert.match(app, /createViewObjectURL\(blob\)/, "Le lien PDF de secours n'utilise pas le registre de nettoyage");
