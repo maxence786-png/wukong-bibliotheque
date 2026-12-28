@@ -1062,3 +1062,13 @@ check("V10.97 — diagnostic des imports sans chargement massif des blobs", () =
   assert.match(app, /summary\.bytes===size/, "La taille totale doit rester contrôlée");
   assert.match(sw, /wukong-shell-v10-97/, "Le cache PWA doit être renouvelé");
 });
+
+check("V10.98 — reprise Gemini depuis le stockage et affichage du dernier diagnostic", () => {
+  assert.match(app, /const stored=\(await allJobs\(\)\)\.find\(item=>String\(item\.id\)===String\(jobId\)\)/, "La reprise Gemini doit retrouver un travail persistant même si la file mémoire est vide");
+  assert.match(app, /batchQueue\.push\(job\)/, "Le travail restauré doit être réinjecté dans la file active");
+  assert.match(app, /await loadChunkedFile\(job\.pdf\)/, "Le PDF doit être vérifié avant de relancer Gemini");
+  assert.match(app, /diagnosticLastCheck:job\.diagnosticLastCheck\|\|null/, "Le dernier contrôle doit être inclus dans le diagnostic");
+  assert.match(app, /row\.diagnosticLastCheck\?/, "Le dernier contrôle doit être visible dans l'interface");
+  assert.match(app, /diagnostic-last-check/, "Le dernier contrôle doit avoir un affichage dédié");
+  assert.match(sw, /wukong-shell-v10-98/, "Le cache PWA doit être renouvelé en V10.98");
+});

@@ -1574,7 +1574,7 @@ async function collectImportDiagnostics(){
   const unique=new Map();for(const meta of metas){const key=meta.chunked?String(meta.jobId||job.id)+"|"+String(meta.role):String(meta.name)+"|"+String(meta.size);if(!unique.has(key))unique.set(key,describeMeta(job,meta));}
   const files=[...unique.values()],bad=files.filter(file=>file.integrity!=="intègre"&&file.integrity!=="non découpé");
   const state=job.imported?"fiche déjà intégrée":job.state==="interrupted"?"préparation interrompue":job.geminiAnalysisStatus==="error"?"erreur Gemini":job.geminiAnalysisStatus==="pending"?"analyse Gemini en attente":job.geminiAnalysisStatus==="running"?"analyse à reprendre":job.geminiAnalysisStatus==="done"?"analyse Gemini terminée":job.state||"état non précisé";
-  return {id:job.id,name:job.video?.name||job.pdf?.name||job.descriptor?.name||"Élément sans nom",state,gemini:job.geminiAnalysisStatus||"non lancée",lastError:job.lastError||job.pdfError||job.geminiAnalysisError||"",files,integrity:bad.length?"à vérifier":files.length?"contrôlé":"aucun média référencé",createdAt:job.createdAt||null,imported:!!job.imported};
+  return {id:job.id,name:job.video?.name||job.pdf?.name||job.descriptor?.name||"Élément sans nom",state,gemini:job.geminiAnalysisStatus||"non lancée",lastError:job.lastError||job.pdfError||job.geminiAnalysisError||"",files,integrity:bad.length?"à vérifier":files.length?"contrôlé":"aucun média référencé",diagnosticLastCheck:job.diagnosticLastCheck||null,createdAt:job.createdAt||null,imported:!!job.imported};
  });
 }
 async function renderImportDiagnostics(){
@@ -1582,7 +1582,7 @@ async function renderImportDiagnostics(){
  host.innerHTML='<p>Vérification des fichiers temporaires…</p>';
  try{
   const rows=await collectImportDiagnostics(),bad=rows.filter(row=>row.integrity==="à vérifier").length,interrupted=rows.filter(row=>row.state==="préparation interrompue").length,pending=rows.filter(row=>row.gemini==="pending"||row.gemini==="running").length;
-  const details=rows.map(row=>'<article class="import-diagnostic-item"><div><b>'+escapeHTML(row.name)+'</b><span class="batch-status '+(row.integrity==="à vérifier"?"is-warning":row.imported?"is-done":"")+'">'+escapeHTML(row.state)+'</span></div><p>'+escapeHTML(row.integrity)+' · '+row.files.length+' fichier(s) suivi(s) · Gemini : '+escapeHTML(row.gemini)+'</p>'+(row.files.length?'<ul>'+row.files.map(file=>'<li>'+escapeHTML(file.name)+' — '+escapeHTML(file.role)+' : '+escapeHTML(file.integrity)+(file.chunked?' ('+file.actual+'/'+file.expected+' morceaux · '+file.actualBytes+'/'+file.expectedBytes+' octets)':'')+'</li>').join("")+'</ul>':'')+(row.lastError?'<small>'+escapeHTML(row.lastError)+'</small>':'')+(row.imported?'':'<div class="import-diagnostic-actions"><button type="button" class="secondary-btn" data-diagnostic-verify="'+escapeHTML(row.id)+'">Tester la lecture des fichiers</button>'+(row.gemini!=="done"&&row.files.some(file=>file.role==="pdf")?'<button type="button" class="secondary-btn" data-diagnostic-gemini="'+escapeHTML(row.id)+'">Réessayer Gemini pour ce PDF</button>':'')+'</div>')+'</article>').join("");
+  const details=rows.map(row=>'<article class="import-diagnostic-item"><div><b>'+escapeHTML(row.name)+'</b><span class="batch-status '+(row.integrity==="à vérifier"?"is-warning":row.imported?"is-done":"")+'">'+escapeHTML(row.state)+'</span></div><p>'+escapeHTML(row.integrity)+' · '+row.files.length+' fichier(s) suivi(s) · Gemini : '+escapeHTML(row.gemini)+'</p>'+(row.files.length?'<ul>'+row.files.map(file=>'<li>'+escapeHTML(file.name)+' — '+escapeHTML(file.role)+' : '+escapeHTML(file.integrity)+(file.chunked?' ('+file.actual+'/'+file.expected+' morceaux · '+file.actualBytes+'/'+file.expectedBytes+' octets)':'')+'</li>').join("")+'</ul>':'')+(row.lastError?'<small>'+escapeHTML(row.lastError)+'</small>':'')+(row.diagnosticLastCheck?'<div class="diagnostic-last-check"><b>Dernier test : </b>'+new Date(row.diagnosticLastCheck.at||0).toLocaleString('fr-FR')+' · '+Number(row.diagnosticLastCheck.passed||0)+' lisible(s) · '+Number(row.diagnosticLastCheck.failed||0)+' problème(s)<ul>'+(row.diagnosticLastCheck.messages||[]).map(message=>'<li>'+escapeHTML(message)+'</li>').join('')+'</ul></div>':'')+(row.imported?'':'<div class="import-diagnostic-actions"><button type="button" class="secondary-btn" data-diagnostic-verify="'+escapeHTML(row.id)+'">Tester la lecture des fichiers</button>'+(row.gemini!=="done"&&row.files.some(file=>file.role==="pdf")?'<button type="button" class="secondary-btn" data-diagnostic-gemini="'+escapeHTML(row.id)+'">Réessayer Gemini pour ce PDF</button>':'')+'</div>')+'</article>').join("");
   host.innerHTML='<div class="import-diagnostic-summary"><b>'+rows.length+' travail(aux) local(aux)</b><span>'+bad+' intégrité(s) à vérifier</span><span>'+interrupted+' préparation(s) interrompue(s)</span><span>'+pending+' analyse(s) Gemini à reprendre</span></div>'+(rows.length?details:'<p>Aucun travail temporaire enregistré.</p>');
   host.dataset.diagnostics=JSON.stringify(rows);
  }catch(error){host.innerHTML='<p class="diagnostic-error">Diagnostic impossible : '+escapeHTML(error.message||String(error))+'</p>';}
@@ -1600,10 +1600,12 @@ async function verifyImportDiagnosticJob(jobId){
  $("#batchProgress").textContent=status;toast(status);await renderImportDiagnostics();
 }
 async function retryImportDiagnosticGemini(jobId){
- const job=batchQueue.find(item=>item.id===jobId);
- if(!job){toast("Recharge d’abord la file enregistrée pour reprendre cet import.");return;}
+ let job=batchQueue.find(item=>item.id===jobId);
+ if(!job){const stored=(await allJobs()).find(item=>String(item.id)===String(jobId));if(stored){job={...stored,video:stored.video?restoreFile(stored.video):null,pdf:stored.pdf?restoreFile(stored.pdf):null,descriptor:stored.descriptor?restoreFile(stored.descriptor):null};batchQueue.push(job);}}
+ if(!job){toast("Cet import n’est plus présent dans le stockage local.");return;}
  if(!job.pdf||job.pdfAmbiguous){toast("Ce PDF est absent ou son association doit d’abord être confirmée.");return;}
  if(job.imported){toast("Cette fiche est déjà intégrée ; aucune nouvelle analyse n’est nécessaire.");return;}
+ try{await loadChunkedFile(job.pdf);}catch(error){toast("PDF indisponible : "+(error.message||String(error)));await renderImportDiagnostics();return;}
  job.geminiAnalysisStatus="pending";job.geminiAnalysisError="";await saveJob(job);await renderImportDiagnostics();await analyzeBatchPdfWithGemini(jobId);await renderImportDiagnostics();
 }
 function exportImportDiagnostics(){
