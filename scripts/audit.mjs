@@ -205,7 +205,7 @@ check("Validation de signature des PDF avant stockage", () => {
   assert.match(app, /validation=await validatePdfFile\(pdfFile\)/, "Préparation de lot non protégée");
   assert.match(app, /const pdfFile=await loadChunkedFile\(q\.pdf\),validation=await validatePdfFile\(pdfFile\)/, "Rattachement PDF isolé non protégé");
 });
-check("Audit final V10.59 à V10.86", () => {
+check("Audit final V10.59 à V10.87", () => {
   assert.match(app, /validateRestoredPdfBlob/, "Contrôle des PDF de sauvegarde absent");
   assert.match(app, /quotaKnown/, "Repli si quota navigateur indisponible absent");
   assert.match(app, /pixelBudget=16000000/, "Limite mémoire canvas PDF absente");
