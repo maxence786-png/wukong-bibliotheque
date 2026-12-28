@@ -470,3 +470,11 @@ Cette version améliore le cache des dépendances PDF.js. Elle ne prétend pas a
 - Les PDF isolés ne sont plus comptés comme des vidéos en attente et ne maintiennent plus artificiellement l'import vidéo dans un état « non terminé ».
 - Le bouton d'intégration des vidéos est désactivé lorsqu'il ne reste que des PDF isolés ; les documents restent conservés dans la file pour rattachement manuel.
 - Aucun média, PDF, fiche ou élément de file n'est supprimé par cette clarification.
+
+
+## V10.124 — suggestions prudentes pour les PDF isolés
+- La file compare le nom de chaque PDF isolé aux titres des techniques déjà enregistrées.
+- Une suggestion n'est affichée que si la correspondance est suffisamment solide et non ambiguë.
+- La fiche suggérée est présélectionnée, mais le rattachement reste manuel et demande confirmation : aucun PDF n'est associé automatiquement.
+- Si plusieurs fiches sont trop proches, aucune suggestion n'est faite ; le choix manuel reste disponible.
+- Les fiches existantes ne sont jamais remplacées.

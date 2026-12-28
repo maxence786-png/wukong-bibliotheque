@@ -832,6 +832,22 @@ function batchFolderKey(file){
  const raw=String(file.webkitRelativePath||file.name).replace(/\\/g,"/");
  return raw.includes("/")?batchPathKey({name:raw.slice(0,raw.lastIndexOf("/"))}):"";
 }
+function suggestTechniqueForOrphanPdf(pdfName,techniques){
+ const ignored=new Set(["video","vid","pdf","fiche","technique","document","final","copie","scan","export","wukong","kung","fu","shaolin","muse"]);
+ const tokens=value=>new Set(batchStem(value).split(/\\s+/).filter(token=>token.length>2&&!ignored.has(token)));
+ const source=tokens(pdfName);if(!source.size)return null;
+ const ranked=techniques.map(technique=>{
+  const target=tokens(technique.name||"");if(!target.size)return null;
+  const common=[...source].filter(token=>target.has(token)).length;
+  const dice=2*common/(source.size+target.size);
+  const exact=batchStem(pdfName)===batchStem(technique.name||"");
+  return {technique,common,dice,exact};
+ }).filter(Boolean).sort((a,b)=>Number(b.exact)-Number(a.exact)||b.dice-a.dice||b.common-a.common);
+ const best=ranked[0],second=ranked[1];
+ if(!best||(!best.exact&&(best.common<2||best.dice<.55)))return null;
+ if(!best.exact&&second&&best.dice-second.dice<.14)return null;
+ return {technique:best.technique,confidence:best.exact?1:best.dice,reason:best.exact?"nom identique":"plusieurs mots communs"};
+}
 function matchingFile(video,files){
  // Les rapprochements automatiques restent dans la même source : deux ZIP différents ne partagent jamais leurs candidats, même si leurs noms de fichiers sont identiques.
  const candidates=video.wukongArchiveId?files.filter(file=>file.wukongArchiveId===video.wukongArchiveId):files.filter(file=>!file.wukongArchiveId);
@@ -1389,8 +1405,10 @@ async function renderBatchPreview(){
  const pending=videoJobs.filter(q=>!q.imported).length,done=videoJobs.length-pending;
  const rows=batchQueue.map(q=>{
   if(q.kind==="orphan-pdf"){
-   const options=existingTechniques.map(t=>'<option value="'+escapeHTML(t.id)+'">'+escapeHTML(t.name||"Fiche sans titre")+' · '+escapeHTML(techniqueCategories(t).join(", ")||"Sans catégorie")+'</option>').join("");
-   return '<article class="batch-item orphan-pdf-item" data-batch-row="'+q.id+'" data-batch-duplicate="0" data-batch-no-title="0" data-batch-orphan-pdf="1"><div class="batch-card-top"><b>PDF à rattacher</b><span class="batch-status is-warning">'+(q.imported?'Document rattaché':'Sans vidéo correspondante')+'</span></div><div class="batch-item-main"><h3>'+escapeHTML(q.pdf?.name||"Document PDF")+'</h3><p class="batch-file-name">Document conservé dans la file locale</p><label class="batch-edit-field">Fiche existante<select data-orphan-target="'+q.id+'"><option value="">Choisir une fiche…</option>'+options+'</select></label><div class="batch-actions"><button type="button" class="secondary-btn" data-orphan-attach="'+q.id+'" '+(q.imported?'disabled':'')+'>Rattacher le PDF à cette fiche</button></div><small class="batch-row-status" data-batch-status="'+q.id+'">'+(q.imported?'PDF déjà rattaché.':"Le contenu de la fiche ne sera pas remplacé.")+'</small></div></article>';
+   const suggestion=suggestTechniqueForOrphanPdf(q.pdf?.name||"",existingTechniques),suggestedId=suggestion?.technique?.id;
+   const options=existingTechniques.map(t=>'<option value="'+escapeHTML(t.id)+'" '+(String(t.id)===String(suggestedId)?'selected':'')+'>'+escapeHTML(t.name||"Fiche sans titre")+' · '+escapeHTML(techniqueCategories(t).join(", ")||"Sans catégorie")+(String(t.id)===String(suggestedId)?' · suggestion':'')+'</option>').join("");
+   const hint=suggestion?'Suggestion automatique : « '+escapeHTML(suggestion.technique.name||"Fiche sans titre")+' » ('+escapeHTML(suggestion.reason)+'). Vérifie avant de rattacher.':'Aucune correspondance suffisamment fiable : sélectionne manuellement la fiche.';
+   return '<article class="batch-item orphan-pdf-item" data-batch-row="'+q.id+'" data-batch-duplicate="0" data-batch-no-title="0" data-batch-orphan-pdf="1"><div class="batch-card-top"><b>PDF à rattacher</b><span class="batch-status is-warning">'+(q.imported?'Document rattaché':'Sans vidéo correspondante')+'</span></div><div class="batch-item-main"><h3>'+escapeHTML(q.pdf?.name||"Document PDF")+'</h3><p class="batch-file-name">Document conservé dans la file locale</p><label class="batch-edit-field">Fiche existante<select data-orphan-target="'+q.id+'"><option value="">Choisir une fiche…</option>'+options+'</select></label><small class="batch-row-status">'+hint+'</small><div class="batch-actions"><button type="button" class="secondary-btn" data-orphan-attach="'+q.id+'" '+(q.imported?'disabled':'')+'>Rattacher le PDF à cette fiche</button></div><small class="batch-row-status" data-batch-status="'+q.id+'">'+(q.imported?'PDF déjà rattaché.':"Le contenu de la fiche ne sera pas remplacé.")+'</small></div></article>';
   }
   if(!q.video){return '<article class="batch-item" data-batch-row="'+q.id+'" data-batch-duplicate="0" data-batch-no-title="0" data-batch-failed="'+(batchHasFailedImport(q)?'1':'0')+'"><div class="batch-card-top"><b>Élément incomplet</b><button type="button" class="secondary-btn batch-remove-item" data-batch-remove="'+q.id+'">Retirer</button></div><div class="batch-item-main"><p class="batch-file-name">Référence vidéo manquante ou illisible.</p><small class="batch-row-status" data-batch-status="'+q.id+'">'+escapeHTML(q.lastError||"Fichier temporaire à restaurer ou élément à retirer.")+'</small></div></article>';}
   const title=cleanTechniqueTitle(q.parsed.name),needsTitle=!title;
