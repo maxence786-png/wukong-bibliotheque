@@ -1248,10 +1248,13 @@ async function expandZipArchives(selectedFiles,globalCategory){
    $("#batchProgress").textContent="Lecture de l’index ZIP "+(a+1)+"/"+archives.length+" : "+archive.name;
    const reader=new zipApi.ZipReader(new zipApi.BlobReader(archive),{strictness:"balanced"});
    readers.push(reader);
-   const entries=await reader.getEntries();
+   const entries=[];
+   for await(const entry of reader.getEntriesGenerator({filenameValidation:"balanced"})){
+    totalEntries++;
+    if(totalEntries>MAX_ENTRIES)throw new Error("Archive trop volumineuse en nombre de fichiers (limite : "+MAX_ENTRIES+").");
+    entries.push(entry);
+   }
    if(reader.warnings?.length)console.warn("Avertissements ZIP",archive.name,reader.warnings);
-   totalEntries+=entries.length;
-   if(totalEntries>MAX_ENTRIES)throw new Error("Archive trop volumineuse en nombre de fichiers (limite : "+MAX_ENTRIES+").");
    for(let i=0;i<entries.length;i++){
     const entry=entries[i],path=String(entry.filename||"").replace(/\\/g,"/");
     if(entry.directory||path.startsWith("__MACOSX/")||path.split("/").some(part=>part.startsWith("._")))continue;
