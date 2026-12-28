@@ -1,3 +1,12 @@
+## V10.129 — traçabilité des associations multiples dans les imports ZIP
+
+- Le manifeste source conserve désormais toutes les fiches associées à un même fichier, et non plus seulement la première.
+- Les PDF simplement proposés comme candidats ambigus sont distingués des PDF réellement sélectionnés.
+- Lors d'une sélection manuelle, le manifeste est mis à jour avec les associations confirmées.
+- La réconciliation calcule l'état d'un fichier partagé à partir de tous les travaux concernés et conserve le détail de chaque association.
+- Les anciens champs de compatibilité restent présents pour les bilans déjà enregistrés.
+- Aucun fichier, PDF, vidéo ou fiche existante n'est supprimé.
+
 ## V10.128 — Rapprochement plus précis des PDF dans un ZIP
 
 - Lorsque plusieurs PDF se trouvent dans le même dossier qu'une vidéo, le système compare désormais leurs noms avant de conclure à une ambiguïté.
