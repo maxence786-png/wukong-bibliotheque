@@ -1010,6 +1010,12 @@ check("Aperçus photo/vidéo différés et libérés à la fermeture de vue", ()
   assert.match(css, /\.tech-thumb-video/, "Le style de l'aperçu vidéo doit exister");
 });
 
+check("Interruption de préparation : conservation des éléments non terminés", () => {
+  assert.match(app, /const interrupted=jobs\.filter\(q=>q\.state==="preparing"\|\|q\.state==="staged"\);for\(const q of interrupted\)\{q\.state="interrupted"/, "Les éléments interrompus doivent être conservés et marqués, jamais supprimés automatiquement");
+  assert.doesNotMatch(app.slice(app.indexOf("async function restoreBatchQueue"),app.indexOf("async function clearBatchQueue")), /deleteImportChunks\(q\.id\);await deleteJob\(q\.id\)/, "La restauration ne doit plus effacer automatiquement les fichiers incomplets");
+  assert.match(app, /pdfs:queueItem\.pdfs\|\|\[\]/, "Les métadonnées des PDF supplémentaires doivent être conservées pour nettoyage après enregistrement");
+  assert.match(app, /Array\.isArray\(storageFiles\?\.pdfs\)\?storageFiles\.pdfs\.slice\(\)/, "Le nettoyage doit utiliser les références des PDF supplémentaires, pas les blobs reconstruits");
+});
 check("Nettoyage des imports terminés sans perte des fiches enregistrées", () => {
   assert.match(app, /const cleaned=await cleanupImportedQueueChunks\(q,extraPdfMetas\);/, "Les morceaux temporaires doivent être nettoyés après la transaction d'enregistrement");
   assert.match(app, /if\(cleaned\)\{try\{await deleteJob\(q\.id\);batchQueue=batchQueue\.filter\(item=>item\.id!==q\.id\);\}/, "Un import terminé doit quitter la file après nettoyage réussi");
