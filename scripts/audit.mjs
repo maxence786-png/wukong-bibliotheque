@@ -623,6 +623,22 @@ await checkAsync("Indexation multi-ZIP et fermeture des lecteurs après erreur",
   assert.equal(clean.files[0].name, "visible.pdf", "Seul le PDF exploitable doit être conservé");
   await clean.close();
   assert.equal(closeCount, 1, "Le lecteur du ZIP nettoyé doit être fermé");
+  closeCount = 0;
+  const oversizedArchive = { name: "oversized.zip", type: "application/zip", size: 128, entries: [makeEntry("Lot/huge.mp4", { uncompressedSize: 300 * 1024 * 1024 + 1, compressedSize: 300 * 1024 * 1024 })] };
+  await assert.rejects(() => context.expandZipArchives([oversizedArchive], "Taos"), /Fichier extrait trop volumineux/, "Un fichier dépassant 300 Mio doit être refusé avant extraction");
+  assert.equal(closeCount, 1, "Le lecteur doit être fermé après le refus d'un fichier trop volumineux");
+  closeCount = 0;
+  const ratioArchive = { name: "ratio.zip", type: "application/zip", size: 128, entries: [makeEntry("Lot/ratio.mp4", { uncompressedSize: 2000, compressedSize: 1 })] };
+  await assert.rejects(() => context.expandZipArchives([ratioArchive], "Taos"), /Taux de compression anormalement élevé/, "Un taux de compression supérieur à la limite doit être refusé");
+  assert.equal(closeCount, 1, "Le lecteur doit être fermé après le refus d'un taux de compression anormal");
+  closeCount = 0;
+  const tooManyEntries = { name: "many.zip", type: "application/zip", size: 128, entries: Array.from({ length: 1201 }, (_, index) => makeEntry("Lot/video-" + index + ".mp4")) };
+  await assert.rejects(() => context.expandZipArchives([tooManyEntries], "Taos"), /limite : 1200/, "Une archive dépassant 1 200 entrées doit être refusée");
+  assert.equal(closeCount, 1, "Le lecteur doit être fermé après le dépassement du nombre d'entrées");
+  closeCount = 0;
+  const totalTooLarge = { name: "total-too-large.zip", type: "application/zip", size: 128, entries: Array.from({ length: 7 }, (_, index) => makeEntry("Lot/large-" + index + ".mp4", { uncompressedSize: 300 * 1024 * 1024, compressedSize: 300 * 1024 * 1024 })) };
+  await assert.rejects(() => context.expandZipArchives([totalTooLarge], "Taos"), /Taille totale décompressée supérieure/, "La taille totale décompressée Android supérieure à 2 Gio doit être refusée");
+  assert.equal(closeCount, 1, "Le lecteur doit être fermé après le dépassement de la taille totale");
 });
 
 await checkAsync("Écriture ZIP en morceaux : intégrité, taille et nettoyage après erreur", async () => {
