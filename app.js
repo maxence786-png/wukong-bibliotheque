@@ -1614,16 +1614,18 @@ async function renderImportDiagnostics(){
  }catch(error){host.innerHTML='<p class="diagnostic-error">Diagnostic impossible : '+escapeHTML(error.message||String(error))+'</p>';}
 }
 
-async function repairImportDiagnosticSource(jobId,role,file){
+async function repairImportDiagnosticSource(jobId,role,file,target=role){
  if(!file)return;
- if(!["video","pdf","descriptor"].includes(role)){toast("Ce type de fichier ne peut pas être réparé depuis cet écran.");return;}
  const jobs=await allJobs(),job=jobs.find(item=>String(item.id)===String(jobId));
  if(!job||job.imported){toast("Travail introuvable ou déjà intégré ; aucune modification effectuée.");return;}
- const current=job[role];
- if(!current){toast("Aucun fichier source de ce type n’est référencé pour ce travail.");return;}
+ let current=null,repairType=null,index=-1;
+ if(target==="video"||target==="pdf"||target==="descriptor"){current=job[target];repairType=target;}
+ else if(/^pdfs:\\d+$/.test(target)){index=Number(target.split(":")[1]);current=job.pdfs?.[index]||null;repairType="pdf";}
+ else if(/^pdfCandidates:\\d+$/.test(target)){index=Number(target.split(":")[1]);current=job.pdfCandidates?.[index]?.meta||null;repairType="pdf";}
+ if(!current||!repairType){toast("La source à réparer n’existe plus dans ce travail.");return;}
  if(Number(file.size)!==Number(current.size)){toast("Taille différente : le fichier n’a pas été associé. Sélectionne la source de même taille.");return;}
  const oldName=String(current.name||"").trim().toLowerCase(),newName=String(file.name||"").trim().toLowerCase();
- const expected=role==="video"?"video/":role==="pdf"?"application/pdf":"";
+ const expected=repairType==="video"?"video/":repairType==="pdf"?"application/pdf":"";
  if(expected&&file.type&&!file.type.startsWith(expected)){toast("Le type du fichier ne correspond pas au média attendu.");return;}
  let oldFingerprint=current.fingerprint||null,newFingerprint=null;
  try{newFingerprint=await fingerprintBlobInChunks(file);}catch(error){console.warn("Empreinte du fichier de remplacement impossible.",error);}
@@ -1635,14 +1637,17 @@ async function repairImportDiagnosticSource(jobId,role,file){
   const reason=!oldFingerprint||!newFingerprint?"L’identité du contenu ne peut pas être certifiée (empreinte indisponible ou ancien fichier illisible).":"Le contenu du fichier est différent de l’original.";
   if(!confirm(reason+" La taille correspond ("+file.size+" octets), mais cela ne garantit pas une identité. Confirmer explicitement le remplacement de « "+current.name+" » par « "+file.name+" » ?"))return;
  }else if(oldName!==newName&&!confirm("Le contenu est identique (empreinte SHA-256 vérifiée), mais le nom diffère. Confirmer cette réassociation ?"))return;
- const stagingId=String(job.id)+"-repair-"+role+"-"+Date.now();
+ const storageRole=current.role||repairType,stagingId=String(job.id)+"-repair-"+storageRole+"-"+Date.now();
  let staged=null,committed=false;
  try{
-  staged=await persistBlobInChunks(file,file,stagingId,role,null,newFingerprint);
+  staged=await persistBlobInChunks(file,file,stagingId,storageRole,null,newFingerprint);
   if(newFingerprint&&staged.fingerprint!==newFingerprint)throw new Error("L’empreinte du fichier a changé pendant sa préparation ; l’ancienne source est conservée.");
   await loadChunkedFile(staged);
   const oldMeta=current;
-  job[role]=staged;
+  if(target==="video"||target==="pdf"||target==="descriptor")job[target]=staged;
+  else if(target.startsWith("pdfs:")){job.pdfs[index]=staged;if(job.pdf===oldMeta)job.pdf=staged;}
+  else if(target.startsWith("pdfCandidates:")){job.pdfCandidates[index]={...job.pdfCandidates[index],name:staged.name,size:staged.size,meta:staged};}
+  if(Array.isArray(job.pdfs))job.pdfs=job.pdfs.map(meta=>meta===oldMeta?staged:meta);
   job.cleanupMetas=[...(job.cleanupMetas||[]),oldMeta].filter((meta,index,array)=>meta?.chunked&&array.findIndex(other=>other.jobId===meta.jobId&&other.role===meta.role)===index);
   job.diagnosticLastCheck={at:Date.now(),passed:1,failed:0,messages:["Source réassociée et relue : "+file.name+" ("+file.size+" octets). Ancienne source conservée jusqu’au nettoyage normal après intégration."]};
   await saveJob(job);committed=true;
@@ -1652,7 +1657,7 @@ async function repairImportDiagnosticSource(jobId,role,file){
   await renderImportDiagnostics();
   if(currentView==="bulk")await renderBatchPreview();
  }catch(error){
-  if(staged&&!committed){try{await deleteImportChunks(stagingId,role);}catch(cleanupError){console.warn("Nettoyage du fichier de réparation impossible ; les morceaux restent conservés.",cleanupError);}}
+  if(staged&&!committed){try{await deleteImportChunks(stagingId,storageRole);}catch(cleanupError){console.warn("Nettoyage du fichier de réparation impossible ; les morceaux restent conservés.",cleanupError);}}
   toast("Réassociation impossible : "+(error.message||String(error))+". La source précédente est conservée.");
  }
 }
