@@ -62,7 +62,14 @@ function go(view){const target=$("#"+view+"View");if(!target){console.warn("Vue 
 function categorySetup(){const html='<option value="">Choisir les catégories ci-dessous</option>'+CATEGORIES.map(c=>`<option value="${escapeHTML(c[0])}">${escapeHTML(c[0])}</option>`).join("");$("#formCategory").innerHTML=html;$("#categoryFilter").innerHTML='<option value="">Toutes les catégories</option>'+html;$("#categoryGrid").innerHTML=CATEGORIES.map(c=>`<button class="category-card" data-category="${escapeHTML(c[0])}"><span class="category-arrow">↗</span><div class="category-icon">${c[2]}</div><b>${escapeHTML(c[0])}</b><small>${escapeHTML(c[1])}</small></button>`).join("");const host=$("#formCategories");if(host){host.innerHTML=CATEGORIES.map(c=>'<label class="category-choice"><input type="checkbox" name="categories" value="'+escapeHTML(c[0])+'"><span>'+escapeHTML(c[0])+'</span></label>').join("");host.addEventListener("change",()=>{const chosen=host.querySelector('input[name="categories"]:checked');$("#formCategory").value=chosen?.value||"";});}}
 async function setupDocumentOptions(){const docs=await allDocs();const select=$("#sourceDocumentSelect");if(select)select.innerHTML='<option value="">Aucun document associé</option>'+docs.map(d=>`<option value="${escapeHTML(d.id)}">${escapeHTML(d.federation)} · ${escapeHTML(d.title)}</option>`).join("");}
 function techniqueCategories(t){const values=Array.isArray(t.categories)?t.categories:[];return [...new Set([t.category,...values].filter(x=>CATEGORIES.some(c=>c[0]===x)))];}
-function card(t){const cats=techniqueCategories(t);const thumb=t.media?.find(m=>m.type.startsWith("image/"));const bg=thumb?`style="background-image:url('${URL.createObjectURL(thumb.blob)}')"`:"";return `<article class="tech-card" data-open="${t.id}"><div class="tech-thumb ${thumb?"photo":""}" ${bg}>${thumb?"":(CATEGORIES.find(c=>c[0]===cats[0])?.[2]||"武")}<span class="kind">${t.media?.length?`${t.media.length} média(s)`:"Fiche technique"}</span></div><div class="tech-info"><h3>${escapeHTML(t.name)}</h3><p>${escapeHTML(cats.join(" · ")||"À déterminer")} · ${escapeHTML(t.chinese||t.pinyin||"Nom chinois à compléter")}</p><div class="tech-meta"><span class="difficulty">${escapeHTML(t.difficulty)}</span><button class="fav-btn ${t.favorite?"on":""}" data-fav="${t.id}" aria-label="Favori">${t.favorite?"★":"☆"}</button></div></div></article>`;}
+function mediaKind(media){
+ const type=String(media?.type||media?.blob?.type||"").toLowerCase(),name=String(media?.name||media?.filename||"").toLowerCase(),role=String(media?.role||"").toLowerCase();
+ if(type.startsWith("video/")||role.includes("video")||/\.(mp4|mov|m4v|webm|avi|mkv|3gp)$/i.test(name))return "video";
+ if(type.startsWith("image/")||role.includes("image")||/\.(png|jpe?g|gif|webp|avif|bmp|heic)$/i.test(name))return "image";
+ if(type.includes("pdf")||role.includes("pdf")||/\.pdf$/i.test(name))return "pdf";
+ return "file";
+}
+function card(t){const cats=techniqueCategories(t);const thumb=(t.media||[]).find(m=>mediaKind(m)==="image");const bg=thumb?`style="background-image:url('${URL.createObjectURL(thumb.blob)}')"`:"";return `<article class="tech-card" data-open="${t.id}"><div class="tech-thumb ${thumb?"photo":""}" ${bg}>${thumb?"":(CATEGORIES.find(c=>c[0]===cats[0])?.[2]||"武")}<span class="kind">${t.media?.length?`${t.media.length} média(s)`:"Fiche technique"}</span></div><div class="tech-info"><h3>${escapeHTML(t.name)}</h3><p>${escapeHTML(cats.join(" · ")||"À déterminer")} · ${escapeHTML(t.chinese||t.pinyin||"Nom chinois à compléter")}</p><div class="tech-meta"><span class="difficulty">${escapeHTML(t.difficulty)}</span><button class="fav-btn ${t.favorite?"on":""}" data-fav="${t.id}" aria-label="Favori">${t.favorite?"★":"☆"}</button></div></div></article>`;}
 async function renderHome(){const items=(await allTech()).filter(t=>!t.archivedAt);$("#recentGrid").innerHTML=items.length?items.slice(0,3).map(card).join(""):'<div class="empty"><b>La bibliothèque commence ici.</b>Ajoute ta première technique pour créer le répertoire Wukong.</div>';$("#categoryCount").textContent=`${CATEGORIES.length} catégories`;}
 function normalizeSearchText(value){return String(value??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[’'\x60]/g," ").replace(/[^a-z0-9]+/g," ").trim();}
 function searchValueText(value){
@@ -124,9 +131,7 @@ function matchesMediaFilter(t,filter){
  if(!filter)return true;
  const media=t.media||[];
  if(filter==="none")return media.length===0;
- if(filter==="video")return media.some(m=>String(m.type||"").startsWith("video/")||/video/i.test(String(m.role||"")));
- if(filter==="pdf")return media.some(m=>String(m.type||"").toLowerCase().includes("pdf")||/\.pdf$/i.test(String(m.name||m.filename||"")));
- if(filter==="image")return media.some(m=>String(m.type||"").startsWith("image/"));
+ if(filter==="video"||filter==="pdf"||filter==="image")return media.some(m=>mediaKind(m)===filter);
  return true;
 }
 async function renderLibrary(){
@@ -478,9 +483,9 @@ async function openDetail(id){
  const t=(await allTech()).find(x=>x.id===id);if(!t)return;
  go("detail");
  const media=t.media||[];
- const videos=media.filter(m=>(m.type||"").startsWith("video/"));
- const images=media.filter(m=>(m.type||"").startsWith("image/"));
- const pdfs=media.filter(m=>(m.type||"").includes("pdf")||/\\.pdf$/i.test(m.name||""));
+ const videos=media.filter(m=>mediaKind(m)==="video");
+ const images=media.filter(m=>mediaKind(m)==="image");
+ const pdfs=media.filter(m=>mediaKind(m)==="pdf");
  const primaryVideo=videos[0]||null,primaryImage=!primaryVideo?images[0]||null:null;
  const videoUrl=primaryVideo?URL.createObjectURL(primaryVideo.blob):"";
  const imageUrl=primaryImage?URL.createObjectURL(primaryImage.blob):"";
