@@ -1648,6 +1648,7 @@ async function repairImportDiagnosticSource(jobId,role,file,target=role){
   else if(target.startsWith("pdfs:")){job.pdfs[index]=staged;if(job.pdf===oldMeta)job.pdf=staged;}
   else if(target.startsWith("pdfCandidates:")){job.pdfCandidates[index]={...job.pdfCandidates[index],name:staged.name,size:staged.size,meta:staged};}
   if(Array.isArray(job.pdfs))job.pdfs=job.pdfs.map(meta=>meta===oldMeta?staged:meta);
+  if(Array.isArray(job.pdfCandidates))job.pdfCandidates=job.pdfCandidates.map(candidate=>candidate?.meta===oldMeta?{...candidate,name:staged.name,size:staged.size,meta:staged}:candidate);
   job.cleanupMetas=[...(job.cleanupMetas||[]),oldMeta].filter((meta,index,array)=>meta?.chunked&&array.findIndex(other=>other.jobId===meta.jobId&&other.role===meta.role)===index);
   job.diagnosticLastCheck={at:Date.now(),passed:1,failed:0,messages:["Source réassociée et relue : "+file.name+" ("+file.size+" octets). Ancienne source conservée jusqu’au nettoyage normal après intégration."]};
   await saveJob(job);committed=true;
