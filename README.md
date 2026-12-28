@@ -1,3 +1,12 @@
+## V10.128 — Rapprochement plus précis des PDF dans un ZIP
+
+- Lorsque plusieurs PDF se trouvent dans le même dossier qu'une vidéo, le système compare désormais leurs noms avant de conclure à une ambiguïté.
+- Une fiche au nom nettement plus proche peut être proposée ; les égalités et les scores trop proches restent signalés comme ambigus.
+- Les associations par similarité restent à confirmer par l'instructeur.
+- L'interface affiche le score de rapprochement et précise lorsque le candidat provient du même dossier.
+- Les fiches communes uniques du dossier restent réutilisables par plusieurs vidéos ; les archives ZIP différentes restent strictement séparées.
+- Aucun document ni média existant n'est supprimé ou remplacé.
+
 ## V10.122 — Filtre dédié aux PDF isolés dans la file d’importation
 
 - Ajout d’un filtre « PDF isolés » pour retrouver rapidement les documents PDF sans vidéo correspondante dans la file.
