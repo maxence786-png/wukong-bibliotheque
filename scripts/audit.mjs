@@ -80,6 +80,40 @@ check("Détection homogène des médias même sans type MIME", () => {
   assert.equal(kind({name:"notes.txt"}), "file");
   assert.equal(kind({}), "file");
 });
+check("Audit des fiches, catégories, recherche et favoris", () => {
+  assert.match(app, /async function handleSubmit\(e\)/, "Enregistrement de fiche absent");
+  const submitStart=app.indexOf("async function handleSubmit("), submitEnd=app.indexOf("const SEED_DOCS",submitStart), submit=app.slice(submitStart,submitEnd);
+  assert.match(submit, /const media=\[\.\.\.\(existing\?\.media\|\|\[\]\)/, "La modification doit conserver les médias existants");
+  assert.match(submit, /favorite:existing\?\.favorite\|\|false/, "La modification doit conserver le favori");
+  assert.match(submit, /createdAt:existing\?\.createdAt\|\|Date\.now\(\)/, "La modification doit conserver la date de création");
+  assert.match(submit, /await saveTech\(record\)/, "La fiche n'est pas persistée");
+  assert.match(app, /async function editTechnique\(id\)/, "Édition de fiche absente");
+  assert.match(app, /input\.checked=selectedCats\.includes\(input\.value\)/, "Les catégories multiples ne sont pas restaurées à l'édition");
+  assert.match(app, /function techniqueCategories\(t\)/, "Normalisation des catégories absente");
+  assert.match(app, /function techniqueSearchFields\(t\)/, "Index de recherche des champs absent");
+  assert.match(app, /scores\.every\(n=>n>0\)/, "La recherche multi-termes ne vérifie pas chaque terme");
+  assert.match(app, /SEARCH_SYNONYMS/, "Synonymes de recherche absents");
+  assert.match(app, /async function toggleFavorite\(id\)/, "Action favori absente");
+  assert.match(app, /filter\(t=>t\.favorite&&!t\.archivedAt\)/, "Les favoris archivés doivent rester masqués");
+  assert.match(app, /async function applyBulkLibraryAction\(action\)/, "Gestion groupée des catégories absente");
+});
+check("Audit des parcours et relations pédagogiques", () => {
+  assert.match(app, /async function addLearningLink\(sourceId\)/, "Création des relations absente");
+  assert.match(app, /reachesSource\(targetId\)/, "La prévention des cycles de relations est absente");
+  assert.match(app, /async function removeLearningLink\(sourceId,targetId\)/, "Suppression d'une relation absente");
+  assert.match(app, /async function saveLearningPath\(\)/, "Enregistrement des parcours ordonnés absent");
+  assert.match(app, /pathDraft\.length<2/, "La validation du nombre minimal d'étapes est absente");
+  assert.match(app, /async function renderLearningPaths\(\)/, "Vue globale des relations absente");
+});
+check("Audit de lecture des PDF et vidéos", () => {
+  assert.match(app, /async function mountPdfViewer\(host,blob,title=/, "Lecteur PDF intégré absent");
+  assert.match(app, /data-pdf-prev/, "Navigation PDF absente");
+  assert.match(app, /data-pdf-zoom-in/, "Zoom PDF absent");
+  assert.match(app, /pdfjsLib\.getDocument\(\{data\}\)/, "Chargement PDF.js absent");
+  assert.match(app, /controls playsinline preload="metadata"/, "Lecture vidéo adaptée au mobile absente");
+  assert.match(app, /URL\.createObjectURL\(primaryVideo\.blob\)/, "Lecture de la vidéo locale absente");
+  assert.match(app, /Lecture intégrée indisponible/, "Solution de repli PDF absente");
+});
 check("Protection des données IndexedDB", () => {
   assert.match(app, /const DB_NAME = ["']wukong-local-v1["']/, "Nom de base IndexedDB inattendu");
   assert.match(app, /const CATEGORIES[\s\S]*?const DB_NAME = ["']wukong-local-v1["'], STORE = ["']techniques["'], DOC_STORE = ["']documents["'], JOB_STORE = ["']importJobs["']/, "Noms des magasins IndexedDB inattendus");
