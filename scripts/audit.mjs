@@ -829,7 +829,7 @@ checkAsync("Association manuelle : ne pas confondre deux médias homonymes de m�
   const exactDuplicate={name:"autre-nom.pdf",type:"application/pdf",blob:new Blob(["AAAA"])};
   const result=await context.findNewMediaByContent({media:[current]},[sameNameDifferentBytes,exactDuplicate]);
   assert.equal(result.length,1,"Un média homonyme différent doit être conservé, un contenu identique doit être écarté");
-  assert.equal(result[0].blob.bytes,"BBBB","Le fichier distinct de même nom et taille a été perdu");
+  assert.equal(await result[0].blob.text(),"BBBB","Le fichier distinct de même nom et taille a été perdu");
   assert.match(app,/await findNewMediaByContent\(similar\.item,record\.media\)/,"L'association depuis le formulaire doit comparer les octets réels");
   assert.match(app,/await appendNewMediaByContent\(target,\[item\.media\]\)/,"La copie de médias entre fiches doit comparer les octets réels");
   assert.match(app,/await findNewMediaByContent\(target,\[m\]\)/,"La prévisualisation de fusion doit conserver les médias homonymes différents");
