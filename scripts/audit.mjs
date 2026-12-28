@@ -649,7 +649,7 @@ await checkAsync("Écriture ZIP en morceaux : intégrité, taille et nettoyage a
   assert.ok(rebuilt.every((value, index) => value === payload[index]), "Les octets doivent être conservés à l'identique");
   chunks.length = 0;
   await assert.rejects(
-    () => context.storeZipEntryInChunks(await makeEntry(payload.subarray(0, 100)), { ...meta, size: payload.length }, "job-short", "video", 2 * 1024 * 1024),
+    async () => context.storeZipEntryInChunks(await makeEntry(payload.subarray(0, 100)), { ...meta, size: payload.length }, "job-short", "video", 2 * 1024 * 1024),
     /Extraction incomplète ou taille incorrecte/,
     "Une extraction tronquée doit être rejetée"
   );
@@ -657,7 +657,7 @@ await checkAsync("Écriture ZIP en morceaux : intégrité, taille et nettoyage a
   chunks.length = 0;
   failOnIndex = 1;
   await assert.rejects(
-    () => context.storeZipEntryInChunks(await makeEntry(payload), meta, "job-write-fail", "video", 2 * 1024 * 1024),
+    async () => context.storeZipEntryInChunks(await makeEntry(payload), meta, "job-write-fail", "video", 2 * 1024 * 1024),
     /simulated IndexedDB write failure/,
     "Une erreur d'écriture IndexedDB doit interrompre l'extraction"
   );
