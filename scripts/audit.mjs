@@ -165,7 +165,7 @@ check("Rattachement PDF déjà présent sans seconde tentative", () => {
   const start = app.indexOf("async function attachOrphanPdfToTechnique(");
   const end = app.indexOf("async function ", start + 10);
   const fn = app.slice(start, end);
-  assert.match(fn, /PDF déjà présent dans cette fiche.");return;/, "Le traitement ne s'arrête pas après détection d'un PDF déjà présent");
+  assert.ok(fn.includes('toast("PDF déjà présent dans cette fiche.");return;'), "Le traitement ne s'arrête pas après détection d'un PDF déjà présent");
   assert.match(fn, /deleteImportChunks\(id,"pdf"\)/, "Les morceaux du PDF déjà présent ne sont pas nettoyés");
 });
 check("Partage volontaire des PDF entre plusieurs fiches", () => {
