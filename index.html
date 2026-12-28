@@ -10,7 +10,7 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script type="module">try{const zip=await import("https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.29.0/index-native.min.js");zip.configure({useWebWorkers:false});window.WukongZip=zip;}catch(error){window.WukongZipError=error;console.error("Chargement de ZIP.js impossible",error);}</script>
 </head>
 <body>
   <div class="app-shell">
