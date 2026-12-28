@@ -598,6 +598,20 @@ function appendNewMedia(target,media){
  for(const entry of media||[]){const key=mediaIdentity(entry);if(!known.has(key)){target.media=[...(target.media||[]),entry];known.add(key);added++;}}
  return added;
 }
+async function findNewMediaByContent(target,media){
+ const result=[];
+ for(const entry of media||[]){
+  const size=Number(entry?.blob?.size||entry?.size||0);let duplicate=false;
+  for(const current of target.media||[]){
+   const currentSize=Number(current?.blob?.size||current?.size||0);
+   if(size&&currentSize===size&&entry?.blob instanceof Blob&&current?.blob instanceof Blob){
+    if(await blobsHaveSameContent(current.blob,entry.blob)){duplicate=true;break;}
+   }else if(mediaIdentity(current)===mediaIdentity(entry)){duplicate=true;break;}
+  }
+  if(!duplicate)result.push(entry);
+ }
+ return result;
+}
 async function handleSubmit(e){
  e.preventDefault();const f=e.currentTarget,fd=new FormData(f),editId=f.dataset.editId||"";
  const all=await allTech(),existing=all.find(t=>t.id===editId),name=String(fd.get("name")||"").trim(),category=String(fd.get("category")||"");const categories=[...new Set([...f.querySelectorAll('input[name="categories"]:checked')].map(x=>x.value).filter(x=>CATEGORIES.some(c=>c[0]===x)))];if(!categories.length&&category)categories.push(category);const primaryCategory=category||categories[0]||"";
@@ -610,9 +624,9 @@ async function handleSubmit(e){
  if(!existing){
   const similar=findSimilarTechnique(all,record);
   if(similar){
-   const mediaAdded=record.media.filter(m=>!(similar.item.media||[]).some(x=>mediaIdentity(x)===mediaIdentity(m)));
+   const mediaAdded=await findNewMediaByContent(similar.item,record.media);
    if(mediaAdded.length&&confirm("Une fiche potentiellement identique existe déjà : « "+similar.item.name+" » ("+similar.reason+").\n\nOK : ajouter uniquement les nouveaux médias à cette fiche, sans modifier son titre ni son contenu.\nAnnuler : conserver une nouvelle fiche distincte.")){
-    const count=appendNewMedia(similar.item,mediaAdded);similar.item.updatedAt=Date.now();await saveTech(similar.item);f.reset();delete f.dataset.editId;go("library");toast(count+" média(s) associé(s) à « "+similar.item.name+" ». Aucun contenu existant n'a été remplacé.");await renderLibrary();return;
+    const count=await appendNewMediaByContent(similar.item,mediaAdded);similar.item.updatedAt=Date.now();await saveTech(similar.item);f.reset();delete f.dataset.editId;go("library");toast(count+" média(s) associé(s) à « "+similar.item.name+" ». Aucun contenu existant n'a été remplacé.");await renderLibrary();return;
    }
    if(!mediaAdded.length&&!confirm("Une fiche potentiellement identique existe déjà : « "+similar.item.name+" » ("+similar.reason+").\n\nCréer malgré tout une fiche distincte ?"))return;
   }
