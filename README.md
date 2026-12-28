@@ -1,3 +1,11 @@
+## V10.135 — mode de sélection discret
+
+- La bibliothèque n’affiche plus les cases à cocher sur les fiches en consultation normale.
+- Un bouton « Gérer plusieurs fiches » active un mode dédié ; les cases et les actions groupées n’apparaissent que dans ce mode.
+- Le panneau « Actions sur la sélection » est ouvert dans ce mode et affiche le nombre de fiches sélectionnées.
+- « Quitter la sélection » masque les contrôles et vide la sélection, sans toucher aux fiches.
+- L’affichage des fiches et la navigation restent épurés hors de ce mode.
+
 ## V10.134 — recherche et filtres du manifeste ZIP
 
 - Recherche instantanée dans les noms de fichiers, les fiches associées et les candidats.
