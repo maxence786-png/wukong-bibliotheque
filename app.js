@@ -1502,7 +1502,7 @@ async function prepareBatch(){
     if(pdf){try{if(!pdfFile)pdfFile=await loadChunkedFile(pdf);$("#batchProgress").textContent="Lecture PDF "+(i+1)+"/"+videos.length+" : "+pdf.name;pdfText=await extractPdfText(pdfFile,(page,totalPages)=>{$("#batchProgress").textContent="Lecture PDF "+(i+1)+"/"+videos.length+" · page "+page+"/"+totalPages+" : "+pdf.name;});pdfRead++;if(!pdfText.trim())pdfError="Aucun texte sélectionnable dans ce PDF (document probablement scanné).";}catch(e){pdfError=e.message;pdfErrors++;}}
     const parsed=parseBatchText([pdfText,raw].filter(Boolean).join("\n\n"),video.name);parsed.text="";
     const inheritedCategory=videoSource.wukongGlobalCategory||globalCategory||"";if(inheritedCategory)parsed.category=inheritedCategory;
-    const q={id,state:"staged",batchId,video,pdf,descriptor,pdfCandidates,pdfText,descriptorText:raw,pdfError,pdfAmbiguous:!!pm.ambiguous,textAmbiguous:!!tm.ambiguous,pdfMatchMethod:pm.method||"",textMatchMethod:tm.method||"",pdfMatchScore:pm.score||0,textMatchScore:tm.score||0,pdfNeedsConfirmation:!!pm.needsConfirmation,textNeedsConfirmation:!!tm.needsConfirmation,parsed,globalCategory:inheritedCategory,archiveName:videoSource.wukongArchiveName||"",aiResult:null,sourceUrl:"",imported:false,createdAt:Date.now()};
+    const q={id,state:"staged",batchId,batchInputCounts:{extracted:unique.length,videos:videos.length,pdfs:pdfs.length,texts:texts.length},video,pdf,descriptor,pdfCandidates,pdfText,descriptorText:raw,pdfError,pdfAmbiguous:!!pm.ambiguous,textAmbiguous:!!tm.ambiguous,pdfMatchMethod:pm.method||"",textMatchMethod:tm.method||"",pdfMatchScore:pm.score||0,textMatchScore:tm.score||0,pdfNeedsConfirmation:!!pm.needsConfirmation,textNeedsConfirmation:!!tm.needsConfirmation,parsed,globalCategory:inheritedCategory,archiveName:videoSource.wukongArchiveName||"",aiResult:null,sourceUrl:"",imported:false,createdAt:Date.now()};
     await saveJob(q);batchQueue.push(q);
     $("#batchProgress").textContent="Fiche préparée et sauvegardée · "+(i+1)+"/"+videos.length;
    }
@@ -1510,7 +1510,7 @@ async function prepareBatch(){
    for(let i=0;i<orphanPdfs.length;i++){
     const id=crypto.randomUUID();createdIds.push(id);await saveJob({id,state:"preparing",createdAt:Date.now()});const pdf=await orphanPdfs[i].store(id,"pdf"),pdfFile=await loadChunkedFile(pdf),validation=await validatePdfFile(pdfFile);
     if(!validation.ok)throw new Error("PDF refusé (« "+pdf.name+" ») : "+validation.reason);
-    const orphan={id,state:"staged",batchId,kind:"orphan-pdf",video:null,pdf,descriptor:null,imported:false,createdAt:Date.now()};
+    const orphan={id,state:"staged",batchId,batchInputCounts:{extracted:unique.length,videos:videos.length,pdfs:pdfs.length,texts:texts.length},kind:"orphan-pdf",video:null,pdf,descriptor:null,imported:false,createdAt:Date.now()};
     await saveJob(orphan);batchQueue.push(orphan);
     $("#batchProgress").textContent="PDF sans vidéo sauvegardé · "+(i+1)+"/"+orphanPdfs.length;
    }
