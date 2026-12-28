@@ -196,6 +196,11 @@ check("Validation asynchrone de l’import et reprise", () => {
   assert.match(recovery, /await deleteImportChunks\(q\.id\);await deleteJob\(q\.id\)/, "Les morceaux doivent être supprimés avant l’enregistrement du travail pour permettre une nouvelle tentative si le nettoyage échoue");
   assert.match(recovery, /sera retenté au prochain démarrage/, "Un échec de nettoyage doit annoncer une nouvelle tentative au prochain démarrage");
   assert.match(app, /state:"ready"/, "Les éléments prêts doivent être persistés avant de remplacer l’ancienne file");
+  assert.match(app, /for\(const old of previous\)store\.put\(\{\.\.\.old,state:"retired"\}\)/, "Les anciens lots doivent rester identifiés jusqu’à la fin du nettoyage de leurs morceaux");
+  assert.match(app, /async function cleanupRetiredImportJobs\(items\)[\s\S]*await deleteImportChunks\(item\.id\);await deleteJob\(item\.id\)/, "Le nettoyage des anciens lots doit supprimer les morceaux avant leur enregistrement");
+  assert.match(app, /q\.state==="retired"/, "Les anciens lots interrompus doivent être repris au prochain démarrage");
+  assert.match(app, /q\.state!=="retired"/, "Les anciens lots en attente de nettoyage ne doivent pas réapparaître dans la file utilisateur");
+  assert.match(app, /for\(const q of batchQueue\)\{await deleteImportChunks\(q\.id\);await deleteJob\(q\.id\);\}/, "La suppression manuelle doit conserver l’enregistrement si le nettoyage des morceaux échoue");
   assert.match(app, /findExistingVideoByIdentity\(existing,q\.video\)/, "La détection des vidéos déjà présentes doit rester active à la reprise");
   assert.match(app, /async function findExistingVideoByIdentity\(items,file\)/, "La détection des vidéos doit être asynchrone");
   assert.match(app, /await blobsHaveSameContent\(media\.blob,file\)/, "Une vidéo n’est considérée comme doublon qu’après comparaison exacte du contenu");
