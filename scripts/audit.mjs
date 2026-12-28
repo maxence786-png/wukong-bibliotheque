@@ -602,5 +602,67 @@ await checkAsync("Indexation multi-ZIP et fermeture des lecteurs après erreur",
   assert.equal(closeCount, 1, "Le lecteur doit aussi être fermé quand l'indexation échoue");
 });
 
+await checkAsync("Écriture ZIP en morceaux : intégrité, taille et nettoyage après erreur", async () => {
+  const start = app.indexOf("async function storeZipEntryInChunks(");
+  const end = app.indexOf("\nconst $=", start);
+  assert.ok(start >= 0 && end > start, "Fonction de stockage ZIP par morceaux introuvable");
+  const chunks = [];
+  const cleanup = [];
+  let failOnIndex = -1;
+  const context = {
+    WritableStream,
+    Uint8Array,
+    Blob,
+    Number,
+    Error,
+    saveImportChunk: async (jobId, role, index, blob) => {
+      if (index === failOnIndex) throw new Error("simulated IndexedDB write failure");
+      chunks.push({ jobId, role, index, blob });
+    },
+    deleteImportChunks: async (jobId, role) => {
+      cleanup.push({ jobId, role });
+      for (let i = chunks.length - 1; i >= 0; i--) {
+        if (chunks[i].jobId === jobId && chunks[i].role === role) chunks.splice(i, 1);
+      }
+    }
+  };
+  vm.runInNewContext(app.slice(start, end) + String.fromCharCode(10) + "globalThis.storeZipEntryInChunks = storeZipEntryInChunks;", context);
+  const payload = new Uint8Array(1024 * 1024 + 777);
+  for (let i = 0; i < payload.length; i++) payload[i] = i % 251;
+  const makeEntry = async (data) => ({
+    getData: async (sink) => {
+      const writer = sink.getWriter();
+      await writer.write(data.subarray(0, 333333));
+      await writer.write(data.subarray(333333, 900000));
+      await writer.write(data.subarray(900000));
+      await writer.close();
+    }
+  });
+  const meta = { name: "large-video.mp4", type: "video/mp4", size: payload.length, webkitRelativePath: "Lot/large-video.mp4" };
+  const stored = await context.storeZipEntryInChunks(await makeEntry(payload), meta, "job-ok", "video", 2 * 1024 * 1024);
+  assert.equal(stored.chunked, true, "Le média extrait doit être référencé comme stockage segmenté");
+  assert.equal(chunks.length, 2, "Un fichier de 1 Mio + 777 octets doit produire exactement deux morceaux");
+  assert.ok(chunks.every(chunk => chunk.blob.size <= 1024 * 1024), "Aucun morceau ne doit dépasser 1 Mio");
+  const ordered = chunks.sort((a, b) => a.index - b.index);
+  const rebuilt = new Uint8Array(await new Blob(ordered.map(chunk => chunk.blob)).arrayBuffer());
+  assert.equal(rebuilt.length, payload.length, "La taille reconstituée doit être exacte");
+  assert.ok(rebuilt.every((value, index) => value === payload[index]), "Les octets doivent être conservés à l'identique");
+  chunks.length = 0;
+  await assert.rejects(
+    () => context.storeZipEntryInChunks(await makeEntry(payload.subarray(0, 100)), { ...meta, size: payload.length }, "job-short", "video", 2 * 1024 * 1024),
+    /Extraction incomplète ou taille incorrecte/,
+    "Une extraction tronquée doit être rejetée"
+  );
+  assert.ok(cleanup.some(item => item.jobId === "job-short" && item.role === "video"), "Les morceaux d'une extraction tronquée doivent être nettoyés");
+  chunks.length = 0;
+  failOnIndex = 1;
+  await assert.rejects(
+    () => context.storeZipEntryInChunks(await makeEntry(payload), meta, "job-write-fail", "video", 2 * 1024 * 1024),
+    /simulated IndexedDB write failure/,
+    "Une erreur d'écriture IndexedDB doit interrompre l'extraction"
+  );
+  assert.ok(cleanup.some(item => item.jobId === "job-write-fail" && item.role === "video"), "Les morceaux partiellement écrits doivent être nettoyés après erreur");
+});
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log("\nAudit Wukong terminé.");
