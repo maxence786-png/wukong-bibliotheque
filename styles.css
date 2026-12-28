@@ -493,3 +493,5 @@
 
 /* V10.97 — diagnostic des morceaux en parcours IndexedDB */
 .import-diagnostic-summary{overflow-wrap:anywhere}
+
+.diagnostic-last-check{margin-top:8px;padding:9px 11px;border:1px solid var(--line,#ddd);border-radius:10px;font-size:.88rem;overflow-wrap:anywhere}.diagnostic-last-check ul{margin:6px 0 0;padding-left:20px}.diagnostic-last-check li{margin:3px 0}
