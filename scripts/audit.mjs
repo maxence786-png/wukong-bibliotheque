@@ -786,5 +786,34 @@ await checkAsync("Validation atomique du remplacement de file : commit ou abando
   assert.equal(pending[0].state, "staged", "Un lot non validé ne doit pas être marqué prêt en mémoire");
 });
 
+await checkAsync("Nettoyage des morceaux importés : déduplication et poursuite après erreur", async () => {
+  const start = app.indexOf("async function cleanupImportedQueueChunks(");
+  const end = app.indexOf("\nasync function restoreBatchQueue()", start);
+  assert.ok(start >= 0 && end > start, "Fonction de nettoyage des morceaux importés introuvable");
+  const calls = [];
+  const warnings = [];
+  const context = {
+    console: { warn: (...args) => warnings.push(args) },
+    deleteImportChunks: async (jobId, role) => {
+      calls.push(jobId + "|" + role);
+      if (role === "video") throw new Error("simulated cleanup failure");
+    }
+  };
+  vm.runInNewContext(app.slice(start, end) + String.fromCharCode(10) + "globalThis.cleanupImportedQueueChunks = cleanupImportedQueueChunks;", context);
+  const video = { chunked: true, jobId: "job-1", role: "video" };
+  const pdf = { chunked: true, jobId: "job-1", role: "pdf" };
+  const descriptor = { chunked: true, jobId: "job-1", role: "descriptor" };
+  const candidate = { chunked: true, jobId: "job-1", role: "pdf-candidate-0" };
+  await context.cleanupImportedQueueChunks({
+    video, pdf, descriptor,
+    pdfs: [pdf],
+    pdfCandidates: [{ meta: candidate }, { meta: candidate }]
+  }, [candidate]);
+  assert.equal(calls.length, 4, "Chaque rôle de morceaux doit être nettoyé une seule fois malgré les références répétées");
+  assert.equal(new Set(calls).size, 4, "Aucun rôle ne doit être nettoyé deux fois");
+  assert.ok(calls.includes("job-1|pdf") && calls.includes("job-1|descriptor") && calls.includes("job-1|pdf-candidate-0"), "Les PDF, descriptifs et candidats doivent tous être nettoyés");
+  assert.equal(warnings.length, 1, "Une erreur de nettoyage doit être journalisée sans interrompre les autres suppressions");
+});
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log("\nAudit Wukong terminé.");
