@@ -1,3 +1,11 @@
+## V10.132 — fiabilisation du bilan de réconciliation
+
+- Le compteur des sources intégrées est désormais calculé à partir des statuts réconciliés, y compris les associations multiples.
+- Le statut final réconcilié est conservé dans chaque entrée du manifeste.
+- Le bilan expose aussi le nombre de PDF candidats à confirmer.
+- L'export JSON indique désormais la version réelle 10.132 au lieu d'une ancienne version figée.
+- Ajout de contrôles automatisés sur ces compteurs et sur la version exportée.
+
 ## V10.131 — rapprochement assisté par identifiants et dossiers
 
 - Le rapprochement PDF/vidéo exploite désormais les numéros présents dans les noms et chemins de fichiers.
