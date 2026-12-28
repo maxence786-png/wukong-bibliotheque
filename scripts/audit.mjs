@@ -130,7 +130,7 @@ check("Validation de signature des PDF avant stockage", () => {
   assert.match(app, /validation=await validatePdfFile\(pdfFile\)/, "Préparation de lot non protégée");
   assert.match(app, /const pdfFile=await loadChunkedFile\(q\.pdf\),validation=await validatePdfFile\(pdfFile\)/, "Rattachement PDF isolé non protégé");
 });
-check("Audit final V10.59 à V10.78", () => {
+check("Audit final V10.59 à V10.79", () => {
   assert.match(app, /validateRestoredPdfBlob/, "Contrôle des PDF de sauvegarde absent");
   assert.match(app, /quotaKnown/, "Repli si quota navigateur indisponible absent");
   assert.match(app, /pixelBudget=16000000/, "Limite mémoire canvas PDF absente");
@@ -817,6 +817,21 @@ await checkAsync("Nettoyage des morceaux importés : déduplication et poursuite
   assert.equal(calls.length, 4, "Chaque rôle de morceaux doit être nettoyé une seule fois malgré les références répétées");
   assert.equal(new Set(calls).size, 4, "Aucun rôle ne doit être nettoyé deux fois");
   assert.ok(calls.includes("job-1|pdf") && calls.includes("job-1|descriptor") && calls.includes("job-1|pdf-candidate-0"), "Les PDF, descriptifs et candidats doivent tous être nettoyés");
+
+checkAsync("Association manuelle : ne pas confondre deux médias homonymes de même taille", async () => {
+  const start=app.indexOf("async function findNewMediaByContent(");
+  const end=app.indexOf("\nasync function handleSubmit(",start);
+  assert.ok(start>=0&&end>start,"Filtre des nouveaux médias par contenu introuvable");
+  const context={mediaIdentity:m=>String(m.name)+"|"+Number(m.blob?.size||m.size||0)+"|"+String(m.type||""),blobsHaveSameContent:async(a,b)=>a.bytes===b.bytes,Blob};
+  vm.runInNewContext(app.slice(start,end)+"\\n globalThis.findNewMediaByContent=findNewMediaByContent;",context);
+  const current={name:"fiche.pdf",type:"application/pdf",blob:{size:4,bytes:"AAAA"}};
+  const sameNameDifferentBytes={name:"fiche.pdf",type:"application/pdf",blob:{size:4,bytes:"BBBB"}};
+  const exactDuplicate={name:"autre-nom.pdf",type:"application/pdf",blob:{size:4,bytes:"AAAA"}};
+  const result=await context.findNewMediaByContent({media:[current]},[sameNameDifferentBytes,exactDuplicate]);
+  assert.equal(result.length,1,"Un média homonyme différent doit être conservé, un contenu identique doit être écarté");
+  assert.equal(result[0].blob.bytes,"BBBB","Le fichier distinct de même nom et taille a été perdu");
+  assert.match(app,/await findNewMediaByContent\\(similar\\.item,record\\.media\\)/,"L'association depuis le formulaire doit comparer les octets réels");
+});
   assert.match(app, /cleanupMetas:extraPdfMetas/, "Les métadonnées des PDF supplémentaires doivent être persistées atomiquement avec la fiche importée pour permettre le nettoyage après arrêt brutal");
   assert.match(app, /\.\.\.\(q\.cleanupMetas\|\|\[\]\)/, "La reprise doit retrouver les morceaux des PDF supplémentaires après redémarrage");
   assert.equal(warnings.length, 1, "Une erreur de nettoyage doit être journalisée sans interrompre les autres suppressions");
