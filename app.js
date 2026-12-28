@@ -1248,10 +1248,11 @@ async function attachOrphanPdfToTechnique(id){
    if(status)status.textContent="Ce PDF identique est déjà présent dans cette fiche : aucun doublon ajouté.";
    const button=row?.querySelector('[data-orphan-attach="'+id+'"]');if(button)button.disabled=true;toast("PDF déjà présent dans cette fiche.");
   }else{
-   if(status)status.textContent="PDF identique déjà présent dans « "+duplicate.name+" ». Aucun doublon ajouté ; choisis une autre action si nécessaire.";
-   toast("Ce PDF est déjà conservé dans « "+duplicate.name+" ».");
+   if(!confirm("Ce PDF est déjà présent dans « "+duplicate.name+" ».\n\nVeux-tu malgré tout le rattacher aussi à « "+target.name+" » ? Cela permet de partager une fiche source entre plusieurs techniques, sans créer un doublon dans la fiche cible.")){
+    if(status)status.textContent="PDF déjà présent dans « "+duplicate.name+" ». Aucun média ajouté ; le document reste disponible dans la file.";
+    return;
+   }
   }
-  return;
  }
  if(!confirm("Rattacher « "+q.pdf.name+" » à « "+target.name+" » ? Le contenu existant de la fiche ne sera pas remplacé."))return;
  const added=appendNewMedia(target,[{name:pdfFile.name,type:pdfFile.type||"application/pdf",blob:pdfFile,role:"pdf-original"}]);
