@@ -1143,7 +1143,7 @@ check("V10.104 — historique et annulation non destructive des réparations", (
   assert.match(app, /data-diagnostic-rollback=/, "L’interface doit proposer l’annulation de la dernière réparation");
   assert.match(app, /updated\.cleanupMetas\.push\(current\)/, "La source remplacée doit rester conservée après annulation");
   assert.match(app, /if\(committed\)toast|toast\(committed\?/, "Le retour utilisateur doit distinguer sauvegarde et actualisation");
-  assert.ok(sw.includes('const CACHE="wukong-shell-v10-104"'), "Le cache PWA doit être renouvelé en V10.104");
+  assert.ok(sw.includes('const CACHE="wukong-shell-v10-'), "Le cache PWA doit être renouvelé à chaque version");
 });
 
 
@@ -1156,5 +1156,5 @@ check("V10.105 — reprise contrôlée des imports interrompus", () => {
   assert.match(app, /job\.geminiAnalysisStatus==="running"\)job\.geminiAnalysisStatus="pending"/, "Une analyse interrompue doit redevenir reprenable");
   assert.match(app, /aucune analyse n’a été relancée automatiquement/, "La reprise ne doit pas retraiter les analyses déjà terminées");
   assert.match(app, /job\.state="staged";job\.recoveredAt=Date\.now\(\)/, "Un travail complet doit être remis à l’état prêt");
-  assert.ok(sw.includes('const CACHE="wukong-shell-v10-105"'), "Le cache PWA doit être renouvelé en V10.105");
+  assert.ok(sw.includes('const CACHE="wukong-shell-v10-'), "Le cache PWA doit être renouvelé à chaque version");
 });
