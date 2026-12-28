@@ -536,11 +536,11 @@ async function openDetail(id){
 }
  const panel=(title,value)=>value?'<section class="detail-panel"><h3>'+title+'</h3><div class="detail-prose">'+formatTechniqueText(value)+'</div></section>':"";
  const otherVideos=videos.slice(1).map((m,i)=>{const u=createViewObjectURL(m.blob);return '<div class="extra-media"><video controls playsinline preload="metadata" src="'+u+'"></video><small>'+escapeHTML(m.name||("Vidéo "+(i+2)))+'</small></div>';}).join("");
- const otherImages=images.filter(m=>m!==primaryImage).map((m,i)=>{const u=URL.createObjectURL(m.blob);return '<div class="extra-media"><img loading="lazy" src="'+u+'" alt="Illustration '+(i+1)+'"><small>'+escapeHTML(m.name||("Image "+(i+1)))+'</small></div>';}).join("");
+ const otherImages=images.filter(m=>m!==primaryImage).map((m,i)=>{const u=createViewObjectURL(m.blob);return '<div class="extra-media"><img loading="lazy" src="'+u+'" alt="Illustration '+(i+1)+'"><small>'+escapeHTML(m.name||("Image "+(i+1)))+'</small></div>';}).join("");
  const pdfViewerIds=pdfs.map((m,i)=>({m,id:"pdf-"+crypto.randomUUID().replace(/-/g,"")+i}));
  const pdfLinks=pdfViewerIds.map(({m,id})=>'<div class="embedded-pdf-card"><div class="embedded-pdf-title">'+escapeHTML(m.name||"Document PDF")+'</div><div class="embedded-pdf-viewer" id="'+id+'"></div></div>').join("");
  const nonVisual=media.filter(m=>!videos.includes(m)&&!images.includes(m)&&!pdfs.includes(m));
- const otherFiles=nonVisual.map(m=>{const u=URL.createObjectURL(m.blob);return '<a class="detail-file-link" href="'+u+'" download="'+escapeHTML(m.name||"document")+'">'+escapeHTML(m.name||"Document associé")+'</a>';}).join("");
+ const otherFiles=nonVisual.map(m=>{const u=createViewObjectURL(m.blob);return '<a class="detail-file-link" href="'+u+'" download="'+escapeHTML(m.name||"document")+'">'+escapeHTML(m.name||"Document associé")+'</a>';}).join("");
  const extraMedia=otherVideos+otherImages+pdfLinks+otherFiles;
  const relatedItems=(await allTech()).filter(x=>String(x.id)!==String(t.id)&&!x.archivedAt).map(x=>{
   const sameCats=techniqueCategories(t).filter(c=>techniqueCategories(x).includes(c)).length;
