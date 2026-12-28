@@ -1445,8 +1445,9 @@ async function prepareBatch(){
   }finally{$("#prepareBatchBtn").disabled=false;}
  }finally{try{await sourceSet.close();}catch(error){console.warn("Fermeture des archives ZIP impossible",error);}}
 }
-async function cleanupImportedQueueChunks(q){
- const metas=[q.video,q.pdf,q.descriptor,...(q.pdfCandidates||[]).map(candidate=>candidate.meta)].filter(meta=>meta?.chunked);
+async function cleanupImportedQueueChunks(q,extraMetas=[]){
+ const all=[q.video,q.pdf,q.descriptor,...(q.pdfs||[]),...(extraMetas||[]),...(q.pdfCandidates||[]).map(candidate=>candidate.meta)];
+ const seen=new Set(),metas=all.filter(meta=>{if(!meta?.chunked)return false;const key=meta.jobId+"|"+meta.role;if(seen.has(key))return false;seen.add(key);return true;});
  for(const meta of metas){try{await deleteImportChunks(meta.jobId,meta.role);}catch(error){console.warn("Nettoyage différé des morceaux d’un import terminé impossible",error);}}
 }
 async function restoreBatchQueue(){
@@ -1462,11 +1463,11 @@ async function analyzeBatchPdfWithGemini(){const key=$("#geminiApiKey").value.tr
 async function findExistingPdfByContent(items,file){if(!file||!Number(file.size))return null;for(const technique of items){for(const media of technique.media||[]){const isPdf=(media.type||"").toLowerCase().includes("pdf")||/\.pdf$/i.test(media.name||"");if(!isPdf||!media.blob||Number(media.blob.size)!==Number(file.size))continue;if(await blobsHaveSameContent(media.blob,file))return technique;}}return null;}
 async function findExistingVideoByIdentity(items,file){const name=normalizeSearchText(file?.name||"");if(!name||!Number(file?.size))return null;for(const technique of items){if(technique.archivedAt)continue;for(const media of technique.media||[]){const isVideo=(media.role||"").includes("video")||(media.type||"").toLowerCase().startsWith("video/");if(!isVideo||!media.blob||Number(media.blob.size)!==Number(file.size))continue;if(normalizeSearchText(media.name||"")!==name)continue;if(await blobsHaveSameContent(media.blob,file))return technique;}}return null;}
 async function commitImportedQueueItem(q,technique=null){
- const storageFiles=q._storageFiles||null,queueItem=q._queueItem||null,next={...q,...(storageFiles||{}),imported:true,updatedAt:Date.now()};
+ const storageFiles=q._storageFiles||null,queueItem=q._queueItem||null,extraPdfMetas=Array.isArray(q.pdfs)?q.pdfs.slice():[],next={...q,...(storageFiles||{}),imported:true,updatedAt:Date.now()};
  delete next._storageFiles;delete next._queueItem;delete next.pdfs;
  await new Promise((resolve,reject)=>{let settled=false;const stores=technique?[STORE,JOB_STORE]:[JOB_STORE],transaction=db.transaction(stores,"readwrite"),fail=error=>{if(settled)return;settled=true;reject(error||new Error("Enregistrement de la file impossible."));};if(technique)transaction.objectStore(STORE).put(technique);transaction.objectStore(JOB_STORE).put(next);transaction.oncomplete=()=>{if(settled)return;settled=true;resolve();};transaction.onerror=()=>fail(transaction.error);transaction.onabort=()=>fail(transaction.error||new Error("Transaction d’import annulée."));});
  delete q._storageFiles;delete q._queueItem;delete q.pdfs;Object.assign(q,next);if(queueItem)Object.assign(queueItem,next);
- if(storageFiles){for(const meta of Object.values(storageFiles)){if(meta?.chunked){try{await deleteImportChunks(meta.jobId,meta.role);}catch(error){console.warn("Nettoyage des morceaux importés impossible",error);}}}}for(const candidate of q.pdfCandidates||[]){if(candidate.meta?.chunked){try{await deleteImportChunks(candidate.meta.jobId,candidate.meta.role);}catch(error){console.warn("Nettoyage des PDF candidats impossible",error);}}}
+ await cleanupImportedQueueChunks(q,extraPdfMetas);
  return q;
 }
 async function importBatch(){
