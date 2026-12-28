@@ -1484,7 +1484,7 @@ async function prepareBatch(){
      $("#batchProgress").textContent="PDF isolé sauvegardé · "+(i+1)+"/"+pdfs.length;
     }
     if(batchQueue.length>unique.length)throw new Error("Anomalie de comptage : "+batchQueue.length+" éléments préparés pour "+unique.length+" fichiers extraits. L’ancienne file est conservée.");
-    if(batchQueue.length>unique.length)throw new Error("Anomalie de comptage : "+batchQueue.length+" éléments préparés pour "+unique.length+" fichiers extraits. Le nouveau lot n’a pas remplacé l’ancienne file.");
+    for(const item of batchQueue){item.batchInputCounts={...(item.batchInputCounts||{}),queueItems:batchQueue.length};await saveJob(item);}
    await commitPreparedBatch(batchQueue,previous);await cleanupRetiredImportJobs(previous);oldQueueReplaced=true;
     await renderBatchPreview();$("#batchProgress").textContent=batchQueue.length+" PDF isolé(s) ajoutés à la file. Choisis une fiche existante pour rattacher chaque document.";
     $("#resumeBatchBtn").hidden=false;$("#clearBatchBtn").hidden=false;return;
@@ -1516,6 +1516,8 @@ async function prepareBatch(){
     await saveJob(orphan);batchQueue.push(orphan);
     $("#batchProgress").textContent="PDF sans vidéo sauvegardé · "+(i+1)+"/"+orphanPdfs.length;
    }
+   if(batchQueue.length>unique.length)throw new Error("Anomalie de comptage : "+batchQueue.length+" éléments préparés pour "+unique.length+" fichiers extraits. Le nouveau lot n’a pas remplacé l’ancienne file.");
+   for(const item of batchQueue){item.batchInputCounts={...(item.batchInputCounts||{}),queueItems:batchQueue.length};await saveJob(item);}
    await commitPreparedBatch(batchQueue,previous);await cleanupRetiredImportJobs(previous);oldQueueReplaced=true;
    await renderBatchPreview();
    $("#batchProgress").textContent=videos.length+" vidéo(s) préparée(s) · "+pdfRead+" PDF lu(s) · "+pdfErrors+" erreur(s) PDF · "+pairs+" paire(s) · "+ambiguous+" association(s) ambiguë(s) · "+unmatched+" vidéo(s) sans document · "+orphanPdfs.length+" PDF sans vidéo correspondante"+(orphanPdfs.length?" : "+orphanPdfs.map(f=>f.name).join(", "):"")+". Nouveau lot enregistré ; ancienne file remplacée.";
@@ -1578,7 +1580,7 @@ function renderBatchImportReport(report,pending=0){
  const analyzedIds=new Set(results.filter(item=>item.analyzed).map(item=>item.id)),analyzed=analyzedIds.size+batchQueue.filter(item=>item.geminiAnalysisStatus==="done"&&!analyzedIds.has(item.id)).length;
  const review=count("review"),errors=count("error"),created=count("saved"),duplicates=count("duplicate");
  host.hidden=false;
- host.innerHTML='<b>Bilan du lot · '+escapeHTML(report.batchId||"import")+'</b><div class="batch-report-grid"><span><strong>'+(report.input?.extracted??report.extracted??"—")+'</strong> fichiers extraits</span><span><strong>'+analyzed+'</strong> PDF analysés par Gemini</span><span><strong>'+created+'</strong> nouvelles fiches</span><span><strong>'+duplicates+'</strong> doublons / fiches complétées</span><span><strong>'+review+'</strong> à vérifier</span><span><strong>'+errors+'</strong> erreurs réelles</span><span><strong>'+pending+'</strong> en attente</span></div>';
+ host.innerHTML='<b>Bilan du lot · '+escapeHTML(report.batchId||"import")+'</b><div class="batch-report-grid"><span><strong>'+(report.input?.extracted??report.extracted??"—")+'</strong> fichiers extraits</span><span><strong>'+(report.input?.queueItems??"—")+'</strong> éléments dans la file</span><span><strong>'+analyzed+'</strong> PDF analysés par Gemini</span><span><strong>'+created+'</strong> nouvelles fiches</span><span><strong>'+duplicates+'</strong> doublons / fiches complétées</span><span><strong>'+review+'</strong> à vérifier</span><span><strong>'+errors+'</strong> erreurs réelles</span><span><strong>'+pending+'</strong> en attente</span></div>';
  const last=results.slice(-8).map(item=>'<li><b>'+escapeHTML(item.file||"Fichier")+'</b> — '+escapeHTML(item.label||item.status)+'</li>').join("");
  if(last)host.innerHTML+='<details><summary>Derniers résultats ('+results.length+')</summary><ul>'+last+'</ul></details>';
 }
