@@ -973,8 +973,12 @@ check("Correction et détection des doublons avant validation", () => {
   assert.match(html, /id="scanBatchDuplicatesBtn"/, "L'action de vérification des doublons doit exister");
   assert.match(app, /async function scanBatchDuplicates\(\)/, "Le contrôle des doublons doit être implémenté");
   assert.match(app, /chosen\.some\(q=>!q\.duplicateReviewed\)/, "L'intégration doit être bloquée tant que les doublons ne sont pas contrôlés");
-  assert.match(app, /updateBatchReviewOnEdit\(q\)/, "Modifier un titre doit invalider le précédent contrôle des doublons");
+  assert.match(app, /updateBatchReviewOnEdit\(q\)/, "Modifier un champ doit invalider le précédent contrôle des doublons");
+  assert.match(app, /updateBatchReviewOnEdit\(q\)\;if\(el\.hasAttribute\("data-source-url"\)\)/, "Les champs corrigés doivent invalider le contrôle avant sauvegarde");
   assert.match(app, /titre identique dans le lot/, "Les titres dupliqués à l'intérieur du même lot doivent être signalés");
+  assert.match(app, /async function findExistingVideoByIdentity\(items,file\)\{if\(!file\|\|!Number\(file\.size\)\)/, "La détection vidéo ne doit pas dépendre du nom de fichier");
+  assert.doesNotMatch(app.slice(app.indexOf("function findSimilarTechnique"),app.indexOf("async function appendNewMediaByContent")), /sameMedia|mediaIdentity\(/, "Une identité fondée sur le seul nom et la taille ne doit pas signaler un faux doublon vidéo");
+  assert.match(app, /candidate=\{\.\.\.q\.parsed,id:'review-'/, "Le contrôle de similarité doit exploiter les descriptions et étapes corrigées");
 });
 check("Difficulté non déduite automatiquement à l'import", () => {
   assert.doesNotMatch(app, /field\("Difficulté","difficulty"/, "Le champ difficulté ne doit pas être demandé dans la prévisualisation d'import");
