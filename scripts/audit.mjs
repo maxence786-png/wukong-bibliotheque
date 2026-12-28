@@ -1082,3 +1082,16 @@ check("V10.98 — reprise Gemini depuis le stockage et affichage du dernier diag
   assert.match(app, /diagnostic-last-check/, "Le dernier contrôle doit avoir un affichage dédié");
   assert.ok(sw.includes('const CACHE="wukong-shell-v10-'), "Le cache PWA doit être versionné et renouvelé");
 });
+
+
+check("V10.100 — empreintes SHA-256 progressives et réparation vérifiée", () => {
+  assert.match(app, /async function fingerprintBlobInChunks\(blob\)/, "L’empreinte doit être calculée par morceaux pour limiter la mémoire");
+  assert.match(app, /crypto\.subtle\.digest\("SHA-256"/, "Le calcul doit utiliser SHA-256");
+  assert.match(app, /sha256-chunked-v1:/, "Le format d’empreinte doit être identifié et versionné");
+  assert.match(app, /fingerprintAlgorithm:fingerprint\?"sha256-chunked-v1":null/, "Les métadonnées doivent conserver l’algorithme utilisé");
+  assert.match(app, /const sameContent=!!oldFingerprint&&!!newFingerprint&&oldFingerprint===newFingerprint/, "La réparation doit comparer le contenu et non seulement la taille");
+  assert.match(app, /L’identité du contenu ne peut pas être certifiée/, "Une ancienne source sans empreinte doit nécessiter une validation explicite");
+  assert.match(app, /L’empreinte du fichier a changé pendant sa préparation/, "La source doit être recontrôlée avant de remplacer la référence");
+  assert.match(app, /empreinte SHA-256 disponible/, "Le diagnostic doit indiquer si une empreinte est disponible");
+  assert.ok(sw.includes('const CACHE="wukong-shell-v10-100"'), "Le cache PWA doit être renouvelé en V10.100");
+});
