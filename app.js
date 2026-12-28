@@ -542,15 +542,16 @@ async function openDetail(id){
  const nonVisual=media.filter(m=>!videos.includes(m)&&!images.includes(m)&&!pdfs.includes(m));
  const otherFiles=nonVisual.map(m=>{const u=createViewObjectURL(m.blob);return '<a class="detail-file-link" href="'+u+'" download="'+escapeHTML(m.name||"document")+'">'+escapeHTML(m.name||"Document associé")+'</a>';}).join("");
  const extraMedia=otherVideos+otherImages+pdfLinks+otherFiles;
- const relatedItems=(await allTech()).filter(x=>String(x.id)!==String(t.id)&&!x.archivedAt).map(x=>{
+ const allTechniques=await allTech(),currentTokens=new Set(techniqueSimilarityText(t));
+ const relatedItems=allTechniques.filter(x=>String(x.id)!==String(t.id)&&!x.archivedAt).map(x=>{
   const sameCats=techniqueCategories(t).filter(c=>techniqueCategories(x).includes(c)).length;
-  const currentTokens=new Set(techniqueSimilarityText(t)),otherTokens=new Set(techniqueSimilarityText(x));
+  const otherTokens=new Set(techniqueSimilarityText(x));
   const shared=[...currentTokens].filter(w=>otherTokens.has(w)).length;
   const score=sameCats*8+shared*2+(normalizeSearchText(t.name)===normalizeSearchText(x.name)?-30:0);
   return {x,score,sameCats};
  }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,6);
  const relatedHtml=relatedItems.length?'<section class="related-techniques"><div class="related-heading"><h2>Techniques liées</h2><p>Même famille ou vocabulaire technique proche</p></div><div class="related-tech-grid">'+relatedItems.map(({x})=>'<button type="button" class="related-tech-card" data-open="'+escapeHTML(String(x.id))+'"><b>'+escapeHTML(x.name||"Technique sans titre")+'</b><span>'+escapeHTML(techniqueCategories(x).join(" · ")||"Technique")+'</span><small>'+escapeHTML(x.difficulty||"Difficulté non renseignée")+'</small></button>').join("")+'</div></section>':'';
-  const learningAll=await allTech();
+  const learningAll=allTechniques;
   const learningKinds={foundation:"S'appuie sur le fondamental",application:"Est une application de",variant:"Est une variante de"};
   const learningLinks=Array.isArray(t.learningLinks)?t.learningLinks:[];
   const outgoing=learningLinks.map(link=>({link,target:learningAll.find(x=>String(x.id)===String(link.id)&&!x.archivedAt)})).filter(x=>x.target);
