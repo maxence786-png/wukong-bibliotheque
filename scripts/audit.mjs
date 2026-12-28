@@ -1434,3 +1434,10 @@ check("V10.134 — recherche et filtres du manifeste", () => {
  assert.match(app,/version:"10\.134",reconciliation:data/,"Export JSON à la version courante");
  assert.ok(sw.includes('const CACHE="wukong-shell-v10-134"'),"Cache PWA renouvelé");
 });
+
+check("V10.134 — mode de sélection discret", () => {
+ assert.match(app,/data-selection-mode-toggle/,"Bouton de mode sélection présent");
+ assert.match(app,/librarySelectionMode\?html\.replace/,"Cases conditionnelles au mode sélection");
+ assert.match(app,/classList\.toggle\("selection-mode",librarySelectionMode\)/,"Mode appliqué à la bibliothèque");
+ assert.match(app,/if\(\$\("#showArchivedToggle"\)\)/,"Le rendu fonctionne hors du mode sélection");
+});
