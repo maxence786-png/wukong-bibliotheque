@@ -478,6 +478,19 @@ async function renderLearningPaths(){
   return '<section class="learning-path-tree"><header><div><span class="eyebrow">PARCOURS '+String(index+1).padStart(2,"0")+'</span><h2>'+escapeHTML(title)+'</h2><p>'+component.members.length+' technique(s) · '+component.edges.length+' relation(s)</p></div><button type="button" class="secondary-btn" data-open="'+escape(roots[0])+'">Voir le fondamental</button></header><ul class="path-tree-roots">'+roots.map(t=>renderNode(t)).join("")+'</ul></section>';
  }).join("");
 }
+async function deleteTechniqueAndRelations(id){
+ const all=await allTech(),changed=all.filter(t=>String(t.id)!==String(id)&&(Array.isArray(t.learningLinks)?t.learningLinks:[]).some(link=>String(link.id)===String(id)));
+ await new Promise((resolve,reject)=>{
+  let settled=false;const transaction=db.transaction(STORE,"readwrite"),store=transaction.objectStore(STORE);
+  for(const t of changed){t.learningLinks=t.learningLinks.filter(link=>String(link.id)!==String(id));t.updatedAt=Date.now();store.put(t);}
+  store.delete(id);
+  const fail=error=>{if(settled)return;settled=true;reject(error||new Error("Suppression de la fiche impossible."));};
+  transaction.oncomplete=()=>{if(settled)return;settled=true;resolve();};
+  transaction.onerror=()=>fail(transaction.error);
+  transaction.onabort=()=>fail(transaction.error||new Error("Suppression annulée ; aucune relation partiellement supprimée."));
+ });
+ librarySelectedIds.delete(String(id));
+}
 async function openDetail(id){
  currentDetailId=id;
  const t=(await allTech()).find(x=>x.id===id);if(!t)return;
@@ -541,7 +554,7 @@ async function openDetail(id){
  const mediaMain=primaryVideo?'<div class="exercise-video-wrap"><video class="exercise-video" controls playsinline preload="metadata" src="'+videoUrl+'"></video></div>':primaryImage?'<div class="exercise-video-wrap exercise-image-wrap"><img class="exercise-main-image" src="'+imageUrl+'" alt="'+escapeHTML(t.name)+'"></div>':'<div class="exercise-no-media">Aucune vidéo enregistrée pour cet exercice.<br><small>Tu peux ajouter une vidéo en modifiant la fiche.</small></div>';
  $("#detailContent").innerHTML='<div class="exercise-detail-head"><div class="eyebrow">'+escapeHTML(techniqueCategories(t).join(" · ")||"Technique")+(t.difficulty?' · '+escapeHTML(t.difficulty):"")+'</div><h1>'+escapeHTML(t.name)+'</h1></div>'+mediaMain+(hasExtra?'<details class="exercise-extra"><summary><span>Afficher les informations complémentaires</span><span class="extra-chevron">＋</span></summary><div class="exercise-extra-content">'+(t.chinese||t.pinyin?'<div class="exercise-language">'+escapeHTML(t.chinese||"")+(t.chinese&&t.pinyin?' · ':"")+escapeHTML(t.pinyin||"")+'</div>':"")+panel("Description",t.description)+panel("Déroulement et consignes",t.steps)+panel("Objectifs / applications martiales",t.objectives)+panel("Points techniques / consignes",t.technicalCues)+panel("Erreurs fréquentes / corrections",t.commonMistakes)+panel("Matériel nécessaire",t.equipment)+((t.tags||[]).length?'<div class="detail-tags">'+t.tags.map(x=>'<span class="tag">'+escapeHTML(x)+'</span>').join("")+'</div>':"")+(extraMedia?'<section class="detail-panel"><h3>Autres médias et documents ('+media.length+')</h3><div class="extra-media-grid">'+extraMedia+'</div></section>':"")+'<section class="detail-panel"><h3>Source originale</h3>'+(t.sourceUrl?'<a class="source-link" href="'+escapeHTML(t.sourceUrl)+'" target="_blank" rel="noopener noreferrer">'+escapeHTML(t.sourceUrl)+'</a>':'<p>Aucune source externe renseignée.</p>')+(t.sourceFederation||t.sourceDocumentTitle?'<div class="source-reference"><b>Référence documentaire</b><br>'+escapeHTML(t.sourceFederation||"")+' · '+escapeHTML(t.sourceDocumentTitle||"")+'<br>'+escapeHTML(t.sourceGrade||"")+(t.sourcePage?' · page '+escapeHTML(t.sourcePage):"")+'</div>':"")+'</section></div></details>':'')+learningHtml+'<div class="form-actions exercise-actions"><button class="secondary-btn" id="deleteBtn">Supprimer la fiche</button><button class="secondary-btn" id="editDetail">Modifier la fiche</button><button class="primary-btn" id="favoriteDetail">'+(t.favorite?"Retirer des favoris":"Ajouter aux favoris")+'</button></div>'+relatedHtml;
  for(const entry of pdfViewerIds){const host=$("#"+entry.id);if(host)await mountPdfViewer(host,entry.m.blob,entry.m.name||t.name);}
- $("#deleteBtn").onclick=async()=>{if(confirm("Supprimer cette fiche et ses médias locaux ?")){await deleteTech(id);toast("Fiche supprimée");go("library");}};
+ $("#deleteBtn").onclick=async()=>{if(confirm("Supprimer cette fiche et ses médias locaux ?")){await deleteTechniqueAndRelations(id);toast("Fiche supprimée et liens pédagogiques nettoyés");go("library");}};
  $("#editDetail").onclick=()=>editTechnique(id);
  $("#favoriteDetail").onclick=async()=>{t.favorite=!t.favorite;await saveTech(t);openDetail(id);};
 }
