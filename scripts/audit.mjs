@@ -986,7 +986,7 @@ check("Nettoyage des imports terminés sans perte des fiches enregistrées", () 
   assert.match(app, /const cleaned=await cleanupImportedQueueChunks\(q,extraPdfMetas\);/, "Les morceaux temporaires doivent être nettoyés après la transaction d'enregistrement");
   assert.match(app, /Le marqueur imported reste dans IndexedDB jusqu’à la sauvegarde du résultat/, "Le marqueur doit rester jusqu’à la confirmation du bilan");
   assert.match(app, /const completed=jobs\.filter\(q=>q\.imported\);for\(const q of completed\)\{[\s\S]*?const cleaned=await cleanupImportedQueueChunks\(q\);if\(cleaned\)\{try\{await deleteJob\(q\.id\);/, "Les marqueurs terminés doivent être nettoyés après récupération du bilan");
-  assert.match(app, /const remaining=batchQueue\.filter\(q=>!q\.imported\)\.length/, "Le bilan doit distinguer les éléments restants des éléments enregistrés");
+  assert.match(app, /const remaining=batchQueue\.filter\(q=>!q\.imported&&q\.kind!==\"orphan-pdf\"\)\.length/, "Le bilan doit distinguer les vidéos restantes des PDF isolés");
   assert.match(app, /await renderBatchPreview\(\);await renderHome\(\);/, "La file affichée doit être actualisée après l'import");
 });
 
@@ -1009,7 +1009,7 @@ check("V10.108 — réconciliation des lots et historique local non destructif",
  assert.match(app,/exportBatchReconciliation\(/,"Export JSON de la réconciliation");
  assert.match(html,/id="reconcileBatchBtn"/,"Action accessible dans l’interface");
  assert.match(html,/id="batchReconciliation"/,"Zone de résultat présente");
- assert.match(app,/persistBatchImportReport\(\{batchId,input:\{extracted:unique\.length,videos:videos\.length,pdfs:pdfs\.length,texts:texts\.length,queueItems:batchQueue\.length\},(manifest:buildBatchSourceManifest\(unique,batchQueue,sourceIds\),)?results:\[\],createdAt:Date\.now\(\)\}\)/,"Bilan initial créé dès la préparation du lot");
+ assert.match(app,/persistBatchImportReport\(\{batchId,input:\{extracted:unique\.length,videos:videos\.length,pdfs:pdfs\.length,texts:texts\.length,queueItems:batchQueue\.length,videoQueueItems:batchQueue\.filter\(item=>item\.kind!==\"orphan-pdf\"\)\.length,orphanPdfItems:batchQueue\.filter\(item=>item\.kind===\"orphan-pdf\"\)\.length\},manifest:buildBatchSourceManifest\(unique,batchQueue,sourceIds\),results:\[\],createdAt:Date\.now\(\)\}\)/,"Bilan initial créé dès la préparation du lot avec les compteurs détaillés");
  assert.match(css,/\.batch-reconciliation/,"Résultat lisible sur mobile");
  assert.ok(sw.includes('const CACHE="wukong-shell-v10-'),"Cache PWA renouvelé");
 });
