@@ -123,6 +123,13 @@ check("Libération des URL médias lors des changements de vue", () => {
   assert.match(app, /revokeViewObjectURLs\("detail"\)/, "Le changement de fiche ne libère pas les anciens médias");
   assert.match(app, /createViewObjectURL\(blob\)/, "Le lien PDF de secours n'utilise pas le registre de nettoyage");
   assert.match(app, /function downloadBlob\(blob,name\).*URL\.createObjectURL\(blob\)/, "L'URL de téléchargement doit conserver son nettoyage autonome");
+  assert.equal((app.match(/URL\.createObjectURL/g)||[]).length, 2, "Des URL médias échappent au registre de libération");
+});
+check("Optimisation du calcul des techniques liées", () => {
+  const start=app.indexOf("async function openDetail("),end=app.indexOf("let currentDetailId=null",start),fn=app.slice(start,end);
+  assert.match(fn, /const allTechniques=await allTech\(\),currentTokens=new Set\(techniqueSimilarityText\(t\)\)/, "Les techniques liées ne réutilisent pas les données et les mots-clés");
+  assert.match(fn, /const learningAll=allTechniques/, "Les relations pédagogiques déclenchent une seconde lecture IndexedDB");
+  assert.doesNotMatch(fn, /const currentTokens=new Set\(techniqueSimilarityText\(t\)\)/, "Les mots-clés de la fiche sont recalculés pour chaque candidate");
 });
 check("Protection des données IndexedDB", () => {
   assert.match(app, /const DB_NAME = ["']wukong-local-v1["']/, "Nom de base IndexedDB inattendu");
