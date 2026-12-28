@@ -1759,6 +1759,7 @@ async function rollbackImportDiagnosticRepair(jobId){
  if(!entry||!entry.changes?.length){toast("Aucune réparation active à annuler.");return;}
  if(!confirm("Annuler la dernière opération de réparation ("+entry.changes.length+" fichier(s)) ? Les anciennes sources seront restaurées et les fichiers remplacés resteront conservés."))return;
  const updated={...job,pdfs:Array.isArray(job.pdfs)?job.pdfs.slice():job.pdfs,pdfCandidates:Array.isArray(job.pdfCandidates)?job.pdfCandidates.map(item=>({...item})):job.pdfCandidates,cleanupMetas:[...(job.cleanupMetas||[])],repairHistory:history.map(item=>item.id===entry.id?{...item,status:"rolled-back",rolledBackAt:Date.now()}:item)};
+ let committed=false;
  try{
   for(const change of entry.changes){
    const current=getImportRepairTargetMeta(updated,change.target);
@@ -1773,11 +1774,11 @@ async function rollbackImportDiagnosticRepair(jobId){
   }
   updated.cleanupMetas=updated.cleanupMetas.filter((meta,index,array)=>meta?.chunked&&array.findIndex(other=>other.jobId===meta.jobId&&other.role===meta.role)===index);
   updated.diagnosticLastCheck={at:Date.now(),passed:entry.changes.length,failed:0,messages:entry.changes.map(change=>"Ancienne source restaurée : "+(change.oldMeta?.name||"Fichier")+".")};
-  await saveJob(updated);
+  await saveJob(updated);committed=true;
   const active=batchQueue.find(item=>String(item.id)===String(job.id));if(active)Object.assign(active,updated);
   toast("Réparation annulée. Les anciennes sources sont de nouveau référencées ; aucun fichier n’a été supprimé.");
   await renderImportDiagnostics();if(currentView==="bulk")await renderBatchPreview();
- }catch(error){toast("Annulation impossible : "+(error.message||String(error))+". Les références enregistrées sont conservées.");}
+ }catch(error){toast(committed?"Annulation enregistrée, mais l’actualisation de l’écran a échoué : "+(error.message||String(error)):"Annulation impossible : "+(error.message||String(error))+". Les références enregistrées sont conservées.");}
 }
 async function verifyImportDiagnosticJob(jobId){
  const job=batchQueue.find(item=>item.id===jobId)||(await allJobs()).find(item=>item.id===jobId);
