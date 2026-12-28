@@ -134,12 +134,15 @@ check("Import ZIP massif sécurisé", () => {
   assert.doesNotMatch(html+sw, /jszip/i, "Ancienne dépendance JSZip encore présente");
   assert.ok(app.includes("async function expandZipArchives(selectedFiles,globalCategory)"), "Lecture ZIP locale absente");
   assert.ok(app.includes("new zipApi.ZipReader(new zipApi.BlobReader(archive)"), "Lecture ZIP par accès aléatoire BlobReader absente");
+  assert.ok(app.includes("reader.getEntriesGenerator({filenameValidation:\"balanced\"})"), "Lecture bornée des entrées ZIP absente");
   assert.ok(app.includes("entry.getData(new zipApi.BlobWriter(type))"), "Extraction d’une entrée ZIP absente");
   assert.ok(app.includes("const MAX_ENTRIES=1200"), "Limite du nombre d’entrées ZIP absente");
   assert.ok(app.includes("const MAX_TOTAL=(isAndroid?2:5)"), "Limite de taille décompressée absente");
   assert.ok(app.includes("MAX_ARCHIVE_INPUT=isAndroid?"), "Limite de taille des ZIP sur mobile absente");
   assert.ok(app.includes("MAX_SINGLE=300*1024*1024"), "Limite par fichier extrait absente");
   assert.ok(app.includes("MAX_RATIO=1500"), "Protection contre les taux de compression anormaux absente");
+  assert.ok(app.includes("if(entry.encrypted)"), "Refus des ZIP chiffrés absent");
+  assert.ok(app.includes("if(entry.symlink)"), "Refus des liens symboliques ZIP absent");
   assert.ok(app.includes('part===".."||part==="."'), "Protection contre les chemins ZIP dangereux absente");
   assert.ok(app.includes('wukongGlobalCategory:globalCategory||""'), "Catégorie globale non transmise aux fichiers extraits absente");
   assert.ok(app.includes("load:async()=>"), "Extraction différée des fichiers ZIP absente");
