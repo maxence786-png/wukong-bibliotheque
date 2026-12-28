@@ -1,3 +1,10 @@
+## V10.121 — Filtre dédié aux PDF isolés dans la file d’importation
+
+- Ajout d’un filtre « PDF isolés » pour retrouver rapidement les documents PDF sans vidéo correspondante dans la file.
+- Le compteur est calculé directement depuis les éléments PDF isolés ; les éléments restent conservés dans la file et ne sont ni modifiés ni supprimés par le filtre.
+- Les filtres existants (doublons, sans titre, à contrôler et en échec / à reprendre) restent inchangés.
+- Le cache PWA est renouvelé pour forcer le chargement de cette version.
+
 ## V10.68 — Fiabilisation du mode hors connexion PDF
 
 - Le service worker précharge désormais les deux dépendances PDF.js utilisées par l'application (script et worker), avec une version explicitement épinglée.
