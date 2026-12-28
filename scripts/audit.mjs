@@ -1002,3 +1002,8 @@ check("Aperçu vidéo visible et clairement identifiable dans les cartes", () =>
   assert.match(css, /\.tech-thumb\.video-preview\{height:158px/, "Les aperçus vidéo doivent rester lisibles sur mobile");
   assert.match(css, /\.video-play-indicator/, "Le repère visuel de lecture doit être stylé");
 });
+
+check("Priorité de l'aperçu vidéo lorsqu'une fiche contient vidéo et photo", () => {
+  const cardSource = app.slice(app.indexOf("function card(t)"), app.indexOf("function activateCardVideoPreviews"));
+  assert.match(cardSource, /video=media\\.find\\(m=>mediaKind\\(m\\)==='video'&&m\\.blob\\),thumb=!video&&media\\.find\\(m=>mediaKind\\(m\\)==='image'&&m\\.blob\\)/, "Une vidéo disponible doit être choisie avant la photo dans la carte de bibliothèque");
+});
