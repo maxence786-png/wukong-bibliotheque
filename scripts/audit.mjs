@@ -179,6 +179,9 @@ check("Validation asynchrone de l’import et reprise", () => {
   assert.match(app, /q\.state==="preparing"\|\|q\.state==="staged"/, "Les éléments provisoires interrompus doivent être nettoyés au redémarrage");
   assert.match(app, /state:"ready"/, "Les éléments prêts doivent être persistés avant de remplacer l’ancienne file");
   assert.match(app, /findExistingVideoByIdentity\(existing,q\.video\)/, "La détection des vidéos déjà présentes doit rester active à la reprise");
+  assert.match(app, /async function findExistingVideoByIdentity\(items,file\)/, "La détection des vidéos doit être asynchrone");
+  assert.match(app, /await blobsHaveSameContent\(media\.blob,file\)/, "Une vidéo n’est considérée comme doublon qu’après comparaison exacte du contenu");
+  assert.match(app, /const videoMatch=await findExistingVideoByIdentity\(existing,q\.video\)/, "L’import doit attendre la comparaison exacte avant de proposer un rattachement");
 });
 check("Correction manuelle des associations PDF ambiguës", () => {
   assert.match(app, /candidates:hits/, "Les candidats de correspondances exactes ambiguës ne sont pas conservés");
