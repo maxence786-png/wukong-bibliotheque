@@ -46,8 +46,9 @@ async function loadChunkedFile(meta){
  if(!meta?.chunked)return restoreFile(meta);
  const records=await committedStoreRequest(CHUNK_STORE,"readonly",store=>store.index("byJobRole").getAll(IDBKeyRange.only([meta.jobId,meta.role])));
  records.sort((a,b)=>a.index-b.index);
- const total=records.reduce((sum,item)=>sum+Number(item.blob?.size||0),0);
- if(total!==Number(meta.size)||records.length!==Math.ceil(Number(meta.size)/(1024*1024)))throw new Error("Fichier temporaire incomplet (« "+meta.name+" »). Relance la préparation du lot avant l’import.");
+ const CHUNK_SIZE=1024*1024,total=Number(meta.size||0),expectedCount=Math.ceil(total/CHUNK_SIZE);
+ const valid=records.length===expectedCount&&records.every((item,index)=>item.index===index&&Number(item.blob?.size||0)===Math.min(CHUNK_SIZE,total-index*CHUNK_SIZE));
+ if(!valid)throw new Error("Fichier temporaire incomplet ou morceaux désordonnés (« "+meta.name+" »). Les données conservées dans la file n’ont pas été supprimées ; relance une préparation depuis le fichier source si nécessaire.");
  return new File(records.map(item=>item.blob),meta.name,{type:meta.type||"application/octet-stream",lastModified:meta.lastModified||Date.now()});
 }
 async function deleteImportChunks(jobId,role=null){

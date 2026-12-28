@@ -1021,3 +1021,13 @@ check("Compteur Tous inclut les PDF orphelins visibles", () => {
   assert.match(app, /const counts=\{all:rows\.length,duplicates:/,
     "Le compteur dynamique Tous doit rester aligné sur les lignes affichées");
 });
+
+
+check("Intégrité stricte des morceaux des fichiers volumineux", () => {
+  assert.match(app, /const CHUNK_SIZE=1024\*1024,total=Number\(meta\.size\|\|0\),expectedCount=Math\.ceil\(total\/CHUNK_SIZE\)/,
+    "Le nombre de morceaux attendu doit être calculé depuis la taille du fichier");
+  assert.match(app, /records\.every\(\(item,index\)=>item\.index===index&&Number\(item\.blob\?\.size\|\|0\)===Math\.min\(CHUNK_SIZE,total-index\*CHUNK_SIZE\)\)/,
+    "Chaque morceau doit être présent, dans l’ordre et à la taille attendue");
+  assert.match(app, /Fichier temporaire incomplet ou morceaux désordonnés/,
+    "Une corruption doit être signalée sans effacer les morceaux conservés");
+});
