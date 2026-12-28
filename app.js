@@ -1601,7 +1601,7 @@ async function repairImportDiagnosticSource(jobId,role,file){
  const expected=role==="video"?"video/":role==="pdf"?"application/pdf":"";
  if(expected&&file.type&&!file.type.startsWith(expected)){toast("Le type du fichier ne correspond pas au média attendu.");return;}
  const stagingId=String(job.id)+"-repair-"+role+"-"+Date.now();
- let staged=null;
+ let staged=null,committed=false;
  try{
   staged=await persistBlobInChunks(file,file,stagingId,role);
   await loadChunkedFile(staged);
@@ -1609,14 +1609,14 @@ async function repairImportDiagnosticSource(jobId,role,file){
   job[role]=staged;
   job.cleanupMetas=[...(job.cleanupMetas||[]),oldMeta].filter((meta,index,array)=>meta?.chunked&&array.findIndex(other=>other.jobId===meta.jobId&&other.role===meta.role)===index);
   job.diagnosticLastCheck={at:Date.now(),passed:1,failed:0,messages:["Source réassociée et relue : "+file.name+" ("+file.size+" octets). Ancienne source conservée jusqu’au nettoyage normal après intégration."]};
-  await saveJob(job);
+  await saveJob(job);committed=true;
   const active=batchQueue.find(item=>String(item.id)===String(job.id));
   if(active)Object.assign(active,job);
   toast("Fichier réassocié et vérifié. L’ancienne source est conservée pour éviter toute perte.");
   await renderImportDiagnostics();
   if(currentView==="bulk")await renderBatchPreview();
  }catch(error){
-  if(staged){try{await deleteImportChunks(stagingId,role);}catch(cleanupError){console.warn("Nettoyage du fichier de réparation impossible ; les morceaux restent conservés.",cleanupError);}}
+  if(staged&&!committed){try{await deleteImportChunks(stagingId,role);}catch(cleanupError){console.warn("Nettoyage du fichier de réparation impossible ; les morceaux restent conservés.",cleanupError);}}
   toast("Réassociation impossible : "+(error.message||String(error))+". La source précédente est conservée.");
  }
 }
