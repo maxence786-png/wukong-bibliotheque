@@ -430,3 +430,7 @@
 #resumeBatchGeminiBtn[hidden]{display:none}
 #scanBatchDuplicatesBtn:disabled{opacity:.55}
 @media(max-width:680px){.tech-thumb-video{object-fit:cover}.batch-actions{gap:8px}.batch-actions button{min-height:42px}}
+
+.batch-duplicate-confirm{display:flex;align-items:flex-start;gap:9px;padding:10px;border:1px solid #e8c98c;border-radius:8px;background:#fff9ed;color:#6b4c1d;font-size:12px;line-height:1.45}
+.batch-duplicate-confirm input{flex:0 0 auto;width:18px;height:18px;margin:0}
+.batch-difficulty-note{grid-column:1/-1}
