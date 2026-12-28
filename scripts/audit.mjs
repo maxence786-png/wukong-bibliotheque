@@ -130,13 +130,13 @@ check("Validation de signature des PDF avant stockage", () => {
   assert.match(app, /validation=await validatePdfFile\(pdfFile\)/, "Préparation de lot non protégée");
   assert.match(app, /const pdfFile=await loadChunkedFile\(q\.pdf\),validation=await validatePdfFile\(pdfFile\)/, "Rattachement PDF isolé non protégé");
 });
-check("Audit final V10.59 à V10.73", () => {
+check("Audit final V10.59 à V10.74", () => {
   assert.match(app, /validateRestoredPdfBlob/, "Contrôle des PDF de sauvegarde absent");
   assert.match(app, /quotaKnown/, "Repli si quota navigateur indisponible absent");
   assert.match(app, /pixelBudget=16000000/, "Limite mémoire canvas PDF absente");
   assert.match(app, /aria-live","polite"/, "Annonce accessible du rendu PDF absente");
   assert.match(app, /role","alert"/, "Alerte accessible PDF absente");
-  assert.match(sw, /wukong-shell-v10-73/, "Cache PWA non synchronisé avec la version");
+  assert.match(sw, /wukong-shell-v10-74/, "Cache PWA non synchronisé avec la version");
 });
 await checkAsync("Comparaison des PDF sans chargement intégral en mémoire", async () => {
   const start = app.indexOf("async function blobsHaveSameContent(");
@@ -821,6 +821,7 @@ check("Prévisualisation ZIP lisible sur mobile", () => {
   assert.match(css, /\.batch-card-top\{[^}]*flex-wrap:\s*wrap/, "Les actions des cartes doivent pouvoir passer sur plusieurs lignes");
   assert.match(css, /\.batch-edit-field input,\.batch-edit-field select,\.batch-edit-field textarea\{[^}]*min-height:\s*42px/, "Les champs tactiles doivent avoir une hauteur suffisante");
   assert.match(html, /id="batchProgress"[^>]*class="batch-progress"/, "La zone de progression doit rester présente dans l'interface");
+  assert.match(html, /id="batchProgress"[^>]*role="status"[^>]*aria-live="polite"[^>]*aria-atomic="true"/, "La progression de l’import doit être annoncée aux technologies d’assistance");
 });
 
 if (process.exitCode) process.exit(process.exitCode);
