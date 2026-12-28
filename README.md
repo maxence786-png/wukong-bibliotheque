@@ -1,3 +1,13 @@
+## V10.136 — outils de bibliothèque plus clairs
+
+- Le panneau « Outils de bibliothèque » regroupe les fonctions de gestion et reste distinct de l'exploration des techniques.
+- Le contrôle qualité complet est accessible directement depuis ce panneau, sans devoir activer la sélection multiple.
+- L'accès aux fiches archivées est toujours visible et indépendant de la sélection.
+- Le bouton « Gérer plusieurs fiches » active un mode dédié ; les cases à cocher restent absentes en consultation normale.
+- Les actions groupées sont organisées par étapes : sélectionner, classer par catégories, préparer des corrections IA, archiver/restaurer ou modifier la difficulté.
+- Des explications précisent le périmètre des opérations et rappellent que les médias sont conservés.
+- Toutes les opérations restent locales à la bibliothèque ; aucune fiche n'est modifiée automatiquement par le contrôle qualité ou l'IA.
+
 ## V10.135 — mode de sélection discret
 
 - La bibliothèque n’affiche plus les cases à cocher sur les fiches en consultation normale.
