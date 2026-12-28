@@ -1287,7 +1287,7 @@ check("V10.118 — conserver les éléments en erreur et à vérifier dans la fi
  const handlerStart=app.indexOf("const recordImportResult=async"),handlerEnd=app.indexOf("for(let i=0;i<chosen.length;i++)",handlerStart);const resultHandler=app.slice(handlerStart,handlerEnd);
  assert.match(resultHandler,/const terminalStatus=status==="saved"\|\|status==="duplicate"/,"Seuls les résultats terminaux peuvent déclencher le nettoyage");
  assert.match(resultHandler,/if\(!terminalStatus\).*conservé dans la file/s,"Les erreurs et éléments à vérifier doivent rester dans la file");
- assert.match(resultHandler,/if\(reportSaved&&terminalStatus&&!item\.cleanupPending\)/,"Le nettoyage doit attendre un résultat terminal et un bilan sauvegardé");
+ assert.match(resultHandler,/else if\(reportSaved&&!item\.cleanupPending\)/,"Le nettoyage ne doit être atteint qu’après le branchement des statuts terminaux");
  assert.ok(sw.includes('const CACHE="wukong-shell-v10-'),"Cache PWA renouvelé");
 });
 
