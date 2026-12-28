@@ -1086,6 +1086,8 @@ check("V10.98 — reprise Gemini depuis le stockage et affichage du dernier diag
 
 check("V10.100 — empreintes SHA-256 progressives et réparation vérifiée", () => {
   assert.match(app, /async function fingerprintBlobInChunks\(blob\)/, "L’empreinte doit être calculée par morceaux pour limiter la mémoire");
+  assert.match(app, /async function storeZipEntryInChunks\(entry,meta,jobId,role,maxSize\)/, "Les fichiers extraits des ZIP doivent aussi être empreintés");
+  assert.match(app, /chunkHashes\.push\(Array\.from\(new Uint8Array\(digest\)/, "Les empreintes doivent être calculées pendant l’extraction en flux");
   assert.match(app, /crypto\.subtle\.digest\("SHA-256"/, "Le calcul doit utiliser SHA-256");
   assert.match(app, /sha256-chunked-v1:/, "Le format d’empreinte doit être identifié et versionné");
   assert.match(app, /fingerprintAlgorithm:fingerprint\?"sha256-chunked-v1":null/, "Les métadonnées doivent conserver l’algorithme utilisé");
