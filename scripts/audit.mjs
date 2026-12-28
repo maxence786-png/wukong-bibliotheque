@@ -130,13 +130,13 @@ check("Validation de signature des PDF avant stockage", () => {
   assert.match(app, /validation=await validatePdfFile\(pdfFile\)/, "Préparation de lot non protégée");
   assert.match(app, /const pdfFile=await loadChunkedFile\(q\.pdf\),validation=await validatePdfFile\(pdfFile\)/, "Rattachement PDF isolé non protégé");
 });
-check("Audit final V10.59 à V10.74", () => {
+check("Audit final V10.59 à V10.75", () => {
   assert.match(app, /validateRestoredPdfBlob/, "Contrôle des PDF de sauvegarde absent");
   assert.match(app, /quotaKnown/, "Repli si quota navigateur indisponible absent");
   assert.match(app, /pixelBudget=16000000/, "Limite mémoire canvas PDF absente");
   assert.match(app, /aria-live","polite"/, "Annonce accessible du rendu PDF absente");
   assert.match(app, /role","alert"/, "Alerte accessible PDF absente");
-  assert.match(sw, /wukong-shell-v10-74/, "Cache PWA non synchronisé avec la version");
+  assert.match(sw, /wukong-shell-v10-75/, "Cache PWA non synchronisé avec la version");
 });
 await checkAsync("Comparaison des PDF sans chargement intégral en mémoire", async () => {
   const start = app.indexOf("async function blobsHaveSameContent(");
@@ -814,6 +814,13 @@ await checkAsync("Nettoyage des morceaux importés : déduplication et poursuite
   assert.equal(new Set(calls).size, 4, "Aucun rôle ne doit être nettoyé deux fois");
   assert.ok(calls.includes("job-1|pdf") && calls.includes("job-1|descriptor") && calls.includes("job-1|pdf-candidate-0"), "Les PDF, descriptifs et candidats doivent tous être nettoyés");
   assert.equal(warnings.length, 1, "Une erreur de nettoyage doit être journalisée sans interrompre les autres suppressions");
+});
+
+check("Échec d’import mémorisé pour reprise après redémarrage", () => {
+  assert.match(app, /queueItem\.lastError=errorMessage/, "Le détail d’un échec doit être mémorisé sur le travail local");
+  assert.match(app, /await saveJob\(queueItem\)/, "L’échec doit être persisté dans IndexedDB");
+  assert.match(app, /q\.lastError\|\|q\.pdfError\|\|status/, "Le motif de l’échec doit réapparaître dans la prévisualisation restaurée");
+  assert.match(app, /q\.lastError="";await commitImportedQueueItem/, "Une réussite doit effacer l’ancien message d’échec");
 });
 
 check("Prévisualisation ZIP lisible sur mobile", () => {
