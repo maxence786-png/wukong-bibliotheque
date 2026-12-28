@@ -420,3 +420,13 @@
  .batch-pdf-option{min-height:42px}
  .batch-row-status{font-size:11px;line-height:1.55}
 }
+
+/* V10.89 — aperçus vidéo économes et étapes de validation des lots */
+.tech-thumb.video-preview{position:relative;overflow:hidden;background:#17191d}
+.tech-thumb-video{display:block;width:100%;height:100%;object-fit:cover;background:#17191d}
+.tech-thumb.video-preview .kind{z-index:2}
+.batch-difficulty-note{display:flex;align-items:center;min-height:42px;padding:8px 10px;border:1px dashed var(--line,#d9dce2);border-radius:8px;color:var(--muted,#777);font-size:12px;line-height:1.4}
+#pauseBatchGeminiBtn:disabled{opacity:.55}
+#resumeBatchGeminiBtn[hidden]{display:none}
+#scanBatchDuplicatesBtn:disabled{opacity:.55}
+@media(max-width:680px){.tech-thumb-video{object-fit:cover}.batch-actions{gap:8px}.batch-actions button{min-height:42px}}
