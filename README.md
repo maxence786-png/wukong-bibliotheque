@@ -463,3 +463,10 @@ Cette version améliore le cache des dépendances PDF.js. Elle ne prétend pas a
 ## V10.67 — Audit final et consolidation
 - Consolidation des contrôles de sauvegarde, PDF, quotas de stockage et repli PWA.
 - Aucun effacement de données ni migration IndexedDB.
+
+
+## V10.123 — bilan clair des vidéos et PDF isolés
+- Le bilan d'import distingue le nombre de vidéos à intégrer et les PDF isolés à rattacher à une fiche.
+- Les PDF isolés ne sont plus comptés comme des vidéos en attente et ne maintiennent plus artificiellement l'import vidéo dans un état « non terminé ».
+- Le bouton d'intégration des vidéos est désactivé lorsqu'il ne reste que des PDF isolés ; les documents restent conservés dans la file pour rattachement manuel.
+- Aucun média, PDF, fiche ou élément de file n'est supprimé par cette clarification.
