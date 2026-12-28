@@ -95,7 +95,7 @@ function mediaKind(media){
  return "file";
 }
 function card(t){
- const cats=techniqueCategories(t),media=t.media||[],thumb=media.find(m=>mediaKind(m)==='image'&&m.blob),video=!thumb&&media.find(m=>mediaKind(m)==='video'&&m.blob);
+ const cats=techniqueCategories(t),media=t.media||[],video=media.find(m=>mediaKind(m)==='video'&&m.blob),thumb=!video&&media.find(m=>mediaKind(m)==='image'&&m.blob);
  const bg=thumb?'style="background-image:url('+createViewObjectURL(thumb.blob)+')"':'';
  const videoHtml=video?'<video class="tech-thumb-video" muted playsinline loop preload="none" data-card-video src="'+createViewObjectURL(video.blob)+'"></video><span class="video-play-indicator" aria-hidden="true">▶ <small>Voir la vidéo</small></span>':'';
  const icon=CATEGORIES.find(c=>c[0]===cats[0])?.[2]||'武';
