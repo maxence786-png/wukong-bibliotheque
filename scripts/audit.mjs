@@ -135,7 +135,8 @@ check("Import ZIP massif sécurisé", () => {
   assert.ok(app.includes("async function expandZipArchives(selectedFiles,globalCategory)"), "Lecture ZIP locale absente");
   assert.ok(app.includes("new zipApi.ZipReader(new zipApi.BlobReader(archive)"), "Lecture ZIP par accès aléatoire BlobReader absente");
   assert.ok(app.includes("reader.getEntriesGenerator({filenameValidation:\"strict\"})"), "Lecture bornée des entrées ZIP absente");
-  assert.ok(app.includes("entry.getData(new zipApi.BlobWriter(type))"), "Extraction d’une entrée ZIP absente");
+  assert.ok(app.includes("await entry.getData(sink)"), "Extraction par flux d’une entrée ZIP absente");
+  assert.ok(app.includes("actualSize>MAX_SINGLE"), "Limite de taille réelle pendant la décompression absente");
   assert.ok(app.includes("const MAX_ENTRIES=1200"), "Limite du nombre d’entrées ZIP absente");
   assert.ok(app.includes("const MAX_TOTAL=(isAndroid?2:5)"), "Limite de taille décompressée absente");
   assert.ok(app.includes("MAX_ARCHIVE_INPUT=isAndroid?"), "Limite de taille des ZIP sur mobile absente");
