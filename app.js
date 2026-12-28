@@ -75,8 +75,12 @@ async function deleteImportChunks(jobId,role=null){
  await new Promise((resolve,reject)=>{let settled=false;const transaction=db.transaction(CHUNK_STORE,"readwrite"),store=transaction.objectStore(CHUNK_STORE),range=role?IDBKeyRange.only([jobId,role]):IDBKeyRange.bound([jobId,""],[jobId,"\uffff"]);const request=store.index("byJobRole").openCursor(range);request.onsuccess=()=>{const cursor=request.result;if(cursor){cursor.delete();cursor.continue();}};request.onerror=()=>{if(!settled){settled=true;reject(request.error);}};transaction.oncomplete=()=>{if(!settled){settled=true;resolve();}};transaction.onerror=()=>{if(!settled){settled=true;reject(transaction.error);}};transaction.onabort=()=>{if(!settled){settled=true;reject(transaction.error);}};});
 }
 async function storeZipEntryInChunks(entry,meta,jobId,role,maxSize){
- const CHUNK_SIZE=1024*1024;let total=0,index=0,carry=new Uint8Array(0);
- const writePart=async bytes=>{total+=bytes.byteLength;if(total>maxSize)throw new Error("Le contenu réel de "+meta.name+" dépasse la limite autorisée. Extraction arrêtée.");await saveImportChunk(jobId,role,index++,new Blob([bytes],{type:meta.type}));};
+ const CHUNK_SIZE=1024*1024;let total=0,index=0,carry=new Uint8Array(0),fingerprintAvailable=!!globalThis.crypto?.subtle;const chunkHashes=[];
+ const writePart=async bytes=>{
+  total+=bytes.byteLength;if(total>maxSize)throw new Error("Le contenu réel de "+meta.name+" dépasse la limite autorisée. Extraction arrêtée.");
+  if(fingerprintAvailable){try{const digest=await crypto.subtle.digest("SHA-256",bytes);chunkHashes.push(Array.from(new Uint8Array(digest),value=>value.toString(16).padStart(2,"0")).join(""));}catch(error){fingerprintAvailable=false;chunkHashes.length=0;console.warn("Empreinte SHA-256 indisponible pendant l’extraction ZIP.",error);}}
+  await saveImportChunk(jobId,role,index++,new Blob([bytes],{type:meta.type}));
+ };
  try{
   const sink=new WritableStream({async write(chunk){const bytes=chunk instanceof Uint8Array?chunk:new Uint8Array(chunk);let offset=0;
    if(carry.length){const needed=CHUNK_SIZE-carry.length,take=Math.min(needed,bytes.length),joined=new Uint8Array(carry.length+take);joined.set(carry);joined.set(bytes.subarray(0,take),carry.length);carry=joined;offset=take;if(carry.length===CHUNK_SIZE){await writePart(carry);carry=new Uint8Array(0);}}
@@ -85,7 +89,9 @@ async function storeZipEntryInChunks(entry,meta,jobId,role,maxSize){
   },async close(){if(carry.length)await writePart(carry);}});
   await entry.getData(sink);
   if(total!==Number(meta.size))throw new Error("Extraction incomplète ou taille incorrecte pour "+meta.name+". Le fichier n’a pas été ajouté à la file.");
-  return {...meta,chunked:true,jobId,role};
+  let fingerprint=null;
+  if(fingerprintAvailable){try{const manifest="wukong-sha256-chunks-v1|"+total+"|"+chunkHashes.join("|");const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(manifest));fingerprint="sha256-chunked-v1:"+Array.from(new Uint8Array(digest),value=>value.toString(16).padStart(2,"0")).join("");}catch(error){console.warn("Finalisation de l’empreinte SHA-256 impossible.",error);}}
+  return {...meta,chunked:true,jobId,role,fingerprint,fingerprintAlgorithm:fingerprint?"sha256-chunked-v1":null};
  }catch(error){try{await deleteImportChunks(jobId,role);}catch(cleanupError){console.warn("Nettoyage des morceaux ZIP impossible",cleanupError);}throw error;}
 }
 const $=s=>document.querySelector(s);
