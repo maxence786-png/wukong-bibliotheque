@@ -62,6 +62,24 @@ check("Manifest PWA cohérent", () => {
   assert.ok(Array.isArray(manifest.icons) && manifest.icons.length > 0);
   for (const icon of manifest.icons) assert.ok(existsSync(resolve(root, icon.src)), "Icône absente : " + icon.src);
 });
+check("Détection homogène des médias même sans type MIME", () => {
+  assert.match(app, /function mediaKind\\(media\\)/, "Classification centrale des médias absente");
+  assert.match(app, /media\\.some\\(m=>mediaKind\\(m\\)===filter\\)/, "Les filtres n'utilisent pas la classification centrale");
+  assert.match(app, /const videos=media\\.filter\\(m=>mediaKind\\(m\\)==="video"\\)/, "La fiche détaillée ne reconnaît pas les vidéos par extension");
+  assert.match(app, /const images=media\\.filter\\(m=>mediaKind\\(m\\)==="image"\\)/, "Les images ne sont pas reconnues par extension");
+  const start = app.indexOf("function mediaKind("), end = app.indexOf("function card(", start);
+  assert.ok(start >= 0 && end > start, "Fonction de classification introuvable");
+  const context = {};
+  vm.runInNewContext(app.slice(start, end) + "\\nglobalThis.mediaKind=mediaKind;", context);
+  const kind = context.mediaKind;
+  assert.equal(kind({name:"combat.MP4"}), "video");
+  assert.equal(kind({name:"fiche.PDF"}), "pdf");
+  assert.equal(kind({name:"photo.JPEG"}), "image");
+  assert.equal(kind({type:"video/webm"}), "video");
+  assert.equal(kind({type:"application/pdf"}), "pdf");
+  assert.equal(kind({name:"notes.txt"}), "file");
+  assert.equal(kind({}), "file");
+});
 check("Protection des données IndexedDB", () => {
   assert.match(app, /const DB_NAME = ["']wukong-local-v1["']/, "Nom de base IndexedDB inattendu");
   assert.match(app, /const CATEGORIES[\s\S]*?const DB_NAME = ["']wukong-local-v1["'], STORE = ["']techniques["'], DOC_STORE = ["']documents["'], JOB_STORE = ["']importJobs["']/, "Noms des magasins IndexedDB inattendus");
@@ -130,7 +148,7 @@ check("Validation de signature des PDF avant stockage", () => {
   assert.match(app, /validation=await validatePdfFile\(pdfFile\)/, "Préparation de lot non protégée");
   assert.match(app, /const pdfFile=await loadChunkedFile\(q\.pdf\),validation=await validatePdfFile\(pdfFile\)/, "Rattachement PDF isolé non protégé");
 });
-check("Audit final V10.59 à V10.81", () => {
+check("Audit final V10.59 à V10.82", () => {
   assert.match(app, /validateRestoredPdfBlob/, "Contrôle des PDF de sauvegarde absent");
   assert.match(app, /quotaKnown/, "Repli si quota navigateur indisponible absent");
   assert.match(app, /pixelBudget=16000000/, "Limite mémoire canvas PDF absente");
