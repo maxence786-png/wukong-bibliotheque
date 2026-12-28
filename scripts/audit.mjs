@@ -190,6 +190,17 @@ check("Rattachement PDF déjà présent sans seconde tentative", () => {
   assert.match(fn, /q\._storageFiles=\{pdf:q\.pdf\};await commitImportedQueueItem\(q,null\)/, "Le PDF déjà présent doit être marqué terminé et nettoyé via le commit transactionnel");
   assert.match(fn, /await commitImportedQueueItem\(q,added\?target:null\)/, "Le rattachement du PDF à une fiche doit être atomique avec l’état de la file");
 });
+check("Suppression d'une fiche sans liens pédagogiques orphelins", () => {
+  assert.match(app, /async function deleteTechniqueAndRelations\\(id\\)/, "Suppression coordonnée des relations absente");
+  const start = app.indexOf("async function deleteTechniqueAndRelations(");
+  const end = app.indexOf("async function openDetail(", start);
+  const fn = app.slice(start, end);
+  assert.match(fn, /db\\.transaction\\(STORE,"readwrite"\\)/, "Nettoyage des relations non transactionnel");
+  assert.match(fn, /String\\(link\\.id\\)===String\\(id\\)/, "Les liens entrants ne sont pas identifiés");
+  assert.match(fn, /store\\.delete\\(id\\)/, "La suppression de la fiche n'est pas incluse à la transaction");
+  assert.match(fn, /store\\.put\\(t\\)/, "Les fiches liées ne sont pas mises à jour");
+  assert.match(app, /await deleteTechniqueAndRelations\\(id\\)/, "Le bouton de suppression n'utilise pas le nettoyage coordonné");
+});
 check("Partage volontaire des PDF entre plusieurs fiches", () => {
   assert.match(app, /Veux-tu malgré tout le rattacher aussi à/, "La possibilité de partager un PDF déjà présent dans une autre fiche est absente");
   assert.match(app, /sans créer un doublon dans la fiche cible/, "La confirmation de partage ne précise pas la prévention du doublon local");
