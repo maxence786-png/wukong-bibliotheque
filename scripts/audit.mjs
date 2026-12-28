@@ -436,6 +436,31 @@ check("Associations ZIP testées sur des noms réels", () => {
     ]
   );
   assert.equal(archivePreferred.file?.wukongArchiveId, "archive-A", "Le PDF du même ZIP doit être privilégié malgré un homonyme dans un autre ZIP");
+  const sameArchiveNameDifferentIds = match(
+    { name: "Tao-video.mp4", webkitRelativePath: "Lot/Tao-video.mp4", wukongArchiveName: "collection.zip", wukongArchiveId: "archive-unique-1" },
+    [
+      { name: "Tao-fiche.pdf", webkitRelativePath: "Lot/Tao-fiche.pdf", wukongArchiveName: "collection.zip", wukongArchiveId: "archive-unique-2" },
+      { name: "Tao-fiche.pdf", webkitRelativePath: "Lot/Tao-fiche.pdf", wukongArchiveName: "collection.zip", wukongArchiveId: "archive-unique-1" }
+    ]
+  );
+  assert.equal(sameArchiveNameDifferentIds.file?.wukongArchiveId, "archive-unique-1", "Deux ZIP portant le même nom doivent rester isolés par leur identifiant unique");
+  const sharedPdfFirst = match(
+    { name: "Tao-video-1.mp4", webkitRelativePath: "Lot/Tao-video-1.mp4", wukongArchiveId: "archive-shared" },
+    [{ name: "Fiche-commune.pdf", webkitRelativePath: "Lot/Fiche-commune.pdf", wukongArchiveId: "archive-shared" }]
+  );
+  const sharedPdfSecond = match(
+    { name: "Tao-video-2.mp4", webkitRelativePath: "Lot/Tao-video-2.mp4", wukongArchiveId: "archive-shared" },
+    [{ name: "Fiche-commune.pdf", webkitRelativePath: "Lot/Fiche-commune.pdf", wukongArchiveId: "archive-shared" }]
+  );
+  assert.equal(sharedPdfFirst.file?.name, "Fiche-commune.pdf", "Un PDF commun doit pouvoir être proposé à la première vidéo");
+  assert.equal(sharedPdfSecond.file?.name, "Fiche-commune.pdf", "Le même PDF commun doit pouvoir être proposé à une seconde vidéo du même ZIP");
+  assert.equal(sharedPdfFirst.needsConfirmation, true, "Le partage du PDF commun doit rester soumis à confirmation");
+  assert.equal(sharedPdfSecond.needsConfirmation, true, "Chaque partage du PDF commun doit être confirmé séparément");
+  const zipMustNotMatchLooseFile = match(
+    { name: "Tao-video.mp4", webkitRelativePath: "collection.zip/Lot/Tao-video.mp4", wukongArchiveId: "archive-A" },
+    [{ name: "Tao-fiche.pdf", webkitRelativePath: "Lot/Tao-fiche.pdf" }]
+  );
+  assert.equal(zipMustNotMatchLooseFile.file, null, "Un fichier isolé hors ZIP ne doit pas être associé automatiquement à un fichier d'archive");
 
 });
 check("Import ZIP massif sécurisé", () => {
