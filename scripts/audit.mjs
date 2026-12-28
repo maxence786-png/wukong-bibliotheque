@@ -9,6 +9,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (file) => readFileSync(resolve(root, file), "utf8");
 const app = read("app.js");
 const html = read("index.html");
+const css = read("styles.css");
 const sw = read("sw.js");
 const manifest = JSON.parse(read("manifest.webmanifest"));
 
@@ -813,6 +814,13 @@ await checkAsync("Nettoyage des morceaux importés : déduplication et poursuite
   assert.equal(new Set(calls).size, 4, "Aucun rôle ne doit être nettoyé deux fois");
   assert.ok(calls.includes("job-1|pdf") && calls.includes("job-1|descriptor") && calls.includes("job-1|pdf-candidate-0"), "Les PDF, descriptifs et candidats doivent tous être nettoyés");
   assert.equal(warnings.length, 1, "Une erreur de nettoyage doit être journalisée sans interrompre les autres suppressions");
+});
+
+check("Prévisualisation ZIP lisible sur mobile", () => {
+  assert.match(css, /@media\\s*\\(max-width:\\s*600px\\)[\\s\\S]*?\\.batch-preview\\{[^}]*max-height:\\s*65vh/, "La zone de prévisualisation doit être adaptée à la hauteur d'écran mobile");
+  assert.match(css, /\\.batch-card-top\\{[^}]*flex-wrap:\\s*wrap/, "Les actions des cartes doivent pouvoir passer sur plusieurs lignes");
+  assert.match(css, /\\.batch-edit-field input,\\.batch-edit-field select,\\.batch-edit-field textarea\\{[^}]*min-height:\\s*42px/, "Les champs tactiles doivent avoir une hauteur suffisante");
+  assert.match(html, /id="batchProgress"[^>]*class="batch-progress"/, "La zone de progression doit rester présente dans l'interface");
 });
 
 if (process.exitCode) process.exit(process.exitCode);
