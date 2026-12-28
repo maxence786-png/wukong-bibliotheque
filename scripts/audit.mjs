@@ -1040,6 +1040,18 @@ check("V10.111 — export CSV du manifeste source", () => {
  assert.match(app,/Fichier source.*Type MIME.*Taille/,"Le CSV doit inclure les métadonnées des fichiers sources");
  assert.ok(sw.includes('const CACHE="wukong-shell-v10-111"'),"Cache PWA renouvelé");
 });
+check("V10.112 — finalisation du bilan résistante aux fermetures brutales", () => {
+ assert.match(app,/async function commitImportedQueueItem\(q,technique=null,reportResult=null\)/,"Le commit doit conserver les informations de résultat attendues");
+ assert.match(app,/importResultStatus:reportResult\?\.status\|\|"saved"/,"Le résultat attendu doit être écrit avec le marqueur importé");
+ assert.match(app,/Le marqueur imported reste dans IndexedDB jusqu’à la sauvegarde du résultat/,"Le travail terminé ne doit plus être supprimé avant l’écriture du bilan");
+ assert.match(app,/recoveredAfterInterruption:true/,"Un résultat manquant doit être reconstitué au redémarrage");
+ assert.match(app,/Résultat enregistré ; le marqueur importé sera nettoyé au prochain démarrage/,"Un échec de nettoyage ne doit pas annuler le résultat enregistré");
+ assert.match(app,/report\.results\.some\(item=>String\(item\.id\)===String\(q\.id\)\)/,"La récupération doit éviter les résultats en double");
+ assert.match(app,/await commitImportedQueueItem\(q,item,\{status:"saved"/,"Les nouvelles fiches doivent enregistrer leur résultat attendu dans le marqueur");
+ assert.match(app,/await commitImportedQueueItem\(q,linked\?videoMatch:null,\{status:"duplicate"/,"Les compléments doivent conserver leur statut doublon");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-112"'),"Le cache PWA doit être renouvelé");
+});
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log("\nAudit Wukong terminé.");
 
