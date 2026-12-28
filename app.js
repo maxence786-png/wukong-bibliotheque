@@ -709,7 +709,7 @@ function parseBatchText(raw,filename=""){
 function batchStem(n){return String(n).split(/[\\/]/).pop().replace(/\.[^.]+$/,"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();}
 function batchPathKey(file){return String(file.webkitRelativePath||file.name).replace(/\.[^.]+$/,"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\\/g,"/").replace(/[^a-z0-9/]+/g," ").replace(/\/+/g,"/").trim();}
 function batchNameTokens(file){
- return new Set(batchStem(file.name).split(/\\s+/).filter(x=>x.length>1&&!["video","vid","pdf","fiche","technique","document","final","copie"].includes(x)));
+ return new Set(batchStem(file.name).split(/\s+/).filter(x=>x.length>1&&!["video","vid","pdf","fiche","technique","document","final","copie"].includes(x)));
 }
 function batchFolderKey(file){
  const raw=String(file.webkitRelativePath||file.name).replace(/\\/g,"/");
