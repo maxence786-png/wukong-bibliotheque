@@ -103,6 +103,8 @@ check("Audit des parcours et relations pédagogiques", () => {
   assert.match(app, /async function removeLearningLink\(sourceId,targetId\)/, "Suppression d'une relation absente");
   assert.match(app, /async function saveLearningPath\(\)/, "Enregistrement des parcours ordonnés absent");
   assert.match(app, /pathDraft\.length<2/, "La validation du nombre minimal d'étapes est absente");
+  assert.match(app, /async function saveTechniquesAtomically\(items\)/, "Enregistrement transactionnel des parcours absent");
+  assert.match(app, /await saveTechniquesAtomically\(changed\)/, "Les parcours ne sont pas modifiés dans une transaction groupée");
   assert.match(app, /async function renderLearningPaths\(\)/, "Vue globale des relations absente");
 });
 check("Audit de lecture des PDF et vidéos", () => {
