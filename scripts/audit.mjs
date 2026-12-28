@@ -149,7 +149,7 @@ check("Import ZIP massif sécurisé", () => {
   assert.ok(app.includes("async function storeZipEntryInChunks"), "Stockage direct du flux ZIP en morceaux absent");
   assert.ok(app.includes("async function loadChunkedFile"), "Reconstitution à la demande des fichiers absente");
   assert.ok(app.includes("state:\"preparing\""), "Marqueur des préparations interrompues absent");
-  assert.ok(app.includes("const interrupted=jobs.filter(q=>q.state===\"preparing\")"), "Nettoyage des préparations interrompues au redémarrage absent");
+  assert.ok(app.includes('q.state==="staged"')&&app.includes("async function commitPreparedBatch(items,previous)"), "Nettoyage des lots incomplets et validation atomique au redémarrage absents");
   assert.ok(app.includes("let total=0,index=0,carry=new Uint8Array(0)"), "Gestion de morceaux bornés en mémoire absente");
   assert.ok(app.includes("const MAX_ENTRIES=1200"), "Limite du nombre d’entrées ZIP absente");
   assert.ok(app.includes("const MAX_TOTAL=(isAndroid?2:5)"), "Limite de taille décompressée absente");
