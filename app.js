@@ -1345,6 +1345,11 @@ async function expandZipArchives(selectedFiles,globalCategory){
   return{files:sources,close:async()=>{for(const reader of readers){try{await reader.close();}catch(error){console.warn("Fermeture du lecteur ZIP impossible",error);}}}};
  }catch(error){for(const reader of readers){try{await reader.close();}catch(closeError){}}throw error;}
 }
+function describeImportStorageError(error){
+ const name=String(error?.name||""),message=String(error?.message||"");
+ if(name==="QuotaExceededError"||/quota|disk.?full|storage.?full|espace.*insuffisant/i.test(message))return "Espace de stockage du navigateur insuffisant. La préparation a été interrompue sans remplacer l’ancienne file. Libère de l’espace sur le téléphone, ferme les autres onglets Wukong, puis relance avec un lot plus petit.";
+ return message||"erreur inconnue";
+}
 async function prepareBatch(){
  const selected=[...($("#batchFiles").files||[]),...($("#batchFolder").files||[]),...($("#batchZipFiles").files||[])],globalCategory=$("#batchGlobalCategory")?.value||"";
  const hasZip=selected.some(file=>/\.zip$/i.test(file.name||"")||/application\/(?:zip|x-zip-compressed)/i.test(file.type||""));
@@ -1362,9 +1367,15 @@ async function prepareBatch(){
   if(previous.length&&!confirm("Une ancienne file d’import contient "+previous.length+" élément(s). La remplacer ? Elle restera intacte si la préparation est annulée ou échoue."))return;
   const total=unique.reduce((n,f)=>n+Number(f.size||0),0);
   let estimate=null,free=null,quotaKnown=false;
-  try{estimate=navigator.storage?.estimate?await navigator.storage.estimate():null;free=estimate?.quota?estimate.quota-(estimate.usage||0):null;quotaKnown=free!==null;}catch(error){console.warn("Estimation du stockage indisponible ; préparation maintenue avec avertissement.",error);}
-  if(!quotaKnown&&total>500*1024*1024&&!confirm("Le navigateur ne permet pas de vérifier l’espace disponible et ce lot dépasse 500 Mo. Continuer à tes risques ? L’ancienne file restera conservée si la préparation échoue.")){toast("Préparation annulée : espace libre non vérifiable.");return;}
-  if(free!==null&&total>free*0.85){toast("Espace disponible insuffisant pour préparer ce lot. L’ancienne file est conservée.");return;}
+  try{estimate=navigator.storage?.estimate?await navigator.storage.estimate():null;free=estimate&&Number.isFinite(estimate.quota)?Math.max(0,estimate.quota-(estimate.usage||0)):null;quotaKnown=free!==null;}catch(error){console.warn("Estimation du stockage indisponible ; préparation maintenue avec avertissement.",error);}
+  const isAndroid=/Android/i.test(navigator.userAgent||""),unknownLimit=isAndroid?250:500;
+  if(!quotaKnown&&total>unknownLimit*1024*1024&&!confirm("Le navigateur ne permet pas de vérifier l’espace disponible et ce lot dépasse "+unknownLimit+" Mo. L’import peut échouer si le stockage local est limité. Continuer ? L’ancienne file restera conservée si la préparation échoue.")){toast("Préparation annulée : espace libre non vérifiable.");return;}
+  if(free!==null){
+   const reserve=Math.min(free*0.15,Math.max(32*1024*1024,(estimate.quota||0)*0.03));
+   const overlapFactor=isAndroid?1.25:1.15;
+   const required=total*overlapFactor+reserve;
+   if(required>free){toast("Espace disponible insuffisant : ce lot nécessite environ "+formatBytes(required)+" avec marge de sécurité, contre "+formatBytes(free)+" disponibles. L’ancienne file est conservée.");$("#batchProgress").textContent="Préparation annulée avant extraction : espace de stockage insuffisant. Réduis le lot ou libère de l’espace.";return;}
+  }
   if(!confirm("Préparer "+videos.length+" vidéo(s), "+pdfs.length+" PDF et "+texts.length+" descriptif(s) ?\nTaille totale : "+(total/1073741824).toFixed(2)+" Go. Les éléments seront extraits un par un et enregistrés dans la file locale. L’ancienne file ne sera remplacée qu’une fois le nouveau lot entièrement préparé."))return;
   $("#prepareBatchBtn").disabled=true;
   const createdIds=[],batchId=crypto.randomUUID();let oldQueueReplaced=false;
@@ -1416,7 +1427,9 @@ async function prepareBatch(){
    console.error(error);
    if(!oldQueueReplaced){for(const id of createdIds){try{await deleteJob(id);await deleteImportChunks(id);}catch(cleanupError){console.warn("Nettoyage de la file temporaire impossible",cleanupError);}}}
    batchQueue=[];await restoreBatchQueue();
-   $("#batchProgress").textContent="Préparation interrompue : "+(error.message||"erreur inconnue")+(oldQueueReplaced?". Le nouveau lot reste enregistré dans la file.":". L’ancienne file a été conservée ; relance après correction.");
+   const reason=describeImportStorageError(error);
+   $("#batchProgress").textContent="Préparation interrompue : "+reason+(oldQueueReplaced?". Le nouveau lot reste enregistré dans la file.":". L’ancienne file a été conservée ; relance après correction.");
+   if(/QuotaExceededError|quota|disk.?full|storage.?full|espace.*insuffisant/i.test(String(error?.name||"")+" "+String(error?.message||"")))toast("Stockage plein : réduis le lot ou libère de l’espace sur l’appareil.");
   }finally{$("#prepareBatchBtn").disabled=false;}
  }finally{try{await sourceSet.close();}catch(error){console.warn("Fermeture des archives ZIP impossible",error);}}
 }
