@@ -194,6 +194,7 @@ check("Correction manuelle des associations PDF ambiguës", () => {
   assert.match(app, /candidates:folderHits/, "Les candidats du même dossier ne sont pas conservés");
   assert.match(app, /candidates:close\.map\(x=>x\.file\)/, "Les candidats de noms proches ne sont pas conservés");
   assert.match(app, /pdfCandidates\.push\(\{name:candidate\.name,size:candidate\.size,role,meta:stored\}\)/, "Les PDF candidats ne sont pas stockés en morceaux");
+  assert.match(app, /usedPdfs\.add\(candidate\);pdfCandidates\.push/, "Les PDF candidats ne doivent pas être dupliqués comme PDF orphelins");
   assert.match(app, /data-pdf-candidate=/, "Le sélecteur manuel de PDF est absent");
   assert.match(app, /q\.pdfAmbiguous=selected\.length===0;q\.pdfNeedsConfirmation=selected\.length>0;q\.pdfMatchMethod=selected\.length>1\?"sélection manuelle de plusieurs PDF":"choix manuel"/, "La sélection d'un ou plusieurs PDF doit lever l'ambiguïté avec confirmation obligatoire");
   assert.match(app, /Nettoyage des PDF candidats impossible/, "Le nettoyage des PDF candidats après import est absent");
