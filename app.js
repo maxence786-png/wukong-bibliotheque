@@ -862,9 +862,9 @@ function matchingFile(video,files){
  // Si plusieurs PDF cohabitent, on les départage d'abord par leurs noms au lieu de
  // déclarer immédiatement tout le dossier ambigu.
  const sameFolderKey=batchFolderKey(video);
- let scoringCandidates=candidates;
+ let scoringCandidates=candidates,folderHits=[];
  if(sameFolderKey){
-  const folderHits=candidates.filter(file=>batchFolderKey(file)===sameFolderKey);
+  folderHits=candidates.filter(file=>batchFolderKey(file)===sameFolderKey);
   if(folderHits.length===1)return {file:folderHits[0],method:"document unique du même dossier",score:.96,needsConfirmation:true};
   if(folderHits.length>1)scoringCandidates=folderHits;
  }
@@ -877,6 +877,16 @@ function matchingFile(video,files){
   const folder=sourceFolder&&sourceFolder===batchFolderKey(file);
   return {file,score:Math.min(1,dice+(folder ? 0.12 : 0)),dice,common,folder};
  }).filter(x=>x.dice>=.72).sort((a,b)=>b.score-a.score||b.common-a.common);
+ if(!ranked.length){
+  if(folderHits.length>1)return {file:null,ambiguous:true,count:folderHits.length,candidates:folderHits,method:"plusieurs documents du même dossier"};
+  return {file:null,method:"aucune correspondance fiable"};
+ }
+ const best=ranked[0],second=ranked[1];
+ if(second&&best.score-second.score<.12){
+  const close=ranked.filter(x=>best.score-x.score<.12);
+  return {file:null,ambiguous:true,count:close.length,candidates:close.map(x=>x.file),method:"plusieurs noms proches"};
+ }
+ if(best.dice<.78)return {file:null,method:"correspondance trop incertaine"};
  return {file:best.file,method:best.folder?"nom proche dans le même dossier à confirmer":"nom proche à confirmer",score:best.score,needsConfirmation:true};
 }
 async function extractPdfText(file,onProgress){
