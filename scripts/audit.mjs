@@ -291,7 +291,9 @@ check("Diagnostic de stockage non destructif", () => {
   assert.match(app, /async function renderStorage\(\)[\s\S]*navigator\.storage\?\.estimate/, "Estimation du stockage absente");
   assert.match(app, /navigator\.storage\?\.persisted/, "État de conservation persistante absent");
   assert.match(app, /function describeImportStorageError\(error\)/, "Diagnostic spécifique des erreurs de quota absent");
-  const importCatch = app.slice(app.indexOf("async function importBatch()"), app.indexOf("async function commitImportedQueueItem"));
+  const importStart = app.indexOf("async function importBatch()");
+  const importEnd = app.indexOf("\\nfunction analyzePastedText(", importStart);
+  const importCatch = app.slice(importStart, importEnd > importStart ? importEnd : app.length);
   assert.match(importCatch, /errorMessage=describeImportStorageError\(e\)/, "Les erreurs de quota lors de l’enregistrement final doivent être expliquées dans la file");
   assert.match(importCatch, /La fiche reste dans la file et tu peux réessayer/, "Un échec de sauvegarde doit indiquer que l’élément reste récupérable");
   assert.match(app, /const reserve=Math\.min\(free\*0\.15,Math\.max\(32\*1024\*1024,\(estimate\.quota\|\|0\)\*0\.03\)\)/, "Réserve de sécurité du quota absente");
