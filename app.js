@@ -1249,7 +1249,7 @@ async function expandZipArchives(selectedFiles,globalCategory){
    const reader=new zipApi.ZipReader(new zipApi.BlobReader(archive),{strictness:"balanced"});
    readers.push(reader);
    const entries=[];
-   for await(const entry of reader.getEntriesGenerator({filenameValidation:"balanced"})){
+   for await(const entry of reader.getEntriesGenerator({filenameValidation:"strict"})){
     totalEntries++;
     if(totalEntries>MAX_ENTRIES)throw new Error("Archive trop volumineuse en nombre de fichiers (limite : "+MAX_ENTRIES+").");
     entries.push(entry);
@@ -1257,7 +1257,7 @@ async function expandZipArchives(selectedFiles,globalCategory){
    if(reader.warnings?.length)console.warn("Avertissements ZIP",archive.name,reader.warnings);
    for(let i=0;i<entries.length;i++){
     const entry=entries[i],path=String(entry.filename||"").replace(/\\/g,"/");
-    if(entry.directory||path.startsWith("__MACOSX/")||path.split("/").some(part=>part.startsWith("._")))continue;
+    if(entry.directory||path.split("/").some(part=>part==="__MACOSX"||part.startsWith("._")))continue;
     if(entry.encrypted)throw new Error("Archive protégée par mot de passe non prise en charge : "+path);
     if(entry.symlink)throw new Error("Lien symbolique refusé dans l’archive : "+path);
     if(path.startsWith("/")||/^[a-z]:/i.test(path)||path.split("/").some(part=>part===".."||part==="."))throw new Error("Chemin de fichier dangereux détecté dans "+archive.name+" : "+path);
