@@ -823,14 +823,14 @@ checkAsync("Association manuelle : ne pas confondre deux médias homonymes de m�
   const end=app.indexOf("\nasync function handleSubmit(",start);
   assert.ok(start>=0&&end>start,"Filtre des nouveaux médias par contenu introuvable");
   const context={mediaIdentity:m=>String(m.name)+"|"+Number(m.blob?.size||m.size||0)+"|"+String(m.type||""),blobsHaveSameContent:async(a,b)=>a.bytes===b.bytes,Blob};
-  vm.runInNewContext(app.slice(start,end)+"\\n globalThis.findNewMediaByContent=findNewMediaByContent;",context);
+  vm.runInNewContext(app.slice(start,end)+String.fromCharCode(10)+"globalThis.findNewMediaByContent=findNewMediaByContent;",context);
   const current={name:"fiche.pdf",type:"application/pdf",blob:{size:4,bytes:"AAAA"}};
   const sameNameDifferentBytes={name:"fiche.pdf",type:"application/pdf",blob:{size:4,bytes:"BBBB"}};
   const exactDuplicate={name:"autre-nom.pdf",type:"application/pdf",blob:{size:4,bytes:"AAAA"}};
   const result=await context.findNewMediaByContent({media:[current]},[sameNameDifferentBytes,exactDuplicate]);
   assert.equal(result.length,1,"Un média homonyme différent doit être conservé, un contenu identique doit être écarté");
   assert.equal(result[0].blob.bytes,"BBBB","Le fichier distinct de même nom et taille a été perdu");
-  assert.match(app,/await findNewMediaByContent\\(similar\\.item,record\\.media\\)/,"L'association depuis le formulaire doit comparer les octets réels");
+  assert.match(app,/await findNewMediaByContent\(similar\.item,record\.media\)/,"L'association depuis le formulaire doit comparer les octets réels");
 });
   assert.match(app, /cleanupMetas:extraPdfMetas/, "Les métadonnées des PDF supplémentaires doivent être persistées atomiquement avec la fiche importée pour permettre le nettoyage après arrêt brutal");
   assert.match(app, /\.\.\.\(q\.cleanupMetas\|\|\[\]\)/, "La reprise doit retrouver les morceaux des PDF supplémentaires après redémarrage");
