@@ -1506,6 +1506,7 @@ async function prepareBatch(){
     await saveJob(q);batchQueue.push(q);
     $("#batchProgress").textContent="Fiche préparée et sauvegardée · "+(i+1)+"/"+videos.length;
    }
+   if(batchQueue.length>unique.length)throw new Error("Anomalie de comptage : "+batchQueue.length+" éléments préparés pour "+unique.length+" fichiers extraits. Le nouveau lot n’a pas remplacé l’ancienne file.");
    const orphanPdfs=pdfs.filter(file=>!usedPdfs.has(file));
    for(let i=0;i<orphanPdfs.length;i++){
     const id=crypto.randomUUID();createdIds.push(id);await saveJob({id,state:"preparing",createdAt:Date.now()});const pdf=await orphanPdfs[i].store(id,"pdf"),pdfFile=await loadChunkedFile(pdf),validation=await validatePdfFile(pdfFile);
@@ -1573,7 +1574,7 @@ function renderBatchImportReport(report,pending=0){
  const host=$("#batchImportReport");if(!host||!report)return;
  const results=Array.isArray(report.results)?report.results:[];
  const count=status=>results.filter(item=>item.status===status).length;
- const analyzed=results.filter(item=>item.analyzed).length;
+ const analyzedIds=new Set(results.filter(item=>item.analyzed).map(item=>item.id)),analyzed=analyzedIds.size+batchQueue.filter(item=>item.geminiAnalysisStatus==="done"&&!analyzedIds.has(item.id)).length;
  const review=count("review"),errors=count("error"),created=count("saved"),duplicates=count("duplicate");
  host.hidden=false;
  host.innerHTML='<b>Bilan du lot · '+escapeHTML(report.batchId||"import")+'</b><div class="batch-report-grid"><span><strong>'+(report.input?.extracted??report.extracted??"—")+'</strong> fichiers extraits</span><span><strong>'+analyzed+'</strong> PDF analysés par Gemini</span><span><strong>'+created+'</strong> nouvelles fiches</span><span><strong>'+duplicates+'</strong> doublons / fiches complétées</span><span><strong>'+review+'</strong> à vérifier</span><span><strong>'+errors+'</strong> erreurs réelles</span><span><strong>'+pending+'</strong> en attente</span></div>';
