@@ -1291,6 +1291,15 @@ check("V10.118 — conserver les éléments en erreur et à vérifier dans la fi
  assert.ok(sw.includes('const CACHE="wukong-shell-v10-'),"Cache PWA renouvelé");
 });
 
+check("V10.119 — arrêt contrôlé du lot en cas de quota de stockage", () => {
+ assert.match(app,/let added=0,duplicates=0,errors=0,storageBlocked=false/,"Le traitement doit suivre un arrêt de sécurité");
+ assert.match(app,/i<chosen\.length&&!storageBlocked/,"Le lot doit s’arrêter dès le premier quota dépassé");
+ assert.match(app,/e\?\.name==="QuotaExceededError"/,"L’erreur de quota doit être identifiée");
+ assert.match(app,/Import suspendu automatiquement : espace de stockage insuffisant/,"L’utilisateur doit être informé de la suspension");
+ assert.match(app,/éléments non traités restent dans la file/,"Les éléments non traités doivent rester disponibles");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-119"'),"Cache PWA renouvelé");
+});
+
 check("V10.107 — inventaire non destructif des morceaux orphelins", () => {
   assert.match(app, /const orphanedChunks=\[\.\.\.grouped\.entries\(\)\]\.filter\(\(\[key\]\)=>!referencedChunkKeys\.has\(key\)\)/, "Les groupes IndexedDB sans travail référent doivent être identifiés");
   assert.match(app, /Object\.defineProperty\(rows,"orphanedChunks"/, "Le diagnostic doit transporter le rapport des morceaux orphelins");
