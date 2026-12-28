@@ -62,6 +62,13 @@ Pour contrôler l'isolation, préparer aussi deux archives portant volontairemen
 - [ ] Vérifier que les fiches déjà enregistrées ne disparaissent pas si une fiche suivante échoue.
 - [ ] Vider la file temporaire et vérifier que les fiches enregistrées restent dans la bibliothèque.
 
+## Échecs mémorisés et reprise ciblée — V10.75
+
+- [ ] Provoquer une erreur d’enregistrement sur un élément de test (sans remplir volontairement le stockage).
+- [ ] Vérifier que le motif de l’erreur reste affiché après fermeture complète puis réouverture de l’application.
+- [ ] Relancer uniquement cet élément après correction du problème.
+- [ ] Vérifier qu’après réussite, l’ancien message d’erreur disparaît et que la fiche est marquée comme enregistrée.
+
 ## Tests de reprise après interruption
 
 Effectuer ces essais uniquement avec le petit lot de test et après sauvegarde.
