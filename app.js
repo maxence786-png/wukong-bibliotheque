@@ -691,6 +691,13 @@ function matchingFile(video,files){
  hits=files.filter(f=>batchStem(f.name)===nameKey);
  if(hits.length===1)return {file:hits[0],method:"nom exact",score:1};
  if(hits.length>1)return {file:null,ambiguous:true,count:hits.length,method:"plusieurs noms identiques"};
+ // Un seul document dans le même dossier peut servir de fiche commune à plusieurs vidéos d'une même technique.
+ const sameFolderKey=batchFolderKey(video);
+ if(sameFolderKey){
+  const folderHits=files.filter(file=>batchFolderKey(file)===sameFolderKey);
+  if(folderHits.length===1)return {file:folderHits[0],method:"document unique du même dossier",score:.96,needsConfirmation:true};
+  if(folderHits.length>1)return {file:null,ambiguous:true,count:folderHits.length,method:"plusieurs documents dans le même dossier"};
+ }
  const sourceTokens=batchNameTokens(video);
  if(!sourceTokens.size)return {file:null,method:"aucune correspondance"};
  const sourceFolder=batchFolderKey(video);
