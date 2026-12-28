@@ -991,6 +991,8 @@ check("Aperçus photo/vidéo différés et libérés à la fermeture de vue", ()
   assert.match(app, /IntersectionObserver/, "Les vidéos doivent être chargées seulement lorsqu'elles approchent de l'écran");
   assert.match(app, /viewObservers\.set\(currentView,observer\)/, "Les observateurs doivent être suivis par vue");
   assert.match(app, /observer\.disconnect\(\)/, "Les observateurs doivent être libérés au changement de vue");
+  assert.match(app, /if\(activeCardPreview&&activeCardPreview!==video\)activeCardPreview\.pause\(\)/, "Une seule vidéo d'aperçu doit pouvoir être lue à la fois");
+  assert.match(app, /if\(activeCardPreview\)\{activeCardPreview\.pause\(\);activeCardPreview=null;\}/, "La vidéo active doit être arrêtée lors du changement de vue");
   assert.match(css, /\.tech-thumb-video/, "Le style de l'aperçu vidéo doit exister");
 });
 
