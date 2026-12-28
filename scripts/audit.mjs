@@ -1031,3 +1031,15 @@ check("Intégrité stricte des morceaux des fichiers volumineux", () => {
   assert.match(app, /Fichier temporaire incomplet ou morceaux désordonnés/,
     "Une corruption doit être signalée sans effacer les morceaux conservés");
 });
+
+check("V10.95 — centre de diagnostic non destructif des imports ZIP", () => {
+  assert.match(html, /id="importDiagnostics"/, "La zone de diagnostic des imports doit exister");
+  assert.match(html, /id="refreshImportDiagnosticsBtn"/, "L’actualisation du diagnostic doit être accessible");
+  assert.match(html, /id="exportImportDiagnosticsBtn"/, "L’export du rapport JSON doit être accessible");
+  assert.match(app, /async function collectImportDiagnostics\(/, "Le diagnostic doit inventorier les travaux locaux");
+  assert.match(app, /records\.length===expected&&records\.every\(/, "L’intégrité des morceaux doit être contrôlée");
+  assert.match(app, /function exportImportDiagnostics\(/, "Le rapport de diagnostic doit pouvoir être exporté");
+  assert.match(app, /renderImportDiagnostics\(\)/, "Le diagnostic doit se rafraîchir depuis l’interface");
+  assert.match(css, /\.import-diagnostic-item/, "Les résultats doivent être lisibles sur mobile");
+  assert.match(sw, /wukong-shell-v10-95/, "Le cache PWA doit être renouvelé");
+});

@@ -471,3 +471,17 @@
 .batch-item[hidden]{display:none!important}
 .batch-filter-result{line-height:1.4}
 @media(max-width:600px){.batch-filter-panel{padding:11px}.batch-filter-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.batch-filter-chip{justify-content:space-between}.batch-summary{align-items:flex-start;flex-direction:column}.batch-summary span{text-align:left}}
+
+/* V10.95 — diagnostic local non destructif des imports */
+.import-diagnostics-card{margin-top:22px;padding:20px;border:1px solid var(--line,#30343b);border-radius:16px;background:var(--panel,#171a20)}
+.import-diagnostic-actions{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.import-diagnostic-summary{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 16px}
+.import-diagnostic-summary>*{padding:8px 11px;border-radius:9px;background:var(--surface,#222630);font-size:.88rem}
+.import-diagnostic-item{padding:13px 0;border-top:1px solid var(--line,#30343b)}
+.import-diagnostic-item>div{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.import-diagnostic-item p,.import-diagnostic-item li,.import-diagnostic-item small{font-size:.84rem;overflow-wrap:anywhere}
+.import-diagnostic-item ul{margin:8px 0;padding-left:20px}
+.import-diagnostic-item li{margin:5px 0}
+.import-diagnostic-item small,.diagnostic-error{display:block;color:var(--muted,#aab0bb);margin-top:8px}
+.diagnostic-error{color:#e5a0a0}
+@media(max-width:600px){.import-diagnostics-card{padding:14px}.import-diagnostic-actions>*{flex:1 1 100%}.import-diagnostic-summary{display:grid;grid-template-columns:1fr 1fr}}
