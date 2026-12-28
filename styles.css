@@ -401,3 +401,9 @@
 .batch-zip-panel small{display:block;margin-top:6px;line-height:1.45;color:var(--muted,#777)}
 .batch-zip-panel input[type=file]{width:100%;max-width:100%}
 @media(max-width:680px){.batch-zip-panel{grid-template-columns:1fr;padding:12px}}
+
+/* V10.71 — choix de plusieurs PDF dans la file ZIP */
+.batch-item-main fieldset.batch-edit-field{display:block;border:1px solid #e3e5e9;border-radius:8px;padding:10px;margin:10px 0}
+.batch-item-main .batch-pdf-option{display:flex;align-items:flex-start;gap:9px;padding:8px 2px;border-top:1px solid #eef0f2;font-weight:600;line-height:1.4}
+.batch-item-main .batch-pdf-option:first-of-type{margin-top:5px}
+.batch-item-main .batch-pdf-option input{width:auto;min-width:18px;min-height:18px;margin:1px 0 0;flex:0 0 auto}
