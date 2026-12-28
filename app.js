@@ -1635,8 +1635,8 @@ async function repairImportDiagnosticSource(jobId,role,file,target=role){
  const sameContent=!!oldFingerprint&&!!newFingerprint&&oldFingerprint===newFingerprint;
  if(!sameContent){
   const reason=!oldFingerprint||!newFingerprint?"L’identité du contenu ne peut pas être certifiée (empreinte indisponible ou ancien fichier illisible).":"Le contenu du fichier est différent de l’original.";
-  if(!confirm(reason+" La taille correspond ("+file.size+" octets), mais cela ne garantit pas une identité. Confirmer explicitement le remplacement de « "+current.name+" » par « "+file.name+" » ?"))return;
- }else if(oldName!==newName&&!confirm("Le contenu est identique (empreinte SHA-256 vérifiée), mais le nom diffère. Confirmer cette réassociation ?"))return;
+  if(!confirm(reason+" La taille correspond ("+file.size+" octets), mais cela ne garantit pas une identité. Confirmer explicitement le remplacement de « "+current.name+" » par « "+file.name+" » ?"))return false;
+ }else if(oldName!==newName&&!confirm("Le contenu est identique (empreinte SHA-256 vérifiée), mais le nom diffère. Confirmer cette réassociation ?"))return false;
  const storageRole=current.role||repairType,stagingId=String(job.id)+"-repair-"+storageRole+"-"+Date.now();
  let staged=null,committed=false;
  try{
