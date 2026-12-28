@@ -181,9 +181,9 @@ check("Nettoyage de tous les PDF sélectionnés après validation", () => {
   assert.match(app, /\.\.\.\(q\.pdfs\|\|\[\]\)/, "Le nettoyage au redémarrage doit inclure tous les PDF sélectionnés");
 });
 check("Nettoyage différé des morceaux après import validé", () => {
-  assert.match(app, /async function cleanupImportedQueueChunks\(q\)/, "Le nettoyage différé des fichiers temporaires importés est absent");
+  assert.match(app, /async function cleanupImportedQueueChunks\(q,extraMetas=\[\]\)/, "Le nettoyage différé des fichiers temporaires importés est absent");
   assert.match(app, /const completed=jobs\.filter\(q=>q\.imported\);for\(const q of completed\)await cleanupImportedQueueChunks\(q\)/, "La reprise ne nettoie pas les morceaux des imports déjà validés");
-  assert.match(app, /candidate\.meta\)\]\.filter\(meta=>meta\?\.chunked\)/, "Les PDF candidats temporaires ne sont pas inclus dans le nettoyage différé");
+  assert.match(app, /\.\.\.\(q\.pdfCandidates\|\|\[\]\)\.map\(candidate=>candidate\.meta\)/, "Les PDF candidats temporaires ne sont pas inclus dans le nettoyage différé");
 });
 check("Validation asynchrone de l’import et reprise", () => {
   assert.match(app, /async function commitImportedQueueItem\(q,technique=null\)\s*\{/, "La validation de la file doit être asynchrone pour attendre la transaction IndexedDB");
@@ -203,7 +203,7 @@ check("Correction manuelle des associations PDF ambiguës", () => {
   assert.match(app, /usedPdfs\.add\(candidate\);pdfCandidates\.push/, "Les PDF candidats ne doivent pas être dupliqués comme PDF orphelins");
   assert.match(app, /data-pdf-candidate=/, "Le sélecteur manuel de PDF est absent");
   assert.match(app, /q\.pdfAmbiguous=selected\.length===0;q\.pdfNeedsConfirmation=selected\.length>0;q\.pdfMatchMethod=selected\.length>1\?"sélection manuelle de plusieurs PDF":"choix manuel"/, "La sélection d'un ou plusieurs PDF doit lever l'ambiguïté avec confirmation obligatoire");
-  assert.match(app, /Nettoyage des PDF candidats impossible/, "Le nettoyage des PDF candidats après import est absent");
+  assert.match(app, /await cleanupImportedQueueChunks\(q,extraPdfMetas\)/, "Le nettoyage des PDF candidats après import est absent");
   assert.match(app, /type="checkbox" data-pdf-candidate=/, "La sélection multiple de PDF par cases à cocher est absente");
   assert.match(app, /querySelectorAll\('\[data-pdf-candidate=/, "La lecture des PDF cochés est absente");
   assert.match(app, /q\.pdfs=selected;q\.pdf=selected\[0\]\|\|null/, "Les PDF sélectionnés ne sont pas conservés comme liste");
