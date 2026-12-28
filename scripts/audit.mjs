@@ -1053,3 +1053,12 @@ check("V10.96 — récupération guidée et ciblée des imports", () => {
   assert.match(app, /Aucun fichier n’a été modifié/, "Le diagnostic doit rester non destructif");
   assert.match(sw, /wukong-shell-v10-96/, "Le cache PWA doit être renouvelé");
 });
+
+check("V10.97 — diagnostic des imports sans chargement massif des blobs", () => {
+  assert.match(app, /async function summarizeImportChunks\(/, "Le diagnostic doit parcourir les morceaux avec un curseur IndexedDB");
+  assert.match(app, /openCursor\(\)/, "Le diagnostic ne doit pas utiliser getAll sur les blobs");
+  assert.doesNotMatch(app, /const chunks=await committedStoreRequest\(CHUNK_STORE,"readonly",store=>store\.getAll\(\)\)/, "Le diagnostic ne doit pas charger tous les blocs simultanément");
+  assert.match(app, /summary\.count===expected/, "Le nombre de morceaux doit rester contrôlé");
+  assert.match(app, /summary\.bytes===size/, "La taille totale doit rester contrôlée");
+  assert.match(sw, /wukong-shell-v10-97/, "Le cache PWA doit être renouvelé");
+});
