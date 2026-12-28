@@ -16,6 +16,10 @@ function check(label, fn) {
   try { fn(); console.log("✓ " + label); }
   catch (error) { console.error("✗ " + label + ": " + error.message); process.exitCode = 1; }
 }
+async function checkAsync(label, fn) {
+  try { await fn(); console.log("✓ " + label); }
+  catch (error) { console.error("✗ " + label + ": " + error.message); process.exitCode = 1; }
+}
 
 check("Syntaxe app.js", () => {
   const result = spawnSync(process.execPath, ["--check", resolve(root, "app.js")], { encoding: "utf8" });
@@ -132,6 +136,37 @@ check("Audit final V10.59 à V10.71", () => {
   assert.match(app, /aria-live","polite"/, "Annonce accessible du rendu PDF absente");
   assert.match(app, /role","alert"/, "Alerte accessible PDF absente");
   assert.match(sw, /wukong-shell-v10-71/, "Cache PWA non synchronisé avec la version");
+});
+await checkAsync("Comparaison des PDF sans chargement intégral en mémoire", async () => {
+  const start = app.indexOf("async function blobsHaveSameContent(");
+  const end = app.indexOf("async function findExistingPdfByContent(", start);
+  assert.ok(start >= 0 && end > start, "Comparateur de contenu PDF introuvable");
+  const context = {};
+  vm.runInNewContext(app.slice(start, end) + String.fromCharCode(10) + "globalThis.blobsHaveSameContent = blobsHaveSameContent;", context);
+  const compare = context.blobsHaveSameContent;
+  const bytes = new Uint8Array(2 * 1024 * 1024 + 37);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = i % 251;
+  const altered = bytes.slice(); altered[altered.length - 1] ^= 1;
+  let largestRead = 0;
+  const fakeBlob = data => ({
+    size: data.length,
+    slice(start, end) {
+      largestRead = Math.max(largestRead, end - start);
+      const part = data.slice(start, end);
+      return { arrayBuffer: async () => part.buffer.slice(part.byteOffset, part.byteOffset + part.byteLength) };
+    }
+  });
+  assert.equal(await compare(fakeBlob(bytes), fakeBlob(bytes.slice())), true, "Deux PDF identiques ne sont pas reconnus");
+  assert.equal(await compare(fakeBlob(bytes), fakeBlob(altered)), false, "Deux PDF différents sont confondus");
+  assert.equal(await compare(fakeBlob(bytes), fakeBlob(bytes.slice(0, -1))), false, "Deux PDF de tailles différentes sont confondus");
+  assert.ok(largestRead <= 1024 * 1024, "La comparaison lit plus de 1 Mio à la fois");
+});
+check("Rattachement PDF déjà présent sans seconde tentative", () => {
+  const start = app.indexOf("async function attachOrphanPdfToTechnique(");
+  const end = app.indexOf("async function ", start + 10);
+  const fn = app.slice(start, end);
+  assert.match(fn, /PDF déjà présent dans cette fiche.");return;/, "Le traitement ne s'arrête pas après détection d'un PDF déjà présent");
+  assert.match(fn, /deleteImportChunks\(id,"pdf"\)/, "Les morceaux du PDF déjà présent ne sont pas nettoyés");
 });
 check("Partage volontaire des PDF entre plusieurs fiches", () => {
   assert.match(app, /Veux-tu malgré tout le rattacher aussi à/, "La possibilité de partager un PDF déjà présent dans une autre fiche est absente");
