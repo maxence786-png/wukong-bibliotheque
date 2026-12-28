@@ -1231,7 +1231,14 @@ async function expandZipArchives(selectedFiles,globalCategory){
  if(!archives.length)return files;
  if(!window.JSZip)throw new Error("Le lecteur ZIP n’est pas chargé. Connecte-toi une première fois à Internet, recharge l’application, puis réessaie.");
  const expanded=files.filter(f=>!archives.includes(f));
- const MAX_ENTRIES=1200,MAX_TOTAL=1200*1024*1024,MAX_SINGLE=300*1024*1024,MAX_RATIO=1500;
+ const isAndroid=/Android/i.test(navigator.userAgent||"");
+ const deviceMemory=Number(navigator.deviceMemory||0);
+ const MAX_ENTRIES=1200,MAX_SINGLE=300*1024*1024,MAX_RATIO=1500;
+ // JSZip conserve les fichiers extraits avant leur enregistrement : budget prudent sur mobile.
+ const MAX_TOTAL=isAndroid?(deviceMemory>0&&deviceMemory<=4?350:deviceMemory>4?550:400)*1024*1024:1200*1024*1024;
+ const MAX_ARCHIVE_INPUT=isAndroid?500*1024*1024:900*1024*1024;
+ const archiveInputTotal=archives.reduce((sum,file)=>sum+Number(file.size||0),0);
+ if(archiveInputTotal>MAX_ARCHIVE_INPUT)throw new Error("Les ZIP sélectionnés pèsent "+(archiveInputTotal/1048576).toFixed(0)+" Mo. Pour protéger la mémoire du téléphone, répartis-les en plusieurs lots (limite actuelle : "+(MAX_ARCHIVE_INPUT/1048576).toFixed(0)+" Mo par préparation).");
  let totalExpanded=0,actualExpanded=0,totalEntries=0;
  for(let a=0;a<archives.length;a++){
   const archive=archives[a];
@@ -1248,11 +1255,11 @@ async function expandZipArchives(selectedFiles,globalCategory){
    if(size>MAX_SINGLE)throw new Error("Fichier extrait trop volumineux ("+(size/1048576).toFixed(0)+" Mo) : "+path);
    if(compressed>0&&size/compressed>MAX_RATIO)throw new Error("Taux de compression anormalement élevé : "+path+". Archive refusée par sécurité.");
    totalExpanded+=size;
-   if(totalExpanded>MAX_TOTAL)throw new Error("Taille totale décompressée supérieure à 1,2 Go. Répartis l’archive en plusieurs ZIP.");
+   if(totalExpanded>MAX_TOTAL)throw new Error("Taille totale décompressée supérieure à la limite prudente de "+(MAX_TOTAL/1048576).toFixed(0)+" Mo pour cet appareil. Répartis les fichiers en plusieurs lots.");
    $("#batchProgress").textContent="Décompression locale · "+archive.name+" · "+(i+1)+"/"+entries.length+" fichiers";
    const blob=await entry.async("blob");
    if(!blob.size)continue;
-   if(blob.size>MAX_SINGLE)throw new Error("Fichier extrait trop volumineux après décompression : "+path);actualExpanded+=blob.size;if(actualExpanded>MAX_TOTAL)throw new Error("Taille réellement extraite supérieure à 1,2 Go. Répartis l’archive en plusieurs ZIP.");
+   if(blob.size>MAX_SINGLE)throw new Error("Fichier extrait trop volumineux après décompression : "+path);actualExpanded+=blob.size;if(actualExpanded>MAX_TOTAL)throw new Error("Taille réellement extraite supérieure à la limite prudente de "+(MAX_TOTAL/1048576).toFixed(0)+" Mo pour cet appareil. Répartis les fichiers en plusieurs lots.");
    const ext=path.split(".").pop().toLowerCase();const videoMimes={mp4:"video/mp4",mov:"video/quicktime",m4v:"video/x-m4v",webm:"video/webm",avi:"video/x-msvideo",mkv:"video/x-matroska","3gp":"video/3gpp"};
    const mime=ext==="pdf"?"application/pdf":videoMimes[ext]||blob.type||"text/plain";
    const file=new File([blob],path.split("/").pop(),{type:mime,lastModified:archive.lastModified||Date.now()});
