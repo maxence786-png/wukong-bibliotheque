@@ -121,7 +121,7 @@ check("Validation de signature des PDF avant stockage", () => {
   assert.match(app, /async function validatePdfFile\(file\)/, "Validation PDF absente");
   assert.match(app, /header\.includes\("%PDF-"\)/, "Contrôle de signature PDF absent");
   assert.match(app, /const validation=await validatePdfFile\(file\)/, "Import de document fédéral non protégé");
-  assert.match(app, /const validation=await validatePdfFile\(pdfFile\)/, "Préparation de lot non protégée");
+  assert.match(app, /validation=await validatePdfFile\(pdfFile\)/, "Préparation de lot non protégée");
   assert.match(app, /const validation=await validatePdfFile\(q\.pdf\)/, "Rattachement PDF isolé non protégé");
 });
 check("Audit final V10.59 à V10.71", () => {
