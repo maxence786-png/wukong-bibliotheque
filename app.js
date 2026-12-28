@@ -394,8 +394,10 @@ async function editTechnique(id){
  for(const key of ["name","chinese","pinyin","category","difficulty","description","steps","objectives","technicalCues","commonMistakes","equipment","sourceUrl","sourceFederation","sourceGrade","sourceDocument","sourcePage"]){const field=f.elements.namedItem(key);if(field)field.value=t[key]??"";}const selectedCats=techniqueCategories(t);f.querySelectorAll('input[name="categories"]').forEach(input=>input.checked=selectedCats.includes(input.value));$("#formCategory").value=selectedCats[0]||"";
  f.elements.tags.value=(t.tags||[]).join(", ");$("#analysisFeedback").textContent="Modification de la fiche. Les médias existants sont conservés ; les nouveaux fichiers seront ajoutés.";$("#pasteSourceText").value="";f.scrollIntoView({behavior:"smooth",block:"start"});
 }
-const activePdfDocuments=new Set();
+const activePdfDocuments=new Set(),activePdfLoadingTasks=new Set();
 function cleanupPdfViewers(){
+ for(const task of activePdfLoadingTasks){try{const result=task.destroy();if(result&&typeof result.catch==="function")result.catch(error=>console.warn("Arrêt chargement PDF",error));}catch(error){console.warn("Arrêt chargement PDF",error);}}
+ activePdfLoadingTasks.clear();
  for(const pdf of activePdfDocuments){try{const result=pdf.destroy();if(result&&typeof result.catch==="function")result.catch(error=>console.warn("Nettoyage PDF",error));}catch(error){console.warn("Nettoyage PDF",error);}}
  activePdfDocuments.clear();
 }
@@ -405,7 +407,7 @@ async function mountPdfViewer(host,blob,title="Document PDF"){
  if(!window.pdfjsLib){host.innerHTML=fallback;return;}
  try{
   window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-  const data=await blob.arrayBuffer(),pdf=await window.pdfjsLib.getDocument({data}).promise;activePdfDocuments.add(pdf);
+  const data=await blob.arrayBuffer();if(!host.isConnected||currentView!=="detail")return;const loadingTask=window.pdfjsLib.getDocument({data});activePdfLoadingTasks.add(loadingTask);let pdf;try{pdf=await loadingTask.promise;}finally{activePdfLoadingTasks.delete(loadingTask);}if(!host.isConnected||currentView!=="detail"){await pdf.destroy();return;}activePdfDocuments.add(pdf);
   let page=1,scale=1,renderTask=null,renderToken=0;
   host.innerHTML='<div class="pdf-reader-toolbar"><button type="button" data-pdf-prev aria-label="Page précédente">‹</button><span data-pdf-page>Page 1 / '+pdf.numPages+'</span><button type="button" data-pdf-next aria-label="Page suivante">›</button><span class="pdf-reader-spacer"></span><button type="button" data-pdf-zoom-out aria-label="Réduire">−</button><button type="button" data-pdf-zoom-in aria-label="Agrandir">＋</button><button type="button" data-pdf-fit>Adapter</button></div><div class="pdf-reader-canvas-wrap"><canvas class="pdf-reader-canvas" aria-label="'+escapeHTML(title)+'"></canvas></div><div class="pdf-reader-foot" data-pdf-foot>'+pdf.numPages+' page(s) · Chargement…</div>';
   const canvas=host.querySelector("canvas"),ctx=canvas.getContext("2d"),pageLabel=host.querySelector("[data-pdf-page]"),foot=host.querySelector("[data-pdf-foot]");if(foot){foot.setAttribute("role","status");foot.setAttribute("aria-live","polite");}if(pageLabel)pageLabel.setAttribute("aria-live","polite");
