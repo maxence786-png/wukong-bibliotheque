@@ -166,7 +166,8 @@ check("Rattachement PDF déjà présent sans seconde tentative", () => {
   const end = app.indexOf("async function ", start + 10);
   const fn = app.slice(start, end);
   assert.ok(fn.includes('toast("PDF déjà présent dans cette fiche.");return;'), "Le traitement ne s'arrête pas après détection d'un PDF déjà présent");
-  assert.match(fn, /deleteImportChunks\(id,"pdf"\)/, "Les morceaux du PDF déjà présent ne sont pas nettoyés");
+  assert.match(fn, /q\._storageFiles=\{pdf:q\.pdf\};await commitImportedQueueItem\(q,null\)/, "Le PDF déjà présent doit être marqué terminé et nettoyé via le commit transactionnel");
+  assert.match(fn, /await commitImportedQueueItem\(q,added\?target:null\)/, "Le rattachement du PDF à une fiche doit être atomique avec l’état de la file");
 });
 check("Partage volontaire des PDF entre plusieurs fiches", () => {
   assert.match(app, /Veux-tu malgré tout le rattacher aussi à/, "La possibilité de partager un PDF déjà présent dans une autre fiche est absente");
