@@ -1081,7 +1081,7 @@ check("V10.114 — diagnostic précis des morceaux orphelins", () => {
 
 check("V10.115 — export non destructif des groupes orphelins", () => {
  assert.match(app,/async function exportOrphanedChunkGroup\(jobId,role\)/,"Fonction de récupération des morceaux absente");
- assert.match(app,/item\.index\)===index/,"L’export doit refuser les index manquants ou désordonnés");
+ assert.match(app,/indexes\.some\(\(value,index\)=>value!==index\)/,"L’export doit refuser les index manquants ou désordonnés");
  assert.match(app,/unknown-completeness\.bin/,"Le fichier exporté doit signaler que sa complétude est inconnue");
  assert.match(app,/Aucun morceau ne sera supprimé/,"L’export doit garantir l’absence de suppression");
  assert.match(app,/data-orphan-export=/,"L’action d’export doit être visible");
