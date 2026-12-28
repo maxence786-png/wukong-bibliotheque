@@ -1457,5 +1457,6 @@ check("V10.137 — accès direct aux tâches depuis le manifeste", () => {
  assert.match(app,/manifest-task-actions/, "Actions visibles dans chaque ligne du manifeste");
  assert.match(app,/scrollIntoView\(\{behavior:"smooth",block:"center"\}\)/, "Navigation vers la tâche dans la file");
  assert.match(app,/Cette tâche n’est plus dans la file active/, "Retour explicite si la tâche n’est plus active");
+ assert.match(css,/manifest-task-focus/, "Mise en évidence visuelle de la tâche ouverte");
  assert.ok(sw.includes('const CACHE="wukong-shell-v10-137"'), "Cache PWA renouvelé");
 });
