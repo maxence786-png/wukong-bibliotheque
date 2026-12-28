@@ -1007,3 +1007,17 @@ check("Priorité de l'aperçu vidéo lorsqu'une fiche contient vidéo et photo",
   const cardSource = app.slice(app.indexOf("function card(t)"), app.indexOf("function activateCardVideoPreviews"));
   assert.match(cardSource, /video=media\\.find\\(m=>mediaKind\\(m\\)==='video'&&m\\.blob\\),thumb=!video&&media\\.find\\(m=>mediaKind\\(m\\)==='image'&&m\\.blob\\)/, "Une vidéo disponible doit être choisie avant la photo dans la carte de bibliothèque");
 });
+
+
+check("Recherche de la file inclut les titres corrigés et les noms de fichiers", () => {
+  assert.match(app, /q=batchQueue\.find\(item=>String\(item\.id\)===row\.dataset\.batchRow\),searchText=normalizeSearchText\(\[row\.textContent,q\?\.parsed\?\.name,q\?\.video\?\.name,q\?\.pdf\?\.name/,
+    "La recherche doit inclure le titre courant et les noms des fichiers, même après correction");
+  assert.match(app, /const matchesSearch=!query\|\|searchText\.includes\(query\)/,
+    "Le filtre de recherche doit utiliser les données actualisées de l'élément");
+});
+check("Compteur Tous inclut les PDF orphelins visibles", () => {
+  assert.match(app, /data-batch-filter="all">Tous <b>'\+batchQueue\.length\+/,
+    "Le compteur Tous doit correspondre au nombre total de lignes, y compris les PDF isolés");
+  assert.match(app, /const counts=\{all:rows\.length,duplicates:/,
+    "Le compteur dynamique Tous doit rester aligné sur les lignes affichées");
+});
