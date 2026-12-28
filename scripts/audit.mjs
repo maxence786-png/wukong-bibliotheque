@@ -1045,6 +1045,9 @@ check("V10.112 — finalisation du bilan résistante aux fermetures brutales", (
  assert.match(app,/importResultStatus:reportResult\?\.status\|\|"saved"/,"Le résultat attendu doit être écrit avec le marqueur importé");
  assert.match(app,/Le marqueur imported reste dans IndexedDB jusqu’à la sauvegarde du résultat/,"Le travail terminé ne doit plus être supprimé avant l’écriture du bilan");
  assert.match(app,/recoveredAfterInterruption:true/,"Un résultat manquant doit être reconstitué au redémarrage");
+ assert.match(app,/return true;\}catch\(error\).*return false;\}\}/,"La sauvegarde du bilan doit signaler explicitement son succès ou son échec");
+ assert.match(app,/Bilan non sauvegardé : le marqueur importé reste dans IndexedDB/,"Un bilan non sauvegardé ne doit pas entraîner la suppression du marqueur de reprise");
+ assert.match(app,/Bilan du lot absent ou différent ; marqueur importé conservé/,"Le marqueur doit rester si le bilan source est introuvable");
  assert.match(app,/Résultat enregistré ; le marqueur importé sera nettoyé au prochain démarrage/,"Un échec de nettoyage ne doit pas annuler le résultat enregistré");
  assert.match(app,/report\.results\.some\(item=>String\(item\.id\)===String\(q\.id\)\)/,"La récupération doit éviter les résultats en double");
  assert.match(app,/await commitImportedQueueItem\(q,item,\{status:"saved"/,"Les nouvelles fiches doivent enregistrer leur résultat attendu dans le marqueur");
