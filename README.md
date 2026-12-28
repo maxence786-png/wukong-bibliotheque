@@ -1,3 +1,11 @@
+## V10.132 — traçabilité complète dans la réconciliation
+
+- La réconciliation affiche désormais le manifeste complet des fichiers sources, et pas seulement les anomalies.
+- Chaque entrée indique son type, son état, les tâches associées et les candidats à confirmer.
+- Le compteur des candidats à confirmer est visible séparément des sources sans association.
+- L’export JSON annonce la version réelle 10.132 au lieu d’une ancienne version figée.
+- Les exports CSV/JSON et les anciens manifestes restent compatibles ; aucune donnée ni aucun média n’est supprimé.
+
 ## V10.131 — rapprochement assisté par identifiants et dossiers
 
 - Le rapprochement PDF/vidéo exploite désormais les numéros présents dans les noms et chemins de fichiers.
