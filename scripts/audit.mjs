@@ -1029,7 +1029,7 @@ check("V10.108 — réconciliation des lots et historique local non destructif",
  assert.match(app,/async function reconcileLastBatchImport\(/,"Réconciliation des travaux et résultats");
  assert.match(app,/file\.result=status/,"La réconciliation doit persister le statut final de chaque fichier source");
  assert.match(app,/const manifestCompleted=sourceRows\.filter\(item=>\["saved","duplicate"\]\.includes\(item\.status\)\)\.length/,"Le compteur des sources intégrées doit être calculé depuis les résultats réconciliés");
- assert.match(app,/version:"10\.134"/,"L'export JSON doit annoncer la version courante de l'application");
+ assert.match(app,/version:"10\.135"/,"L'export JSON doit annoncer la version courante de l'application");
  assert.match(app,/PDF candidats à confirmer/,"Le bilan doit rendre visibles les PDF candidats");
  assert.match(app,/unreportedItems/,"Travaux en attente sans résultat identifiés");
  assert.match(app,/missingTechniqueReferences/,"Références de fiches contrôlables");
