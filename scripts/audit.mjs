@@ -133,6 +133,11 @@ check("Audit final V10.59 à V10.71", () => {
   assert.match(app, /role","alert"/, "Alerte accessible PDF absente");
   assert.match(sw, /wukong-shell-v10-71/, "Cache PWA non synchronisé avec la version");
 });
+check("Partage volontaire des PDF entre plusieurs fiches", () => {
+  assert.match(app, /Veux-tu malgré tout le rattacher aussi à/, "La possibilité de partager un PDF déjà présent dans une autre fiche est absente");
+  assert.match(app, /sans créer un doublon dans la fiche cible/, "La confirmation de partage ne précise pas la prévention du doublon local");
+  assert.match(app, /function appendNewMedia\(target,media\)/, "Le mécanisme de rattachement sans écrasement est absent");
+});
 check("Associations ZIP testées sur des noms réels", () => {
   const start = app.indexOf("function batchStem(");
   const end = app.indexOf("async function extractPdfText(", start);
