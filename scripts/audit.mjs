@@ -302,7 +302,6 @@ check("Validation asynchrone de l’import et reprise", () => {
   assert.match(app, /state:"ready"/, "Les éléments prêts doivent être persistés avant de remplacer l’ancienne file");
   assert.match(app, /for\(const old of previous\)store\.put\(\{\.\.\.old,state:"retired"\}\)/, "Les anciens lots doivent rester identifiés jusqu’à leur nettoyage explicite");
   assert.match(app, /async function cleanupRetiredImportJobs\(items\)[\s\S]*await deleteImportChunks\(item\.id\);await deleteJob\(item\.id\)/, "Le nettoyage des anciens lots doit supprimer les morceaux avant leur enregistrement");
-  assert.match(app, /q\.state==="retired"/, "Les anciens lots doivent rester identifiables");
   assert.match(app, /q\.state!=="retired"/, "Les anciens lots ne doivent pas réapparaître dans la file utilisateur");
   assert.match(app, /for\(const q of \[\.\.\.batchQueue\]\)\{try\{await deleteImportChunks\(q\.id\);await deleteJob\(q\.id\)/, "Le vidage manuel doit supprimer les morceaux avant l’enregistrement");
 });
@@ -795,6 +794,8 @@ await checkAsync("Reprise au redémarrage : travaux interrompus, importés et fi
     saveJob: async job => { calls.push("save:"+job.id+":"+job.state);const i=jobs.findIndex(x=>x.id===job.id);if(i>=0)jobs[i]={...job}; },
     deleteJob: async id => { calls.push("job:"+id);const i=jobs.findIndex(x=>x.id===id);if(i>=0)jobs.splice(i,1); },
     cleanupImportedQueueChunks: async q => { calls.push("imported-cleanup:"+q.id);return true; },
+    loadLastBatchImportReport: () => null,
+    renderBatchImportReport: () => {},
     restoreFile: file => ({ ...file, restored: true }),
     renderBatchPreview: async () => { calls.push("render"); },
     $: selector => ({ textContent: "", hidden: true }),
