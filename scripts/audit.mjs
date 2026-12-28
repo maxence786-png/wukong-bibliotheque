@@ -600,6 +600,29 @@ await checkAsync("Indexation multi-ZIP et fermeture des lecteurs après erreur",
   const encryptedArchive = { name: "locked.zip", type: "application/zip", size: 128, entries: [makeEntry("secret.pdf", { encrypted: true })] };
   await assert.rejects(() => context.expandZipArchives([encryptedArchive], "Taos"), /mot de passe non prise en charge/, "Une archive chiffrée doit être refusée");
   assert.equal(closeCount, 1, "Le lecteur doit aussi être fermé quand l'indexation échoue");
+  closeCount = 0;
+  const unsafeArchive = { name: "unsafe.zip", type: "application/zip", size: 128, entries: [makeEntry("../escape.pdf")] };
+  await assert.rejects(() => context.expandZipArchives([unsafeArchive], "Taos"), /Chemin de fichier dangereux/, "Les chemins sortant du dossier de l'archive doivent être refusés");
+  assert.equal(closeCount, 1, "Le lecteur doit être fermé après le refus d'un chemin dangereux");
+  closeCount = 0;
+  const symlinkArchive = { name: "symlink.zip", type: "application/zip", size: 128, entries: [makeEntry("Lot/link.pdf", { symlink: true })] };
+  await assert.rejects(() => context.expandZipArchives([symlinkArchive], "Taos"), /Lien symbolique refusé/, "Les liens symboliques doivent être refusés");
+  assert.equal(closeCount, 1, "Le lecteur doit être fermé après le refus d'un lien symbolique");
+  closeCount = 0;
+  const junkArchive = {
+    name: "clean.zip", type: "application/zip", size: 256,
+    entries: [
+      makeEntry("__MACOSX/._metadata.pdf"),
+      makeEntry("Lot/._hidden.pdf"),
+      makeEntry("Lot/readme.exe"),
+      makeEntry("Lot/visible.pdf")
+    ]
+  };
+  const clean = await context.expandZipArchives([junkArchive], "Taos");
+  assert.equal(clean.files.length, 1, "Les métadonnées macOS et extensions non prises en charge doivent être ignorées");
+  assert.equal(clean.files[0].name, "visible.pdf", "Seul le PDF exploitable doit être conservé");
+  await clean.close();
+  assert.equal(closeCount, 1, "Le lecteur du ZIP nettoyé doit être fermé");
 });
 
 await checkAsync("Écriture ZIP en morceaux : intégrité, taille et nettoyage après erreur", async () => {
