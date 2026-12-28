@@ -1668,7 +1668,7 @@ async function repairImportDiagnosticSources(jobId,files){
  const rows=await collectImportDiagnostics(),row=rows.find(item=>String(item.id)===String(jobId));
  if(!row||row.imported){toast("Travail introuvable ou déjà intégré ; aucune modification effectuée.");return;}
  const candidates=row.files.filter(item=>item.integrity!=="intègre"&&item.repairType),used=new Set(),matches=[],unmatched=[];
- const classify=file=>file.type?.startsWith("video/")?"video":file.type==="application/pdf"||/\\.pdf$/i.test(file.name)?"pdf":"descriptor";
+ const classify=file=>file.type?.startsWith("video/")?"video":file.type==="application/pdf"||/\.pdf$/i.test(file.name)?"pdf":"descriptor";
  for(const file of files){
   const kind=classify(file),sameName=candidates.filter(item=>item.repairType===kind&&Number(item.expectedBytes)===Number(file.size)&&String(item.name).trim().toLowerCase()===String(file.name).trim().toLowerCase()&&!used.has(item.target));
   const sameSize=candidates.filter(item=>item.repairType===kind&&Number(item.expectedBytes)===Number(file.size)&&!used.has(item.target));
@@ -1677,9 +1677,9 @@ async function repairImportDiagnosticSources(jobId,files){
   used.add(found.target);matches.push({file,target:found.target,role:found.role,repairType:found.repairType,name:found.name});
  }
  if(!matches.length){toast("Aucune association unique trouvée. Vérifie les noms, tailles et types des fichiers.");return;}
- const preview=matches.map(item=>item.file.name+" → "+item.name+" ("+item.repairType+")").join("\\n");
- const skipped=unmatched.length?"\\n\\nFichiers ignorés :\\n"+unmatched.join("\\n"):"";
- if(!confirm("Associations proposées :\\n\\n"+preview+skipped+"\\n\\nAucune autre source ne sera modifiée. Continuer ?"))return;
+ const preview=matches.map(item=>item.file.name+" → "+item.name+" ("+item.repairType+")").join("\n");
+ const skipped=unmatched.length?"\n\nFichiers ignorés :\n"+unmatched.join("\n"):"";
+ if(!confirm("Associations proposées :\n\n"+preview+skipped+"\n\nAucune autre source ne sera modifiée. Continuer ?"))return;
  let repaired=0;
  for(const item of matches){
   await repairImportDiagnosticSource(jobId,item.role,item.file,item.target);
