@@ -1,3 +1,11 @@
+## V10.130 — bilan et export CSV des associations partagées
+
+- Le bilan du lot distingue désormais les PDF réellement isolés des PDF proposés comme candidats à confirmer.
+- Le CSV du manifeste affiche toutes les tâches liées à chaque fichier source, les candidats, et le résultat individuel de chaque association.
+- Un PDF partagé entre plusieurs vidéos n'est plus réduit à une seule ligne d'association dans l'export.
+- Compatibilité maintenue avec les anciens bilans qui ne contiennent qu'un seul identifiant de tâche.
+- Aucun média ou document existant n'est supprimé.
+
 ## V10.129 — traçabilité des associations multiples dans les imports ZIP
 
 - Le manifeste source conserve désormais toutes les fiches associées à un même fichier, et non plus seulement la première.
