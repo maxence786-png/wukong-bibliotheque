@@ -281,6 +281,12 @@ check("Récupération des erreurs de démarrage", () => {
 check("Diagnostic de stockage non destructif", () => {
   assert.match(app, /async function renderStorage\(\)[\s\S]*navigator\.storage\?\.estimate/, "Estimation du stockage absente");
   assert.match(app, /navigator\.storage\?\.persisted/, "État de conservation persistante absent");
+  assert.match(app, /function describeImportStorageError\(error\)/, "Diagnostic spécifique des erreurs de quota absent");
+  assert.match(app, /const reserve=Math\.min\(free\*0\.15,Math\.max\(32\*1024\*1024,\(estimate\.quota\|\|0\)\*0\.03\)\)/, "Réserve de sécurité du quota absente");
+  assert.match(app, /const overlapFactor=isAndroid\?1\.25:1\.15/, "Marge pour le chevauchement stockage temporaire/final absente");
+  assert.match(app, /unknownLimit=isAndroid\?250:500/, "Seuil prudent lorsque le quota est inconnu absent");
+  assert.match(app, /QuotaExceededError/, "Gestion explicite du dépassement de quota absente");
+  assert.match(app, /ancienne file a été conservée/, "Le message d'erreur doit garantir la conservation de l'ancienne file");
   assert.match(app, /missingMedia/, "Détection des médias manquants absente");
   assert.match(html, /id="storageHealth"/, "Zone de diagnostic absente");
   assert.match(html, /id="refreshStorageBtn"/, "Bouton d'actualisation absent");
