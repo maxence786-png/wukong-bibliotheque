@@ -189,6 +189,12 @@ check("Validation asynchrone de l’import et reprise", () => {
   assert.match(app, /async function commitImportedQueueItem\(q,technique=null\)\s*\{/, "La validation de la file doit être asynchrone pour attendre la transaction IndexedDB");
   assert.match(app, /transaction\.oncomplete=\(\)=>\{if\(settled\)return;settled=true;resolve\(\);\}/, "La file doit être marquée importée après validation de la transaction");
   assert.match(app, /q\.state==="preparing"\|\|q\.state==="staged"/, "Les éléments provisoires interrompus doivent être nettoyés au redémarrage");
+  const recoveryStart = app.indexOf("async function restoreBatchQueue()");
+  const recoveryEnd = app.indexOf("async function clearBatchQueue()", recoveryStart);
+  assert.ok(recoveryStart >= 0 && recoveryEnd > recoveryStart, "La fonction de reprise doit être isolable pour l’audit");
+  const recovery = app.slice(recoveryStart, recoveryEnd);
+  assert.match(recovery, /await deleteImportChunks\(q\.id\);await deleteJob\(q\.id\)/, "Les morceaux doivent être supprimés avant l’enregistrement du travail pour permettre une nouvelle tentative si le nettoyage échoue");
+  assert.match(recovery, /sera retenté au prochain démarrage/, "Un échec de nettoyage doit annoncer une nouvelle tentative au prochain démarrage");
   assert.match(app, /state:"ready"/, "Les éléments prêts doivent être persistés avant de remplacer l’ancienne file");
   assert.match(app, /findExistingVideoByIdentity\(existing,q\.video\)/, "La détection des vidéos déjà présentes doit rester active à la reprise");
   assert.match(app, /async function findExistingVideoByIdentity\(items,file\)/, "La détection des vidéos doit être asynchrone");
