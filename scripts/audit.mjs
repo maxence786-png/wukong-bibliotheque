@@ -206,6 +206,41 @@ check("Validation asynchrone de l’import et reprise", () => {
   assert.match(app, /await blobsHaveSameContent\(media\.blob,file\)/, "Une vidéo n’est considérée comme doublon qu’après comparaison exacte du contenu");
   assert.match(app, /const videoMatch=await findExistingVideoByIdentity\(existing,q\.video\)/, "L’import doit attendre la comparaison exacte avant de proposer un rattachement");
 });
+await checkAsync("Reprise : ne pas supprimer un travail si le nettoyage des morceaux échoue", async () => {
+  const start = app.indexOf("async function restoreBatchQueue()");
+  const end = app.indexOf("async function clearBatchQueue()", start);
+  assert.ok(start >= 0 && end > start, "Fonction de reprise introuvable");
+  const source = app.slice(start, end) + String.fromCharCode(10) + "globalThis.restoreBatchQueue = restoreBatchQueue;";
+  const simulate = (failCleanup) => {
+    const jobs = [{ id: "interrupted-1", state: "staged" }];
+    const events = [];
+    const context = {
+      allJobs: async () => jobs.slice(),
+      deleteImportChunks: async (id) => {
+        events.push("chunks:" + id);
+        if (failCleanup) throw new Error("simulated cleanup failure");
+      },
+      deleteJob: async (id) => {
+        events.push("job:" + id);
+        const index = jobs.findIndex((job) => job.id === id);
+        if (index >= 0) jobs.splice(index, 1);
+      },
+      cleanupImportedQueueChunks: async () => {},
+      batchQueue: [],
+      console: { warn() {} }
+    };
+    vm.runInNewContext(source, context);
+    return { context, jobs, events };
+  };
+  const failed = simulate(true);
+  await failed.context.restoreBatchQueue();
+  assert.deepEqual(failed.events, ["chunks:interrupted-1"], "L’enregistrement doit rester présent si la suppression des morceaux échoue");
+  assert.equal(failed.jobs.length, 1, "Le travail interrompu doit rester récupérable");
+  const recovered = simulate(false);
+  await recovered.context.restoreBatchQueue();
+  assert.deepEqual(recovered.events, ["chunks:interrupted-1", "job:interrupted-1"], "Le nettoyage doit supprimer les morceaux avant l’enregistrement");
+  assert.equal(recovered.jobs.length, 0, "Le travail doit être supprimé après nettoyage réussi");
+});
 check("Correction manuelle des associations PDF ambiguës", () => {
   assert.match(app, /candidates:hits/, "Les candidats de correspondances exactes ambiguës ne sont pas conservés");
   assert.match(app, /candidates:folderHits/, "Les candidats du même dossier ne sont pas conservés");
