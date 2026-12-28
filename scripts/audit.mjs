@@ -950,5 +950,45 @@ check("Prévisualisation ZIP lisible sur mobile", () => {
   assert.match(html, /id="batchProgress"[^>]*role="status"[^>]*aria-live="polite"[^>]*aria-atomic="true"/, "La progression de l’import doit être annoncée aux technologies d’assistance");
 });
 
+
+check("Imports simples et en masse séparés, configuration Gemini centralisée", () => {
+  assert.match(html, /id="addView"/, "La vue d'import simple doit exister");
+  assert.match(html, /id="bulkView"/, "La vue d'import en masse doit être distincte");
+  assert.match(html, /data-view="bulk"/, "La navigation doit proposer l'import en masse");
+  assert.match(html, /id="batchZipFiles"/, "Le sélecteur ZIP doit rester dans la vue en masse");
+  assert.doesNotMatch(html, /id="geminiApiKey"/, "La clé API ne doit pas apparaître dans l'import en masse");
+  assert.doesNotMatch(app, /#geminiApiKey/, "Le code de l'import ne doit plus manipuler le champ API");
+  assert.match(html, /id="settingsGeminiKey"/, "La configuration API doit rester dans les paramètres généraux");
+});
+check("Analyse Gemini des ZIP : pause, reprise et progression persistée", () => {
+  assert.match(html, /id="pauseBatchGeminiBtn"/, "Le bouton pause doit exister");
+  assert.match(html, /id="resumeBatchGeminiBtn"/, "Le bouton reprise doit exister");
+  assert.match(app, /function pauseBatchGeminiAnalysis\(\)/, "La demande de pause doit être gérée");
+  assert.match(app, /q\.geminiAnalysisStatus='running'/, "L'état de l'analyse en cours doit être persisté");
+  assert.match(app, /q\.geminiAnalysisStatus='done'/, "Les analyses terminées doivent être mémorisées");
+  assert.match(app, /restored\.geminiAnalysisStatus==="running"\)restored\.geminiAnalysisStatus="pending"/, "Une analyse interrompue par fermeture doit redevenir reprenable");
+  assert.match(app, /geminiAnalysisStatus!=='done'/, "La reprise doit ignorer les PDF déjà analysés");
+});
+check("Correction et détection des doublons avant validation", () => {
+  assert.match(html, /id="scanBatchDuplicatesBtn"/, "L'action de vérification des doublons doit exister");
+  assert.match(app, /async function scanBatchDuplicates\(\)/, "Le contrôle des doublons doit être implémenté");
+  assert.match(app, /chosen\.some\(q=>!q\.duplicateReviewed\)/, "L'intégration doit être bloquée tant que les doublons ne sont pas contrôlés");
+  assert.match(app, /updateBatchReviewOnEdit\(q\)/, "Modifier un titre doit invalider le précédent contrôle des doublons");
+  assert.match(app, /titre identique dans le lot/, "Les titres dupliqués à l'intérieur du même lot doivent être signalés");
+});
+check("Difficulté non déduite automatiquement à l'import", () => {
+  assert.doesNotMatch(app, /field\("Difficulté","difficulty"/, "Le champ difficulté ne doit pas être demandé dans la prévisualisation d'import");
+  assert.match(app, /difficulty:"À déterminer"/, "Les fiches issues de l'import doivent conserver la difficulté à déterminer");
+  assert.doesNotMatch(app.match(/const PDF_MARTIAL_PROMPT=[^\n]+/)?.[0]||"", /category, difficulty, description/, "Gemini ne doit pas recevoir la difficulté comme champ à renseigner");
+  assert.doesNotMatch(app, /autoEnrichImportedTechnique\(item/, "L'import ne doit pas lancer une analyse automatique après intégration");
+});
+check("Aperçus photo/vidéo différés et libérés à la fermeture de vue", () => {
+  assert.match(app, /data-card-video/, "Les cartes doivent pouvoir afficher une vidéo");
+  assert.match(app, /IntersectionObserver/, "Les vidéos doivent être chargées seulement lorsqu'elles approchent de l'écran");
+  assert.match(app, /viewObservers\.set\(currentView,observer\)/, "Les observateurs doivent être suivis par vue");
+  assert.match(app, /observer\.disconnect\(\)/, "Les observateurs doivent être libérés au changement de vue");
+  assert.match(css, /\.tech-thumb-video/, "Le style de l'aperçu vidéo doit exister");
+});
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log("\nAudit Wukong terminé.");
