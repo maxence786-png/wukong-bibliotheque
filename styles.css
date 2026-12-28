@@ -407,3 +407,16 @@
 .batch-item-main .batch-pdf-option{display:flex;align-items:flex-start;gap:9px;padding:8px 2px;border-top:1px solid #eef0f2;font-weight:600;line-height:1.4}
 .batch-item-main .batch-pdf-option:first-of-type{margin-top:5px}
 .batch-item-main .batch-pdf-option input{width:auto;min-width:18px;min-height:18px;margin:1px 0 0;flex:0 0 auto}
+
+/* V10.73 — confort mobile de la prévisualisation des imports */
+@media(max-width:600px){
+ .batch-preview{max-height:65vh;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+ .batch-card-top{flex-wrap:wrap;justify-content:flex-start;align-items:center}
+ .batch-card-top .batch-status{margin-left:auto;max-width:100%;white-space:normal;text-align:center;line-height:1.35}
+ .batch-card-top .batch-remove-item{min-height:38px;padding:8px 11px}
+ .batch-item-v82 .batch-item-main{gap:9px}
+ .batch-meta-line{flex-direction:column;gap:2px}
+ .batch-edit-field input,.batch-edit-field select,.batch-edit-field textarea{font-size:14px;min-height:42px}
+ .batch-pdf-option{min-height:42px}
+ .batch-row-status{font-size:11px;line-height:1.55}
+}
