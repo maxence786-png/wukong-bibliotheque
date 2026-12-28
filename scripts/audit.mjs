@@ -194,7 +194,7 @@ check("Comptage exact des PDF ambigus et manifest du ZIP", () => {
   assert.equal((prep.match(/batchInputCounts:\{extracted:unique\.length/g)||[]).length, 3, "Les métadonnées de comptage doivent être présentes pour les vidéos et les deux cas de PDF isolés");
 });
 check("Fiche importée et état de file enregistrés ensemble", () => {
-  assert.match(app, /async function commitImportedQueueItem\(q,technique=null\)/, "Commit fiche + file absent");
+  assert.match(app, /async function commitImportedQueueItem\(q,technique=null,reportResult=null\)/, "Commit fiche + file + résultat attendu absent");
   assert.match(app, /transaction\.objectStore\(JOB_STORE\)\.put\(next\)/, "État importé non écrit dans la transaction");
 });
 check("Délais et reprises des appels Gemini", () => {
@@ -787,7 +787,7 @@ await checkAsync("Reprise au redémarrage : travaux interrompus, importés et fi
     { id: "staged", state: "staged", createdAt: 2 },
     { id: "retired", state: "retired", createdAt: 3 },
     { id: "ready", state: "ready", createdAt: 4, video: { name: "ready.mp4" } },
-    { id: "imported", state: "ready", imported: true, createdAt: 5, video: { name: "done.mp4", chunked: true } }
+    { id: "imported", state: "ready", imported: true, batchId:"batch", importResultStatus:"saved", importResultLabel:"Nouvelle fiche enregistrée", createdAt: 5, video: { name: "done.mp4", chunked: true } }
   ];
   const calls = [];
   const context = {
@@ -797,7 +797,8 @@ await checkAsync("Reprise au redémarrage : travaux interrompus, importés et fi
     saveJob: async job => { calls.push("save:"+job.id+":"+job.state);const i=jobs.findIndex(x=>x.id===job.id);if(i>=0)jobs[i]={...job}; },
     deleteJob: async id => { calls.push("job:"+id);const i=jobs.findIndex(x=>x.id===id);if(i>=0)jobs.splice(i,1); },
     cleanupImportedQueueChunks: async q => { calls.push("imported-cleanup:"+q.id);return true; },
-    loadLastBatchImportReport: () => null,
+    loadLastBatchImportReport: () => ({batchId:"batch",results:[],manifest:[]}),
+    persistBatchImportReport: report => { calls.push("report:"+report.results.length); return true; },
     renderBatchImportReport: () => {},
     restoreFile: file => ({ ...file, restored: true }),
     renderBatchPreview: async () => { calls.push("render"); },
@@ -811,6 +812,7 @@ await checkAsync("Reprise au redémarrage : travaux interrompus, importés et fi
   assert.equal(restored[1].state,"interrupted","La préparation interrompue doit être identifiée");
   assert.equal(restored[2].video.restored, true, "Les métadonnées des fichiers prêts doivent être réhydratées");
   assert.ok(calls.includes("save:preparing:interrupted")&&calls.includes("save:staged:interrupted"),"Les états interrompus doivent être persistés");
+  assert.ok(calls.includes("report:1"),"Le résultat doit être reconstitué avant le nettoyage");
   assert.ok(calls.includes("imported-cleanup:imported")&&calls.includes("job:imported"),"Seul un travail déjà importé peut être nettoyé automatiquement après commit");
   assert.ok(jobs.some(q=>q.id==="retired"),"Un ancien lot retiré ne doit pas être supprimé silencieusement par la reprise");
 });
