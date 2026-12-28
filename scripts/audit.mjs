@@ -130,7 +130,7 @@ check("Validation de signature des PDF avant stockage", () => {
   assert.match(app, /validation=await validatePdfFile\(pdfFile\)/, "Préparation de lot non protégée");
   assert.match(app, /const pdfFile=await loadChunkedFile\(q\.pdf\),validation=await validatePdfFile\(pdfFile\)/, "Rattachement PDF isolé non protégé");
 });
-check("Audit final V10.59 à V10.75", () => {
+check("Audit final V10.59 à V10.76", () => {
   assert.match(app, /validateRestoredPdfBlob/, "Contrôle des PDF de sauvegarde absent");
   assert.match(app, /quotaKnown/, "Repli si quota navigateur indisponible absent");
   assert.match(app, /pixelBudget=16000000/, "Limite mémoire canvas PDF absente");
@@ -521,6 +521,7 @@ check("Diagnostic de stockage non destructif", () => {
   const importCatch = app.slice(importStart, importEnd);
   assert.match(importCatch, /errorMessage=describeImportStorageError\(e\)/, "Les erreurs de quota lors de l’enregistrement final doivent être expliquées dans la file");
   assert.match(importCatch, /La fiche reste dans la file et tu peux réessayer/, "Un échec de sauvegarde doit indiquer que l’élément reste récupérable");
+  assert.match(importCatch, /q\.video\?\.name\|\|"vidéo sans nom"/, "Un média vidéo absent ne doit pas interrompre la boucle avant le traitement isolé de l’élément");
   assert.match(app, /const reserve=Math\.min\(free\*0\.15,Math\.max\(32\*1024\*1024,\(estimate\.quota\|\|0\)\*0\.03\)\)/, "Réserve de sécurité du quota absente");
   assert.match(app, /const overlapFactor=isAndroid\?1\.25:1\.15/, "Marge pour le chevauchement stockage temporaire/final absente");
   assert.match(app, /unknownLimit=isAndroid\?250:500/, "Seuil prudent lorsque le quota est inconnu absent");
