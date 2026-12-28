@@ -541,7 +541,7 @@ check("Import ZIP massif sécurisé", () => {
   assert.ok(app.includes("wukongArchiveId:archiveId"), "Identité de l'archive absente des métadonnées des fichiers");
   assert.ok(app.includes("files.filter(file=>file.wukongArchiveId===video.wukongArchiveId)"), "Filtrage des candidats par archive absent");
 
-  assert.ok(app.includes("const unique=sourceSet.files;"), "Les fichiers ZIP distincts doivent rester distincts même si nom, chemin, taille et date coïncident");
+  assert.ok(app.includes("const unique=sourceSet.files;")||app.includes("const unique=sourceSet.files,sourceIds="), "Les fichiers ZIP distincts doivent rester distincts même si nom, chemin, taille et date coïncident");
   assert.doesNotMatch(app, /new Map\(sourceSet\.files\.map\(file=>\[\(file\.webkitRelativePath\|\|file\.name\)\+"\|"\+file\.size\+"\|"\+file\.lastModified/, "Déduplication risquée de sources ZIP sur des métadonnées non uniques");
   assert.ok(app.includes("new zipApi.ZipReader(new zipApi.BlobReader(archive)"), "Lecture ZIP par accès aléatoire BlobReader absente");
   assert.ok(app.includes("reader.getEntriesGenerator({filenameValidation:\"strict\"})"), "Lecture bornée des entrées ZIP absente");
@@ -1007,7 +1007,7 @@ check("V10.108 — réconciliation des lots et historique local non destructif",
  assert.match(app,/exportBatchReconciliation\(/,"Export JSON de la réconciliation");
  assert.match(html,/id="reconcileBatchBtn"/,"Action accessible dans l’interface");
  assert.match(html,/id="batchReconciliation"/,"Zone de résultat présente");
- assert.match(app,/persistBatchImportReport\(\{batchId,input:\{extracted:unique\.length,videos:videos\.length,pdfs:pdfs\.length,texts:texts\.length,queueItems:batchQueue\.length\},results:\[\],createdAt:Date\.now\(\)\}\)/,"Bilan initial créé dès la préparation du lot");
+ assert.match(app,/persistBatchImportReport\(\{batchId,input:\{extracted:unique\.length,videos:videos\.length,pdfs:pdfs\.length,texts:texts\.length,queueItems:batchQueue\.length\},(manifest:buildBatchSourceManifest\(unique,batchQueue,sourceIds\),)?results:\[\],createdAt:Date\.now\(\)\}\)/,"Bilan initial créé dès la préparation du lot");
  assert.match(css,/\.batch-reconciliation/,"Résultat lisible sur mobile");
  assert.ok(sw.includes('const CACHE="wukong-shell-v10-'),"Cache PWA renouvelé");
 });
@@ -1020,9 +1020,19 @@ check("V10.109 — centre de maintenance priorisé et export enrichi", () => {
  assert.match(app,/class="import-maintenance /,"Le centre de maintenance doit être visible dans le diagnostic");
  assert.match(app,/maintenance:JSON\.parse\(host\.dataset\.maintenance\|\|"null"\)/,"L’export diagnostic doit inclure les recommandations et les compteurs");
  assert.match(css,/\.import-maintenance/,"Le centre de maintenance doit rester lisible sur mobile");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-109"'),"Cache PWA renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-'),"Cache PWA renouvelé");
 });
 
+check("V10.110 — manifeste individuel des fichiers sources de chaque lot", () => {
+ assert.match(app,/function buildBatchSourceManifest\(/,"Chaque fichier extrait doit avoir une entrée de manifeste");
+ assert.match(app,/sourceIds=new Map\(unique\.map/,"Les sources doivent avoir un identifiant dans le lot");
+ assert.match(app,/sourceIds:\[videoSource,pdfSource,descriptorSource/,"Les sources associées doivent être reliées au travail");
+ assert.match(app,/manifest:buildBatchSourceManifest\(unique,batchQueue,sourceIds\)/,"Le manifeste doit être conservé dans le bilan du lot");
+ assert.match(app,/source\.result=status/,"Le manifeste doit être actualisé après chaque résultat");
+ assert.match(app,/manifestUnassigned/,"Les fichiers extraits sans association doivent être comptés");
+ assert.match(app,/sources tracées/,"Le nombre de sources doit être visible dans la réconciliation");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-110"'),"Cache PWA renouvelé");
+});
 if (process.exitCode) process.exit(process.exitCode);
 console.log("\nAudit Wukong terminé.");
 
