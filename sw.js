@@ -1,8 +1,8 @@
 const CACHE="wukong-shell-v10-69";
 const ASSETS=["./","./index.html","./styles.css","./app.js","./manifest.webmanifest","./icon.svg"];
-const PDF_ASSETS=[
+const OPTIONAL_ASSETS=[
  "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",
- "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js",
+ "https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.29.0/index-native.min.js",
  "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js"
 ];
 const SHELL=new Set(["/","/index.html","/styles.css","/app.js","/manifest.webmanifest","/icon.svg"]);
@@ -11,7 +11,7 @@ self.addEventListener("install",event=>event.waitUntil((async()=>{
  await cache.addAll(ASSETS);
  // Les dépendances PDF sont facultatives pour l'installation : leur indisponibilité
  // ne doit jamais empêcher l'ouverture de l'application ou la mise à jour du shell.
- await Promise.allSettled(PDF_ASSETS.map(asset=>cache.add(asset)));
+ await Promise.allSettled(OPTIONAL_ASSETS.map(asset=>cache.add(asset)));
  await self.skipWaiting();
 })()));
 self.addEventListener("message",event=>{if(event.data&&event.data.type==="SKIP_WAITING")self.skipWaiting();});
@@ -20,9 +20,9 @@ self.addEventListener("fetch",event=>{
  const request=event.request;
  if(request.method!=="GET")return;
  const url=new URL(request.url);
- // Seules les deux ressources PDF.js, épinglées à une version précise, sont
+ // Les dépendances PDF.js et ZIP.js, épinglées à une version précise, sont
  // mises en cache hors origine. Les appels API et les autres domaines restent réseau.
- if(PDF_ASSETS.includes(url.href)){
+ if(OPTIONAL_ASSETS.includes(url.href)){
   event.respondWith((async()=>{
    const cache=await caches.open(CACHE),cached=await cache.match(request);
    if(cached)return cached;
