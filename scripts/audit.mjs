@@ -1300,6 +1300,15 @@ check("V10.119 — arrêt contrôlé du lot en cas de quota de stockage", () => 
  assert.ok(sw.includes('const CACHE="wukong-shell-v10-119"'),"Cache PWA renouvelé");
 });
 
+check("V10.120 — filtre des imports en échec ou à reprendre", () => {
+ assert.match(app,/function batchHasFailedImport\(q\)/,"Le statut d’échec doit être centralisé");
+ assert.match(app,/data-batch-filter="failed"/,"Le filtre En échec doit être visible");
+ assert.match(app,/data-batch-failed=/,"Chaque élément doit exposer son état de reprise");
+ assert.match(app,/batchQueueFilter==="failed"\?failed:true/,"Le filtre doit isoler les éléments concernés");
+ assert.match(app,/failed:videos\.filter\(batchHasFailedImport\)\.length/,"Le compteur doit être recalculé après modification");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-120"'),"Cache PWA renouvelé");
+});
+
 check("V10.107 — inventaire non destructif des morceaux orphelins", () => {
   assert.match(app, /const orphanedChunks=\[\.\.\.grouped\.entries\(\)\]\.filter\(\(\[key\]\)=>!referencedChunkKeys\.has\(key\)\)/, "Les groupes IndexedDB sans travail référent doivent être identifiés");
   assert.match(app, /Object\.defineProperty\(rows,"orphanedChunks"/, "Le diagnostic doit transporter le rapport des morceaux orphelins");
