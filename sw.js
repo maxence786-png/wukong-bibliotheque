@@ -1,7 +1,8 @@
-const CACHE="wukong-shell-v10-68";
+const CACHE="wukong-shell-v10-69";
 const ASSETS=["./","./index.html","./styles.css","./app.js","./manifest.webmanifest","./icon.svg"];
 const PDF_ASSETS=[
  "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",
+ "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js",
  "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js"
 ];
 const SHELL=new Set(["/","/index.html","/styles.css","/app.js","/manifest.webmanifest","/icon.svg"]);
