@@ -1085,7 +1085,7 @@ check("V10.115 — export non destructif des groupes orphelins", () => {
  assert.match(app,/unknown-completeness\.bin/,"Le fichier exporté doit signaler que sa complétude est inconnue");
  assert.match(app,/Aucun morceau ne sera supprimé/,"L’export doit garantir l’absence de suppression");
  assert.match(app,/data-orphan-export=/,"L’action d’export doit être visible");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-115"'),"Cache PWA renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-'),"Cache PWA renouvelé");
 });
 
 if (process.exitCode) process.exit(process.exitCode);
@@ -1260,6 +1260,17 @@ check("V10.106 — vérification de l’intégrité SHA-256 des fichiers stocké
   assert.ok(sw.includes('const CACHE="wukong-shell-v10-'), "Le cache PWA doit être renouvelé à chaque version");
 });
 
+
+check("V10.116 — manifeste de récupération des morceaux orphelins", () => {
+ assert.match(app,/wukong-orphan-recovery-manifest-v1/,"Le manifeste doit avoir un schéma versionné");
+ assert.match(app,/chunkSizes:records\.map/,"Le manifeste doit conserver la taille de chaque morceau");
+ assert.match(app,/chunkIndexes:records\.map/,"Le manifeste doit conserver les index des morceaux");
+ assert.match(app,/fingerprintAlgorithm:fingerprint\?/,"Le manifeste doit préciser l’algorithme d’empreinte");
+ assert.match(app,/completeness:"unknown"/,"La complétude inconnue doit être explicite");
+ assert.match(app,/manifest\.json/,"Le manifeste doit être exporté en fichier compagnon");
+ assert.match(app,/ne permet pas à lui seul de restaurer/,"Le manifeste ne doit pas promettre une restauration automatique");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-116"'),"Cache PWA renouvelé");
+});
 
 check("V10.107 — inventaire non destructif des morceaux orphelins", () => {
   assert.match(app, /const orphanedChunks=\[\.\.\.grouped\.entries\(\)\]\.filter\(\(\[key\]\)=>!referencedChunkKeys\.has\(key\)\)/, "Les groupes IndexedDB sans travail référent doivent être identifiés");
