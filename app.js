@@ -26,7 +26,8 @@ const deleteJob=id=>committedStoreRequest(JOB_STORE,"readwrite",store=>store.del
 function saveImportChunk(jobId,role,index,blob){return committedStoreRequest(CHUNK_STORE,"readwrite",store=>store.put({jobId,role,index,blob}));}
 async function persistBlobInChunks(blob,meta,jobId,role,onProgress){
  const CHUNK_SIZE=1024*1024,total=Number(blob.size||0),count=Math.ceil(total/CHUNK_SIZE);
- for(let index=0;index<count;index++){const part=blob.slice(index*CHUNK_SIZE,Math.min(total,(index+1)*CHUNK_SIZE));await saveImportChunk(jobId,role,index,part);if(onProgress)onProgress(Math.min(total,(index+1)*CHUNK_SIZE),total);}
+ try{for(let index=0;index<count;index++){const part=blob.slice(index*CHUNK_SIZE,Math.min(total,(index+1)*CHUNK_SIZE));await saveImportChunk(jobId,role,index,part);if(onProgress)onProgress(Math.min(total,(index+1)*CHUNK_SIZE),total);}}
+ catch(error){try{await deleteImportChunks(jobId,role);}catch(cleanupError){console.warn("Nettoyage des morceaux incomplets impossible",cleanupError);}throw error;}
  return {name:meta.name,type:meta.type||blob.type||"application/octet-stream",size:total,lastModified:meta.lastModified||Date.now(),webkitRelativePath:meta.webkitRelativePath||meta.name,chunked:true,jobId,role};
 }
 async function loadChunkedFile(meta){
@@ -34,11 +35,11 @@ async function loadChunkedFile(meta){
  const records=await committedStoreRequest(CHUNK_STORE,"readonly",store=>store.index("byJobRole").getAll(IDBKeyRange.only([meta.jobId,meta.role])));
  records.sort((a,b)=>a.index-b.index);
  const total=records.reduce((sum,item)=>sum+Number(item.blob?.size||0),0);
- if(total!==Number(meta.size))throw new Error("Fichier temporaire incomplet (« "+meta.name+" »). Relance la préparation du lot avant l’import.");
+ if(total!==Number(meta.size)||records.length!==Math.ceil(Number(meta.size)/(1024*1024)))throw new Error("Fichier temporaire incomplet (« "+meta.name+" »). Relance la préparation du lot avant l’import.");
  return new File(records.map(item=>item.blob),meta.name,{type:meta.type||"application/octet-stream",lastModified:meta.lastModified||Date.now()});
 }
 async function deleteImportChunks(jobId,role=null){
- await new Promise((resolve,reject)=>{let settled=false;const transaction=db.transaction(CHUNK_STORE,"readwrite"),store=transaction.objectStore(CHUNK_STORE),range=role?IDBKeyRange.only([jobId,role]):IDBKeyRange.bound([jobId,""],[jobId,"\uffff"]);const request=store.openCursor(range);request.onsuccess=()=>{const cursor=request.result;if(cursor){cursor.delete();cursor.continue();}};request.onerror=()=>{if(!settled){settled=true;reject(request.error);}};transaction.oncomplete=()=>{if(!settled){settled=true;resolve();}};transaction.onerror=()=>{if(!settled){settled=true;reject(transaction.error);}};transaction.onabort=()=>{if(!settled){settled=true;reject(transaction.error);}};});
+ await new Promise((resolve,reject)=>{let settled=false;const transaction=db.transaction(CHUNK_STORE,"readwrite"),store=transaction.objectStore(CHUNK_STORE),range=role?IDBKeyRange.only([jobId,role]):IDBKeyRange.bound([jobId,""],[jobId,"\uffff"]);const request=store.index("byJobRole").openCursor(range);request.onsuccess=()=>{const cursor=request.result;if(cursor){cursor.delete();cursor.continue();}};request.onerror=()=>{if(!settled){settled=true;reject(request.error);}};transaction.oncomplete=()=>{if(!settled){settled=true;resolve();}};transaction.onerror=()=>{if(!settled){settled=true;reject(transaction.error);}};transaction.onabort=()=>{if(!settled){settled=true;reject(transaction.error);}};});
 }
 async function storeZipEntryInChunks(entry,meta,jobId,role,maxSize){
  const CHUNK_SIZE=1024*1024;let total=0,index=0,pending=new Uint8Array(0);
