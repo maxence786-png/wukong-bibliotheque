@@ -19,6 +19,18 @@ const allDocs=()=>new Promise((res,rej)=>{const r=docTx().getAll();r.onsuccess=(
 const saveDoc=d=>committedStoreRequest(DOC_STORE,"readwrite",store=>store.put(d)).then(()=>d);
 const allTech=()=>new Promise((res,rej)=>{const r=tx().getAll();r.onsuccess=()=>res(r.result.sort((a,b)=>b.createdAt-a.createdAt));r.onerror=()=>rej(r.error);});
 const saveTech=t=>committedStoreRequest(STORE,"readwrite",store=>store.put(t)).then(()=>t);
+async function saveTechniquesAtomically(items){
+ if(!items.length)return;
+ await new Promise((resolve,reject)=>{
+  let settled=false;const transaction=db.transaction(STORE,"readwrite"),store=transaction.objectStore(STORE);
+  for(const item of items)store.put(item);
+  const fail=error=>{if(settled)return;settled=true;reject(error||new Error("Enregistrement groupé impossible."));};
+  transaction.oncomplete=()=>{if(settled)return;settled=true;resolve();};
+  transaction.onerror=()=>fail(transaction.error);
+  transaction.onabort=()=>fail(transaction.error||new Error("Enregistrement groupé annulé ; aucune modification partielle conservée."));
+ });
+}
+
 const deleteTech=id=>committedStoreRequest(STORE,"readwrite",store=>store.delete(id)).then(()=>undefined);
 const allJobs=()=>new Promise((res,rej)=>{const r=jobTx().getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
 const saveJob=j=>committedStoreRequest(JOB_STORE,"readwrite",store=>store.put(j)).then(()=>j);
@@ -438,8 +450,9 @@ async function renderPathEditor(){
 async function saveLearningPath(){
  const name=$("#pathNameInput")?.value.trim()||"",level=$("#pathLevelSelect")?.value||"debutant";
  if(!name){toast("Donne un nom au parcours.");return;}if(pathDraft.length<2){toast("Ajoute au moins deux techniques.");return;}
- const all=await allTech(),id=pathEditingId||("path-"+crypto.randomUUID());
- for(const t of all){const before=Array.isArray(t.learningPathMemberships)?t.learningPathMemberships:[],after=before.filter(p=>p.id!==id),order=pathDraft.indexOf(String(t.id));if(order>=0)after.push({id,name,level,order,objective:String(pathDraftObjectives[String(t.id)]||"").trim()});if(order>=0||after.length!==before.length){t.learningPathMemberships=after;await saveTech(t);}}
+ const all=await allTech(),id=pathEditingId||("path-"+crypto.randomUUID()),changed=[];
+ for(const t of all){const before=Array.isArray(t.learningPathMemberships)?t.learningPathMemberships:[],after=before.filter(p=>p.id!==id),order=pathDraft.indexOf(String(t.id));if(order>=0)after.push({id,name,level,order,objective:String(pathDraftObjectives[String(t.id)]||"").trim()});if(order>=0||after.length!==before.length){t.learningPathMemberships=after;changed.push(t);}}
+ await saveTechniquesAtomically(changed);
  pathDraft=[];pathDraftObjectives={};pathEditingId="";pathDraftLevel="debutant";toast("Parcours enregistré.");await renderPathEditor();await renderLearningPaths();if($("#pathNameInput"))$("#pathNameInput").value="";
 }
 async function editLearningPath(id){
@@ -454,7 +467,7 @@ async function duplicateLearningPath(id){
  await renderPathEditor();$("#pathNameInput").value="Copie de "+(members[0].name||"Parcours");
  $("#pathEditor").scrollIntoView({behavior:"smooth",block:"start"});toast("Copie prête : tu peux modifier le nom, le niveau et les étapes avant de l’enregistrer.");
 }
-async function deleteLearningPath(id){if(!confirm("Supprimer ce parcours ? Les fiches et leurs médias seront conservés."))return;const all=await allTech();for(const t of all){const before=t.learningPathMemberships||[],after=before.filter(p=>p.id!==id);if(after.length!==before.length){t.learningPathMemberships=after;await saveTech(t);}}if(pathEditingId===id){pathEditingId="";pathDraft=[];pathDraftObjectives={};}toast("Parcours supprimé.");await renderPathEditor();await renderLearningPaths();}
+async function deleteLearningPath(id){if(!confirm("Supprimer ce parcours ? Les fiches et leurs médias seront conservés."))return;const all=await allTech(),changed=[];for(const t of all){const before=t.learningPathMemberships||[],after=before.filter(p=>p.id!==id);if(after.length!==before.length){t.learningPathMemberships=after;changed.push(t);}}await saveTechniquesAtomically(changed);if(pathEditingId===id){pathEditingId="";pathDraft=[];pathDraftObjectives={};}toast("Parcours supprimé.");await renderPathEditor();await renderLearningPaths();}
 
 async function renderLearningPaths(){
  await renderPathEditor();
