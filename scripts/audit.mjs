@@ -3,16 +3,22 @@ import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
+import vm from "node:vm";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (file) => readFileSync(resolve(root, file), "utf8");
 const app = read("app.js");
 const html = read("index.html");
+const css = read("styles.css");
 const sw = read("sw.js");
 const manifest = JSON.parse(read("manifest.webmanifest"));
 
 function check(label, fn) {
   try { fn(); console.log("✓ " + label); }
+  catch (error) { console.error("✗ " + label + ": " + error.message); process.exitCode = 1; }
+}
+async function checkAsync(label, fn) {
+  try { await fn(); console.log("✓ " + label); }
   catch (error) { console.error("✗ " + label + ": " + error.message); process.exitCode = 1; }
 }
 
@@ -56,10 +62,92 @@ check("Manifest PWA cohérent", () => {
   assert.ok(Array.isArray(manifest.icons) && manifest.icons.length > 0);
   for (const icon of manifest.icons) assert.ok(existsSync(resolve(root, icon.src)), "Icône absente : " + icon.src);
 });
+check("Détection homogène des médias même sans type MIME", () => {
+  assert.match(app, /function mediaKind\(media\)/, "Classification centrale des médias absente");
+  assert.match(app, /media\.some\(m=>mediaKind\(m\)===filter\)/, "Les filtres n'utilisent pas la classification centrale");
+  assert.match(app, /const videos=media\.filter\(m=>mediaKind\(m\)==="video"\)/, "La fiche détaillée ne reconnaît pas les vidéos par extension");
+  assert.match(app, /const images=media\.filter\(m=>mediaKind\(m\)==="image"\)/, "Les images ne sont pas reconnues par extension");
+  const start = app.indexOf("function mediaKind("), end = app.indexOf("function card(", start);
+  assert.ok(start >= 0 && end > start, "Fonction de classification introuvable");
+  const context = {};
+  vm.runInNewContext(app.slice(start, end) + "\nglobalThis.mediaKind=mediaKind;", context);
+  const kind = context.mediaKind;
+  assert.equal(kind({name:"combat.MP4"}), "video");
+  assert.equal(kind({name:"fiche.PDF"}), "pdf");
+  assert.equal(kind({name:"photo.JPEG"}), "image");
+  assert.equal(kind({type:"video/webm"}), "video");
+  assert.equal(kind({type:"application/pdf"}), "pdf");
+  assert.equal(kind({name:"notes.txt"}), "file");
+  assert.equal(kind({}), "file");
+});
+check("Audit des fiches, catégories, recherche et favoris", () => {
+  assert.match(app, /async function handleSubmit\(e\)/, "Enregistrement de fiche absent");
+  const submitStart=app.indexOf("async function handleSubmit("), submitEnd=app.indexOf("const SEED_DOCS",submitStart), submit=app.slice(submitStart,submitEnd);
+  assert.match(submit, /const media=\[\.\.\.\(existing\?\.media\|\|\[\]\)/, "La modification doit conserver les médias existants");
+  assert.match(submit, /favorite:existing\?\.favorite\|\|false/, "La modification doit conserver le favori");
+  assert.match(submit, /createdAt:existing\?\.createdAt\|\|Date\.now\(\)/, "La modification doit conserver la date de création");
+  assert.match(submit, /await saveTech\(record\)/, "La fiche n'est pas persistée");
+  assert.match(app, /async function editTechnique\(id\)/, "Édition de fiche absente");
+  assert.match(app, /input\.checked=selectedCats\.includes\(input\.value\)/, "Les catégories multiples ne sont pas restaurées à l'édition");
+  assert.match(app, /function techniqueCategories\(t\)/, "Normalisation des catégories absente");
+  assert.match(app, /function techniqueSearchFields\(t\)/, "Index de recherche des champs absent");
+  assert.match(app, /scores\.every\(n=>n>0\)/, "La recherche multi-termes ne vérifie pas chaque terme");
+  assert.match(app, /SEARCH_SYNONYMS/, "Synonymes de recherche absents");
+  assert.match(app, /async function toggleFavorite\(id\)/, "Action favori absente");
+  assert.match(app, /filter\(t=>t\.favorite&&!t\.archivedAt\)/, "Les favoris archivés doivent rester masqués");
+  assert.match(app, /async function applyBulkLibraryAction\(action\)/, "Gestion groupée des catégories absente");
+});
+check("Audit des parcours et relations pédagogiques", () => {
+  assert.match(app, /async function addLearningLink\(sourceId\)/, "Création des relations absente");
+  assert.match(app, /reachesSource\(targetId\)/, "La prévention des cycles de relations est absente");
+  assert.match(app, /async function removeLearningLink\(sourceId,targetId\)/, "Suppression d'une relation absente");
+  assert.match(app, /async function saveLearningPath\(\)/, "Enregistrement des parcours ordonnés absent");
+  assert.match(app, /pathDraft\.length<2/, "La validation du nombre minimal d'étapes est absente");
+  assert.match(app, /async function saveTechniquesAtomically\(items\)/, "Enregistrement transactionnel des parcours absent");
+  assert.match(app, /await saveTechniquesAtomically\(changed\)/, "Les parcours ne sont pas modifiés dans une transaction groupée");
+  assert.match(app, /async function renderLearningPaths\(\)/, "Vue globale des relations absente");
+});
+check("Audit de lecture des PDF et vidéos", () => {
+  assert.match(app, /async function mountPdfViewer\(host,blob,title=/, "Lecteur PDF intégré absent");
+  assert.match(app, /data-pdf-prev/, "Navigation PDF absente");
+  assert.match(app, /data-pdf-zoom-in/, "Zoom PDF absent");
+  assert.match(app, /pdfjsLib\.getDocument\(\{data\}\)/, "Chargement PDF.js absent");
+  assert.match(app, /controls playsinline preload="metadata"/, "Lecture vidéo adaptée au mobile absente");
+  assert.match(app, /createViewObjectURL\(primaryVideo\.blob\)/, "Lecture de la vidéo locale absente");
+  assert.match(app, /const activePdfDocuments=new Set\(\),activePdfLoadingTasks=new Set\(\)/, "Suivi des documents et chargements PDF absent");
+  assert.match(app, /function cleanupPdfViewers\(\)/, "Fermeture des lecteurs PDF absente");
+  assert.match(app, /activePdfLoadingTasks\.add\(loadingTask\)/, "Chargement PDF non annulable absent");
+  assert.match(app, /if\(!host\.isConnected\|\|currentView!=="detail"\)return/, "Les chargements PDF ne vérifient pas si leur vue est encore active");
+  assert.match(app, /catch\(e\)\{if\(!host\.isConnected\|\|currentView!=="detail"\)return;host\.innerHTML=fallback/, "Le fallback PDF ne doit pas recréer un média après fermeture de la fiche");
+  assert.match(app, /Lecture intégrée indisponible/, "Solution de repli PDF absente");
+});
+check("Libération des URL médias lors des changements de vue", () => {
+  assert.match(app, /const viewObjectUrls=new Map\(\)/, "Registre des URL médias absent");
+  assert.match(app, /function createViewObjectURL\(blob\)/, "Création suivie des URL médias absente");
+  assert.match(app, /function revokeViewObjectURLs\(view\)/, "Libération des URL médias absente");
+  assert.ok(app.includes('if(currentView!==view){if(currentView==="detail")cleanupPdfViewers();revokeViewObjectURLs(currentView);'), "La navigation ne libère pas les URL de la vue quittée");
+  assert.match(app, /revokeViewObjectURLs\("library"\)/, "Le rafraîchissement de bibliothèque ne libère pas ses anciennes miniatures");
+  assert.match(app, /revokeViewObjectURLs\("detail"\)/, "Le changement de fiche ne libère pas les anciens médias");
+  assert.match(app, /createViewObjectURL\(blob\)/, "Le lien PDF de secours n'utilise pas le registre de nettoyage");
+  assert.match(app, /function downloadBlob\(blob,name\).*URL\.createObjectURL\(blob\)/, "L'URL de téléchargement doit conserver son nettoyage autonome");
+  assert.equal((app.match(/URL\.createObjectURL/g)||[]).length, 2, "Des URL médias échappent au registre de libération");
+});
+check("Optimisation du calcul des techniques liées", () => {
+  const start=app.indexOf("async function openDetail("),end=app.indexOf("let currentDetailId=null",start),fn=app.slice(start,end);
+  assert.match(fn, /const allTechniques=await allTech\(\),currentTokens=new Set\(techniqueSimilarityText\(t\)\)/, "Les techniques liées ne réutilisent pas les données et les mots-clés");
+  assert.match(fn, /const learningAll=allTechniques/, "Les relations pédagogiques déclenchent une seconde lecture IndexedDB");
+  assert.doesNotMatch(fn, /const currentTokens=new Set\(techniqueSimilarityText\(t\)\)/, "Les mots-clés de la fiche sont recalculés pour chaque candidate");
+});
 check("Protection des données IndexedDB", () => {
   assert.match(app, /const DB_NAME = ["']wukong-local-v1["']/, "Nom de base IndexedDB inattendu");
   assert.match(app, /const CATEGORIES[\s\S]*?const DB_NAME = ["']wukong-local-v1["'], STORE = ["']techniques["'], DOC_STORE = ["']documents["'], JOB_STORE = ["']importJobs["']/, "Noms des magasins IndexedDB inattendus");
-  assert.match(app, /indexedDB\.open\(DB_NAME,3\)/, "Ouverture de la base IndexedDB absente");
+  assert.match(app, /indexedDB\.open\(DB_NAME,4\)/, "Ouverture de la base IndexedDB absente");
+  assert.match(app, /CHUNK_STORE = ["']importChunks["']/, "Magasin temporaire des morceaux absent");
+  assert.match(app, /createIndex\(["']byJobRole["']/, "Index des morceaux par fichier absent");
+  assert.match(app, /async function persistBlobInChunks/, "Stockage progressif des fichiers absent");
+  assert.match(app, /async function loadChunkedFile/, "Reconstitution à la demande des fichiers absente");
+  assert.match(app, /await entry\.getData\(sink\)/, "Extraction ZIP vers le stockage temporaire absente");
+  assert.match(app, /async function deleteImportChunks/, "Nettoyage des morceaux temporaires absent");
   assert.match(app, /createObjectStore\(STORE,\{keyPath:["']id["']\}\)/, "Création du magasin des techniques absente");
   assert.match(app, /createObjectStore\(DOC_STORE,\{keyPath:["']id["']\}\)/, "Création du magasin des documents absente");
   assert.match(app, /createObjectStore\(JOB_STORE,\{keyPath:["']id["']\}\)/, "Création du magasin des imports absente");
@@ -83,7 +171,7 @@ check("Sauvegarde et restauration en deux phases", () => {
 });
 check("File d'import remplacée uniquement après préparation réussie", () => {
   const prep = app.slice(app.indexOf("async function prepareBatch()"), app.indexOf("async function restoreBatchQueue()"));
-  assert.ok(prep.indexOf("await saveJob(q)") < prep.lastIndexOf("await deleteJobsAtomically(previous.map(old=>old.id))"), "L'ancienne file est supprimée avant la sauvegarde du nouveau lot");
+  assert.ok(prep.includes("await commitPreparedBatch(batchQueue,previous)"), "Le nouveau lot et l'ancienne file ne sont pas validés atomiquement");
   assert.match(prep, /catch\(e\).*ancienne file a été conservée/s, "La restauration de l'ancienne file après erreur est absente");
   assert.match(app, /async function deleteJobsAtomically\(ids\)/, "Remplacement atomique de l'ancienne file absent");
 });
@@ -115,16 +203,396 @@ check("Validation de signature des PDF avant stockage", () => {
   assert.match(app, /async function validatePdfFile\(file\)/, "Validation PDF absente");
   assert.match(app, /header\.includes\("%PDF-"\)/, "Contrôle de signature PDF absent");
   assert.match(app, /const validation=await validatePdfFile\(file\)/, "Import de document fédéral non protégé");
-  assert.match(app, /for\(const pdf of pdfs\)\{const validation=await validatePdfFile\(pdf\)/, "Préparation de lot non protégée");
-  assert.match(app, /const validation=await validatePdfFile\(q\.pdf\)/, "Rattachement PDF isolé non protégé");
+  assert.match(app, /validation=await validatePdfFile\(pdfFile\)/, "Préparation de lot non protégée");
+  assert.match(app, /const pdfFile=await loadChunkedFile\(q\.pdf\),validation=await validatePdfFile\(pdfFile\)/, "Rattachement PDF isolé non protégé");
 });
-check("Audit final V10.59 à V10.68", () => {
+check("Audit final V10.59 à V10.87", () => {
   assert.match(app, /validateRestoredPdfBlob/, "Contrôle des PDF de sauvegarde absent");
   assert.match(app, /quotaKnown/, "Repli si quota navigateur indisponible absent");
   assert.match(app, /pixelBudget=16000000/, "Limite mémoire canvas PDF absente");
   assert.match(app, /aria-live","polite"/, "Annonce accessible du rendu PDF absente");
   assert.match(app, /role","alert"/, "Alerte accessible PDF absente");
-  assert.match(sw, /wukong-shell-v10-68/, "Cache PWA non synchronisé avec la version");
+  const appVersion=html.match(/version\s+(\d+)\.(\d+)/i);
+  assert.ok(appVersion, "Version affichée dans index.html introuvable");
+  assert.ok(sw.includes("wukong-shell-v"+appVersion[1]+"-"+appVersion[2]), "Cache PWA non synchronisé avec la version affichée");
+});
+await checkAsync("Comparaison des PDF sans chargement intégral en mémoire", async () => {
+  const start = app.indexOf("async function blobsHaveSameContent(");
+  const end = app.indexOf("async function findExistingPdfByContent(", start);
+  assert.ok(start >= 0 && end > start, "Comparateur de contenu PDF introuvable");
+  const context = {};
+  vm.runInNewContext(app.slice(start, end) + String.fromCharCode(10) + "globalThis.blobsHaveSameContent = blobsHaveSameContent;", context);
+  const compare = context.blobsHaveSameContent;
+  const bytes = new Uint8Array(2 * 1024 * 1024 + 37);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = i % 251;
+  const altered = bytes.slice(); altered[altered.length - 1] ^= 1;
+  let largestRead = 0;
+  const fakeBlob = data => ({
+    size: data.length,
+    slice(start, end) {
+      largestRead = Math.max(largestRead, end - start);
+      const part = data.slice(start, end);
+      return { arrayBuffer: async () => part.buffer.slice(part.byteOffset, part.byteOffset + part.byteLength) };
+    }
+  });
+  assert.equal(await compare(fakeBlob(bytes), fakeBlob(bytes.slice())), true, "Deux PDF identiques ne sont pas reconnus");
+  assert.equal(await compare(fakeBlob(bytes), fakeBlob(altered)), false, "Deux PDF différents sont confondus");
+  assert.equal(await compare(fakeBlob(bytes), fakeBlob(bytes.slice(0, -1))), false, "Deux PDF de tailles différentes sont confondus");
+  assert.ok(largestRead <= 1024 * 1024, "La comparaison lit plus de 1 Mio à la fois");
+});
+check("Rattachement PDF déjà présent sans seconde tentative", () => {
+  const start = app.indexOf("async function attachOrphanPdfToTechnique(");
+  const end = app.indexOf("async function ", start + 10);
+  const fn = app.slice(start, end);
+  assert.ok(fn.includes('toast("PDF déjà présent dans cette fiche.");return;'), "Le traitement ne s'arrête pas après détection d'un PDF déjà présent");
+  assert.match(fn, /q\._storageFiles=\{pdf:q\.pdf\};await commitImportedQueueItem\(q,null\)/, "Le PDF déjà présent doit être marqué terminé et nettoyé via le commit transactionnel");
+  assert.match(fn, /await commitImportedQueueItem\(q,added\?target:null\)/, "Le rattachement du PDF à une fiche doit être atomique avec l’état de la file");
+});
+check("Suppression d'une fiche sans liens pédagogiques orphelins", () => {
+  assert.match(app, /async function deleteTechniqueAndRelations\(id\)/, "Suppression coordonnée des relations absente");
+  const start = app.indexOf("async function deleteTechniqueAndRelations(");
+  const end = app.indexOf("async function openDetail(", start);
+  const fn = app.slice(start, end);
+  assert.match(fn, /db\.transaction\(STORE,"readwrite"\)/, "Nettoyage des relations non transactionnel");
+  assert.match(fn, /String\(link\.id\)===String\(id\)/, "Les liens entrants ne sont pas identifiés");
+  assert.match(fn, /store\.delete\(id\)/, "La suppression de la fiche n'est pas incluse à la transaction");
+  assert.match(fn, /store\.put\(t\)/, "Les fiches liées ne sont pas mises à jour");
+  assert.match(app, /await deleteTechniqueAndRelations\(id\)/, "Le bouton de suppression n'utilise pas le nettoyage coordonné");
+});
+check("Partage volontaire des PDF entre plusieurs fiches", () => {
+  assert.match(app, /Veux-tu malgré tout le rattacher aussi à/, "La possibilité de partager un PDF déjà présent dans une autre fiche est absente");
+  assert.match(app, /sans créer un doublon dans la fiche cible/, "La confirmation de partage ne précise pas la prévention du doublon local");
+  assert.match(app, /function appendNewMedia\(target,media\)/, "Le mécanisme de rattachement sans écrasement est absent");
+});
+check("Nettoyage de tous les PDF sélectionnés après validation", () => {
+  assert.match(app, /async function cleanupImportedQueueChunks\(q,extraMetas=\[\]\)/, "Le nettoyage doit accepter tous les PDF sélectionnés");
+  assert.match(app, /extraPdfMetas=Array\.isArray\(q\.pdfs\)\?q\.pdfs\.slice\(\):\[\]/, "Les métadonnées des PDF multiples doivent être conservées avant commit");
+  assert.match(app, /await cleanupImportedQueueChunks\(q,extraPdfMetas\)/, "Tous les PDF doivent être nettoyés après validation atomique");
+  assert.match(app, /\.\.\.\(q\.pdfs\|\|\[\]\)/, "Le nettoyage au redémarrage doit inclure tous les PDF sélectionnés");
+});
+check("Nettoyage différé des morceaux après import validé", () => {
+  assert.match(app, /async function cleanupImportedQueueChunks\(q,extraMetas=\[\]\)/, "Le nettoyage différé des fichiers temporaires importés est absent");
+  assert.match(app, /const completed=jobs\.filter\(q=>q\.imported\);for\(const q of completed\)await cleanupImportedQueueChunks\(q\)/, "La reprise ne nettoie pas les morceaux des imports déjà validés");
+  assert.match(app, /\.\.\.\(q\.pdfCandidates\|\|\[\]\)\.map\(candidate=>candidate\.meta\)/, "Les PDF candidats temporaires ne sont pas inclus dans le nettoyage différé");
+});
+check("Validation asynchrone de l’import et reprise", () => {
+  assert.match(app, /async function commitImportedQueueItem\(q,technique=null\)\s*\{/, "La validation de la file doit être asynchrone pour attendre la transaction IndexedDB");
+  assert.match(app, /transaction\.oncomplete=\(\)=>\{if\(settled\)return;settled=true;resolve\(\);\}/, "La file doit être marquée importée après validation de la transaction");
+  assert.match(app, /q\.state==="preparing"\|\|q\.state==="staged"/, "Les éléments provisoires interrompus doivent être nettoyés au redémarrage");
+  const recoveryStart = app.indexOf("async function restoreBatchQueue()");
+  const recoveryEnd = app.indexOf("async function clearBatchQueue()", recoveryStart);
+  assert.ok(recoveryStart >= 0 && recoveryEnd > recoveryStart, "La fonction de reprise doit être isolable pour l’audit");
+  const recovery = app.slice(recoveryStart, recoveryEnd);
+  assert.match(recovery, /await deleteImportChunks\(q\.id\);await deleteJob\(q\.id\)/, "Les morceaux doivent être supprimés avant l’enregistrement du travail pour permettre une nouvelle tentative si le nettoyage échoue");
+  assert.match(recovery, /sera retenté au prochain démarrage/, "Un échec de nettoyage doit annoncer une nouvelle tentative au prochain démarrage");
+  assert.match(app, /state:"ready"/, "Les éléments prêts doivent être persistés avant de remplacer l’ancienne file");
+  assert.match(app, /for\(const old of previous\)store\.put\(\{\.\.\.old,state:"retired"\}\)/, "Les anciens lots doivent rester identifiés jusqu’à la fin du nettoyage de leurs morceaux");
+  assert.match(app, /async function cleanupRetiredImportJobs\(items\)[\s\S]*await deleteImportChunks\(item\.id\);await deleteJob\(item\.id\)/, "Le nettoyage des anciens lots doit supprimer les morceaux avant leur enregistrement");
+  assert.match(app, /q\.state==="retired"/, "Les anciens lots interrompus doivent être repris au prochain démarrage");
+  assert.match(app, /q\.state!=="retired"/, "Les anciens lots en attente de nettoyage ne doivent pas réapparaître dans la file utilisateur");
+    assert.match(app, /for\(const q of \[\.\.\.batchQueue\]\)\{try\{await deleteImportChunks\(q\.id\);await deleteJob\(q\.id\)/, "Le vidage manuel doit supprimer les morceaux avant l’enregistrement et conserver les éléments restants en cas d’échec");
+  assert.match(app, /findExistingVideoByIdentity\(existing,q\.video\)/, "La détection des vidéos déjà présentes doit rester active à la reprise");
+  assert.match(app, /async function findExistingVideoByIdentity\(items,file\)/, "La détection des vidéos doit être asynchrone");
+  assert.match(app, /await blobsHaveSameContent\(media\.blob,file\)/, "Une vidéo n’est considérée comme doublon qu’après comparaison exacte du contenu");
+  assert.match(app, /const videoMatch=await findExistingVideoByIdentity\(existing,q\.video\)/, "L’import doit attendre la comparaison exacte avant de proposer un rattachement");
+});
+await checkAsync("Reprise : ne pas supprimer un travail si le nettoyage des morceaux échoue", async () => {
+  const start = app.indexOf("async function restoreBatchQueue()");
+  const end = app.indexOf("async function clearBatchQueue()", start);
+  assert.ok(start >= 0 && end > start, "Fonction de reprise introuvable");
+  const source = app.slice(start, end) + String.fromCharCode(10) + "globalThis.restoreBatchQueue = restoreBatchQueue;";
+  const simulate = (failCleanup) => {
+    const jobs = [{ id: "interrupted-1", state: "staged" }];
+    const events = [];
+    const context = {
+      allJobs: async () => jobs.slice(),
+      deleteImportChunks: async (id) => {
+        events.push("chunks:" + id);
+        if (failCleanup) throw new Error("simulated cleanup failure");
+      },
+      deleteJob: async (id) => {
+        events.push("job:" + id);
+        const index = jobs.findIndex((job) => job.id === id);
+        if (index >= 0) jobs.splice(index, 1);
+      },
+      cleanupImportedQueueChunks: async () => {},
+      batchQueue: [],
+      console: { warn() {} }
+    };
+    vm.runInNewContext(source, context);
+    return { context, jobs, events };
+  };
+  const failed = simulate(true);
+  await failed.context.restoreBatchQueue();
+  assert.deepEqual(failed.events, ["chunks:interrupted-1"], "L’enregistrement doit rester présent si la suppression des morceaux échoue");
+  assert.equal(failed.jobs.length, 1, "Le travail interrompu doit rester récupérable");
+  const recovered = simulate(false);
+  await recovered.context.restoreBatchQueue();
+  assert.deepEqual(recovered.events, ["chunks:interrupted-1", "job:interrupted-1"], "Le nettoyage doit supprimer les morceaux avant l’enregistrement");
+  assert.equal(recovered.jobs.length, 0, "Le travail doit être supprimé après nettoyage réussi");
+});
+check("Correction manuelle des associations PDF ambiguës", () => {
+  assert.match(app, /candidates:hits/, "Les candidats de correspondances exactes ambiguës ne sont pas conservés");
+  assert.match(app, /candidates:folderHits/, "Les candidats du même dossier ne sont pas conservés");
+  assert.match(app, /candidates:close\.map\(x=>x\.file\)/, "Les candidats de noms proches ne sont pas conservés");
+  assert.match(app, /pdfCandidates\.push\(\{name:candidate\.name,size:candidate\.size,role,meta:stored\}\)/, "Les PDF candidats ne sont pas stockés en morceaux");
+  assert.match(app, /usedPdfs\.add\(candidate\);pdfCandidates\.push/, "Les PDF candidats ne doivent pas être dupliqués comme PDF orphelins");
+  assert.match(app, /data-pdf-candidate=/, "Le sélecteur manuel de PDF est absent");
+  assert.match(app, /q\.pdfAmbiguous=selected\.length===0;q\.pdfNeedsConfirmation=selected\.length>0;q\.pdfMatchMethod=selected\.length>1\?"sélection manuelle de plusieurs PDF":"choix manuel"/, "La sélection d'un ou plusieurs PDF doit lever l'ambiguïté avec confirmation obligatoire");
+  assert.match(app, /await cleanupImportedQueueChunks\(q,extraPdfMetas\)/, "Le nettoyage des PDF candidats après import est absent");
+  assert.match(app, /type="checkbox" data-pdf-candidate=/, "La sélection multiple de PDF par cases à cocher est absente");
+  assert.match(app, /querySelectorAll\('\[data-pdf-candidate=/, "La lecture des PDF cochés est absente");
+  assert.match(app, /q\.pdfs=selected;q\.pdf=selected\[0\]\|\|null/, "Les PDF sélectionnés ne sont pas conservés comme liste");
+  assert.match(app, /texts\.join\("\\\\n\\\\n"\)/, "Le texte des PDF multiples n'est pas combiné pour l'analyse");
+  assert.match(app, /for\(const meta of pdfMetas\)q\.pdfs\.push\(await loadChunkedFile\(meta\)\)/, "L'import ne recharge pas tous les PDF sélectionnés");
+      assert.match(app, /for\(const entry of pdfMatches\)if\(!entry\.match\)media\.push/, "L’enregistrement doit rattacher tous les PDF sans doublon");
+  assert.match(app, /sharedPdfFiles\.add\(entry\.file\);media\.push/, "Un PDF déjà présent ne doit être partagé qu’après confirmation explicite");
+  assert.match(app, /delete next\.pdfs/, "Les fichiers PDF reconstitués ne doivent pas être recopiés dans la file persistée");
+  assert.match(app, /q\.pdfCandidates\?\.length&&!q\.imported/, "La sélection multiple doit rester visible après le premier choix");
+});
+check("Ajout de médias sans faux doublons de même nom et taille", () => {
+  assert.match(app, /async function appendNewMediaByContent\(target,media\)/, "Comparaison exacte des médias importés absente");
+  assert.match(app, /await appendNewMediaByContent\(videoMatch,additions\)/, "Le complément d'une fiche existante doit comparer le contenu exact");
+  assert.match(app, /await appendNewMediaByContent\(similar\.item,media\)/, "Le rattachement à une fiche similaire doit comparer le contenu exact");
+  assert.match(app, /await blobsHaveSameContent\(current\.blob,entry\.blob\)/, "Deux fichiers de même nom mais de contenu différent ne doivent pas être confondus");
+  assert.match(app, /sharedPdfFiles=new Set\(\)/, "Le partage volontaire des PDF déjà présents doit être suivi explicitement");
+  assert.match(app, /Veux-tu aussi le partager avec/, "Le partage d’un PDF entre plusieurs techniques doit demander une confirmation explicite");
+  assert.match(app, /await appendNewMediaByContent\(target,\[\{name:pdfFile\.name/, "Le rattachement d’un PDF orphelin doit comparer les octets au lieu de se fier au nom");
+  assert.match(app, /await commitImportedQueueItem\(q,item\);existing\.push\(item\)/, "Les fiches créées pendant le lot doivent être ajoutées immédiatement à la liste anti-doublons");
+});
+await checkAsync("Comparaison réelle des octets pour le rattachement de médias", async () => {
+  const start = app.indexOf("async function blobsHaveSameContent(");
+  const blobEnd = app.indexOf("async function findExistingPdfByContent(", start);
+  const appendStart = app.indexOf("async function appendNewMediaByContent(");
+  const appendEnd = app.indexOf("function appendNewMedia(target,media)", appendStart);
+  assert.ok(start >= 0 && blobEnd > start && appendStart >= 0 && appendEnd > appendStart, "Comparateur ou ajout de médias introuvable");
+  const context = {};
+  vm.runInNewContext(app.slice(start, blobEnd) + String.fromCharCode(10) + app.slice(appendStart, appendEnd) + String.fromCharCode(10) + "globalThis.appendNewMediaByContent = appendNewMediaByContent;", context);
+  const bytesA = Uint8Array.from([1, 2, 3, 4]);
+  const bytesB = Uint8Array.from([1, 2, 3, 5]);
+  const fakeBlob = (bytes) => ({
+   size: bytes.length,
+   slice(from, to) {
+    const part = bytes.slice(from, to);
+    return { arrayBuffer: async () => part.buffer.slice(part.byteOffset, part.byteOffset + part.byteLength) };
+   }
+  });
+  const target = { media: [{ name: "même-nom.pdf", type: "application/pdf", blob: fakeBlob(bytesA) }] };
+  const added = await context.appendNewMediaByContent(target, [{ name: "même-nom.pdf", type: "application/pdf", blob: fakeBlob(bytesB) }]);
+  assert.equal(added, 1, "Deux fichiers de même nom et taille mais de contenu différent doivent être conservés");
+  const duplicate = await context.appendNewMediaByContent(target, [{ name: "copie.pdf", type: "application/pdf", blob: fakeBlob(bytesA) }]);
+  assert.equal(duplicate, 0, "Un média de contenu strictement identique ne doit pas être dupliqué");
+ });
+check("Suppression individuelle de la file sans perte en cas d’échec", () => {
+  const start = app.indexOf("async function removeBatchQueueItem(");
+  const end = app.indexOf("function restoreFile(", start);
+  assert.ok(start >= 0 && end > start, "Suppression individuelle introuvable");
+  const fn = app.slice(start, end);
+  assert.match(fn, /await deleteImportChunks\(id\);await deleteJob\(id\)/, "Les morceaux doivent être supprimés avant l’enregistrement de file");
+  assert.match(fn, /catch\(error\)[\s\S]*l’élément reste dans la file/, "En cas d’échec, l’élément doit rester récupérable et afficher un message");
+});
+await checkAsync("Suppression individuelle : échec puis reprise sans perte", async () => {
+  const start = app.indexOf("async function removeBatchQueueItem(");
+  const end = app.indexOf("function restoreFile(", start);
+  assert.ok(start >= 0 && end > start, "Fonction de suppression introuvable");
+  const source = app.slice(start, end) + String.fromCharCode(10) + "globalThis.removeBatchQueueItem = removeBatchQueueItem;";
+  const events = [];
+  let fail = true;
+  const context = {
+    batchQueue: [{ id: "job-remove", video: { name: "test.mp4" } }],
+    confirm: () => true,
+    deleteImportChunks: async (id) => {
+      events.push("chunks:" + id);
+      if (fail) throw new Error("simulated storage error");
+    },
+    deleteJob: async (id) => { events.push("job:" + id); },
+    renderBatchPreview: async () => {},
+    toast: () => {},
+    console: { warn() {} },
+    $: () => ({ textContent: "", hidden: false })
+  };
+  vm.runInNewContext(source, context);
+  await context.removeBatchQueueItem("job-remove");
+  assert.equal(context.batchQueue.length, 1, "Le travail doit rester dans la file après l’échec du nettoyage");
+  assert.deepEqual(events, ["chunks:job-remove"], "L’enregistrement ne doit pas être supprimé si les morceaux restent");
+  fail = false;
+  await context.removeBatchQueueItem("job-remove");
+  assert.deepEqual(events, ["chunks:job-remove", "chunks:job-remove", "job:job-remove"], "La reprise doit nettoyer les morceaux avant l’enregistrement");
+  assert.equal(context.batchQueue.length, 0, "Le travail doit disparaître après le nettoyage réussi");
+});
+await checkAsync("Détection des doublons vidéo ajoutés plus tôt dans le même lot", async () => {
+  const blobStart = app.indexOf("async function blobsHaveSameContent(");
+  const blobEnd = app.indexOf("async function findExistingPdfByContent(", blobStart);
+  const videoStart = app.indexOf("async function findExistingVideoByIdentity(", blobEnd);
+  const videoEnd = app.indexOf("async function commitImportedQueueItem(", videoStart);
+  assert.ok(blobStart >= 0 && blobEnd > blobStart && videoStart > blobEnd && videoEnd > videoStart, "Comparateur ou détection vidéo introuvable");
+  const source = app.slice(blobStart, blobEnd) + String.fromCharCode(10) + app.slice(videoStart, videoEnd) + String.fromCharCode(10) + "globalThis.findExistingVideoByIdentity = findExistingVideoByIdentity;";
+  const context = { normalizeSearchText: value => String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() };
+  vm.runInNewContext(source, context);
+  const bytes = Uint8Array.from([9, 8, 7, 6]);
+  const fakeBlob = data => ({ size: data.length, slice(from, to) {
+    const part = data.slice(from, to);
+    return { arrayBuffer: async () => part.buffer.slice(part.byteOffset, part.byteOffset + part.byteLength) };
+  }});
+  const file = Object.assign(fakeBlob(bytes), { name: "same-video.mp4", type: "video/mp4" });
+  const existing = [];
+  assert.equal(await context.findExistingVideoByIdentity(existing, file), null, "Une bibliothèque vide ne doit pas produire de doublon");
+  const justImported = { id: "created-earlier", name: "Première fiche", media: [{ name: file.name, role: "video-original", type: file.type, blob: fakeBlob(bytes) }] };
+  existing.push(justImported);
+  assert.equal(await context.findExistingVideoByIdentity(existing, file), justImported, "Une fiche importée plus tôt dans le même lot doit être reconnue");
+  const changed = Object.assign(fakeBlob(Uint8Array.from([9, 8, 7, 5])), { name: file.name, type: file.type });
+  assert.equal(await context.findExistingVideoByIdentity(existing, changed), null, "Une vidéo différente de même nom et taille ne doit pas être confondue");
+  assert.match(app, /await commitImportedQueueItem\(q,item\);existing\.push\(item\)/, "L’import doit actualiser sa liste anti-doublons après chaque nouvelle fiche");
+});
+await checkAsync("Vidage global : conserver les éléments non nettoyés et reprendre", async () => {
+  const start = app.indexOf("async function clearBatchQueue()");
+  const end = app.indexOf("async function analyzeBatchPdfWithGemini(", start);
+  assert.ok(start >= 0 && end > start, "Fonction de vidage global introuvable");
+  const source = app.slice(start, end) + String.fromCharCode(10) + "globalThis.clearBatchQueue = clearBatchQueue;";
+  const events = [];
+  let failOn = "job-2";
+  const context = {
+    batchQueue: [{ id: "job-1" }, { id: "job-2" }, { id: "job-3" }],
+    confirm: () => true,
+    deleteImportChunks: async (id) => {
+      events.push("chunks:" + id);
+      if (id === failOn) throw new Error("simulated storage error");
+    },
+    deleteJob: async (id) => { events.push("job:" + id); },
+    renderBatchPreview: async () => {},
+    toast: () => {},
+    console: { warn() {} },
+    $: () => ({ textContent: "", hidden: false, disabled: false, innerHTML: "" })
+  };
+  vm.runInNewContext(source, context);
+  await context.clearBatchQueue();
+  assert.deepEqual(context.batchQueue.map(item => item.id), ["job-2", "job-3"], "Les éléments déjà nettoyés doivent disparaître, les autres rester visibles");
+  assert.deepEqual(events, ["chunks:job-1", "job:job-1", "chunks:job-2"], "Un travail ne doit être supprimé qu’après ses morceaux");
+  failOn = "";
+  await context.clearBatchQueue();
+  assert.deepEqual(events.slice(3), ["chunks:job-2", "job:job-2", "chunks:job-3", "job:job-3"], "La seconde tentative doit finir le nettoyage dans l’ordre sécurisé");
+  assert.equal(context.batchQueue.length, 0, "La file doit être vide après la reprise réussie");
+});
+check("Associations ZIP testées sur des noms réels", () => {
+  const start = app.indexOf("function batchStem(");
+  const end = app.indexOf("async function extractPdfText(", start);
+  assert.ok(start >= 0 && end > start, "Fonctions d'association ZIP introuvables");
+  const context = {};
+  vm.runInNewContext(app.slice(start, end) + String.fromCharCode(10) + "globalThis.matchingFile = matchingFile;", context);
+  const match = context.matchingFile;
+  const exact = match(
+    { name: "Projection-sacrifice-video.mp4", webkitRelativePath: "Lot/Projection-sacrifice-video.mp4" },
+    [{ name: "Projection-sacrifice-fiche.pdf", webkitRelativePath: "Lot/Projection-sacrifice-fiche.pdf" }]
+  );
+  assert.equal(exact.file?.name, "Projection-sacrifice-fiche.pdf", "Les mots communs ne sont pas reconnus");
+  assert.equal(exact.needsConfirmation, true, "Une correspondance par similarité doit être confirmée");
+  const sharedFolder = match(
+    { name: "Tao-video.mp4", webkitRelativePath: "Lot/Tao-video.mp4" },
+    [{ name: "Fiche-generale.pdf", webkitRelativePath: "Lot/Fiche-generale.pdf" }]
+  );
+  assert.equal(sharedFolder.method, "document unique du même dossier", "La fiche commune du dossier n'est pas reconnue");
+  assert.equal(sharedFolder.needsConfirmation, true, "La fiche commune doit demander confirmation");
+  const sharedFolderSecondVideo = match(
+    { name: "Tao-deuxieme-video.mp4", webkitRelativePath: "Lot/Tao-deuxieme-video.mp4" },
+    [{ name: "Fiche-generale.pdf", webkitRelativePath: "Lot/Fiche-generale.pdf" }]
+  );
+  assert.equal(sharedFolderSecondVideo.file?.name, "Fiche-generale.pdf", "Une fiche commune doit pouvoir être associée à plusieurs vidéos du même dossier");
+  assert.equal(sharedFolderSecondVideo.needsConfirmation, true, "Chaque association d'une fiche commune doit rester à confirmer");
+  const isolatedFolder = match(
+    { name: "Tao-video.mp4", webkitRelativePath: "Lot/Tao-video.mp4" },
+    [{ name: "Fiche-generale.pdf", webkitRelativePath: "Autre-lot/Fiche-generale.pdf" }]
+  );
+  assert.equal(isolatedFolder.file, null, "Une fiche d'un autre dossier ne doit pas être rattachée par simple proximité de dossier");
+  const ambiguous = match(
+    { name: "Projection-sacrifice-video.mp4", webkitRelativePath: "Lot/Projection-sacrifice-video.mp4" },
+    [
+      { name: "Projection-sacrifice-fiche-A.pdf", webkitRelativePath: "Docs/A.pdf" },
+      { name: "Projection-sacrifice-fiche-B.pdf", webkitRelativePath: "Docs/B.pdf" }
+    ]
+  );
+  assert.equal(ambiguous.ambiguous, true, "Deux fiches de score équivalent doivent rester ambiguës");
+  const archiveScoped = match(
+    { name: "Tao-video.mp4", webkitRelativePath: "Lot/Tao-video.mp4", wukongArchiveId: "archive-A" },
+    [
+      { name: "Tao-fiche.pdf", webkitRelativePath: "Lot/Tao-fiche.pdf", wukongArchiveId: "archive-B" }
+    ]
+  );
+  assert.equal(archiveScoped.file, null, "Une fiche d'un autre ZIP ne doit jamais être associée automatiquement par nom");
+  const archivePreferred = match(
+    { name: "Tao-video.mp4", webkitRelativePath: "Lot/Tao-video.mp4", wukongArchiveId: "archive-A" },
+    [
+      { name: "Tao-fiche.pdf", webkitRelativePath: "Lot/Tao-fiche.pdf", wukongArchiveId: "archive-B" },
+      { name: "Tao-fiche.pdf", webkitRelativePath: "Lot/Tao-fiche.pdf", wukongArchiveId: "archive-A" }
+    ]
+  );
+  assert.equal(archivePreferred.file?.wukongArchiveId, "archive-A", "Le PDF du même ZIP doit être privilégié malgré un homonyme dans un autre ZIP");
+  const sameArchiveNameDifferentIds = match(
+    { name: "Tao-video.mp4", webkitRelativePath: "Lot/Tao-video.mp4", wukongArchiveName: "collection.zip", wukongArchiveId: "archive-unique-1" },
+    [
+      { name: "Tao-fiche.pdf", webkitRelativePath: "Lot/Tao-fiche.pdf", wukongArchiveName: "collection.zip", wukongArchiveId: "archive-unique-2" },
+      { name: "Tao-fiche.pdf", webkitRelativePath: "Lot/Tao-fiche.pdf", wukongArchiveName: "collection.zip", wukongArchiveId: "archive-unique-1" }
+    ]
+  );
+  assert.equal(sameArchiveNameDifferentIds.file?.wukongArchiveId, "archive-unique-1", "Deux ZIP portant le même nom doivent rester isolés par leur identifiant unique");
+  const sharedPdfFirst = match(
+    { name: "Tao-video-1.mp4", webkitRelativePath: "Lot/Tao-video-1.mp4", wukongArchiveId: "archive-shared" },
+    [{ name: "Fiche-commune.pdf", webkitRelativePath: "Lot/Fiche-commune.pdf", wukongArchiveId: "archive-shared" }]
+  );
+  const sharedPdfSecond = match(
+    { name: "Tao-video-2.mp4", webkitRelativePath: "Lot/Tao-video-2.mp4", wukongArchiveId: "archive-shared" },
+    [{ name: "Fiche-commune.pdf", webkitRelativePath: "Lot/Fiche-commune.pdf", wukongArchiveId: "archive-shared" }]
+  );
+  assert.equal(sharedPdfFirst.file?.name, "Fiche-commune.pdf", "Un PDF commun doit pouvoir être proposé à la première vidéo");
+  assert.equal(sharedPdfSecond.file?.name, "Fiche-commune.pdf", "Le même PDF commun doit pouvoir être proposé à une seconde vidéo du même ZIP");
+  assert.equal(sharedPdfFirst.needsConfirmation, true, "Le partage du PDF commun doit rester soumis à confirmation");
+  assert.equal(sharedPdfSecond.needsConfirmation, true, "Chaque partage du PDF commun doit être confirmé séparément");
+  const zipMustNotMatchLooseFile = match(
+    { name: "Tao-video.mp4", webkitRelativePath: "collection.zip/Lot/Tao-video.mp4", wukongArchiveId: "archive-A" },
+    [{ name: "Tao-fiche.pdf", webkitRelativePath: "Lot/Tao-fiche.pdf" }]
+  );
+  assert.equal(zipMustNotMatchLooseFile.file, null, "Un fichier isolé hors ZIP ne doit pas être associé automatiquement à un fichier d'archive");
+
+});
+check("Import ZIP massif sécurisé", () => {
+  assert.match(html, /id="batchZipFiles"/, "Sélecteur de fichiers ZIP absent");
+  assert.match(html, /id="batchGlobalCategory"/, "Catégorie globale ZIP absente");
+  assert.ok(html.includes("@zip.js/zip.js@2.29.0/index-native.min.js"), "Dépendance ZIP.js versionnée absente");
+  assert.ok(sw.includes("@zip.js/zip.js@2.29.0/index-native.min.js"), "ZIP.js absent du cache hors connexion");
+  assert.doesNotMatch(html+sw, /jszip/i, "Ancienne dépendance JSZip encore présente");
+  assert.ok(app.includes("async function expandZipArchives(selectedFiles,globalCategory)"), "Lecture ZIP locale absente");
+  assert.ok(app.includes("const archive=archives[a],archiveId=crypto.randomUUID()"), "Identité unique par archive ZIP absente");
+  assert.ok(app.includes("wukongArchiveId:archiveId"), "Identité de l'archive absente des métadonnées des fichiers");
+  assert.ok(app.includes("files.filter(file=>file.wukongArchiveId===video.wukongArchiveId)"), "Filtrage des candidats par archive absent");
+
+  assert.ok(app.includes("const unique=sourceSet.files;"), "Les fichiers ZIP distincts doivent rester distincts même si nom, chemin, taille et date coïncident");
+  assert.doesNotMatch(app, /new Map\(sourceSet\.files\.map\(file=>\[\(file\.webkitRelativePath\|\|file\.name\)\+"\|"\+file\.size\+"\|"\+file\.lastModified/, "Déduplication risquée de sources ZIP sur des métadonnées non uniques");
+  assert.ok(app.includes("new zipApi.ZipReader(new zipApi.BlobReader(archive)"), "Lecture ZIP par accès aléatoire BlobReader absente");
+  assert.ok(app.includes("reader.getEntriesGenerator({filenameValidation:\"strict\"})"), "Lecture bornée des entrées ZIP absente");
+  assert.ok(app.includes("await entry.getData(sink)"), "Extraction par flux d’une entrée ZIP absente");
+  assert.ok(app.includes("total>maxSize"), "Limite de taille réelle pendant la décompression absente");
+  assert.ok(/CHUNK_STORE = "importChunks"/.test(app), "Magasin IndexedDB des morceaux absent");
+  assert.ok(app.includes("indexedDB.open(DB_NAME,4)"), "Migration IndexedDB vers le stockage par morceaux absente");
+  assert.ok(app.includes("async function persistBlobInChunks"), "Stockage progressif des fichiers locaux absent");
+  assert.ok(app.includes("async function storeZipEntryInChunks"), "Stockage direct du flux ZIP en morceaux absent");
+  assert.ok(app.includes("async function loadChunkedFile"), "Reconstitution à la demande des fichiers absente");
+  assert.ok(app.includes("state:\"preparing\""), "Marqueur des préparations interrompues absent");
+  assert.ok(app.includes('q.state==="staged"')&&app.includes("async function commitPreparedBatch(items,previous)"), "Nettoyage des lots incomplets et validation atomique au redémarrage absents");
+  assert.ok(app.includes("let total=0,index=0,carry=new Uint8Array(0)"), "Gestion de morceaux bornés en mémoire absente");
+  assert.ok(app.includes("const MAX_ENTRIES=1200"), "Limite du nombre d’entrées ZIP absente");
+  assert.ok(app.includes("const MAX_TOTAL=(isAndroid?2:5)"), "Limite de taille décompressée absente");
+  assert.ok(app.includes("MAX_ARCHIVE_INPUT=isAndroid?"), "Limite de taille des ZIP sur mobile absente");
+  assert.ok(app.includes("MAX_SINGLE=300*1024*1024"), "Limite par fichier extrait absente");
+  assert.ok(app.includes("MAX_RATIO=1500"), "Protection contre les taux de compression anormaux absente");
+  assert.ok(app.includes("if(entry.encrypted)"), "Refus des ZIP chiffrés absent");
+  assert.ok(app.includes("if(entry.symlink)"), "Refus des liens symboliques ZIP absent");
+  assert.ok(app.includes('part===".."||part==="."'), "Protection contre les chemins ZIP dangereux absente");
+  assert.ok(app.includes('wukongGlobalCategory:globalCategory||""'), "Catégorie globale non transmise aux fichiers extraits absente");
+  assert.ok(app.includes("store:async(jobId,role)=>"), "Stockage différé des fichiers ZIP absent");
+  assert.match(app, /function matchingFile\(video,files\)/, "Association des fiches et vidéos absente");
+  assert.match(app, /document unique du même dossier/, "Association d'une fiche commune à plusieurs vidéos absente");
+  assert.match(app, /data-confirm-pdf/, "Confirmation manuelle des associations incertaines absente");
+  assert.match(app, /Confirme d’abord manuellement l’association/, "Contrôle de confirmation avant import absent");
+  assert.match(app, /if\(!oldQueueReplaced\)[\s\S]*ancienne file a été conservée/, "Conservation de l'ancienne file en cas d'échec absente");
 });
 check("Récupération des erreurs de démarrage", () => {
   assert.match(app, /function showStartupError\(error\)/, "Gestionnaire d'erreur de démarrage absent");
@@ -135,6 +603,20 @@ check("Récupération des erreurs de démarrage", () => {
 check("Diagnostic de stockage non destructif", () => {
   assert.match(app, /async function renderStorage\(\)[\s\S]*navigator\.storage\?\.estimate/, "Estimation du stockage absente");
   assert.match(app, /navigator\.storage\?\.persisted/, "État de conservation persistante absent");
+  assert.match(app, /function describeImportStorageError\(error\)/, "Diagnostic spécifique des erreurs de quota absent");
+  const importStart = app.indexOf("async function importBatch()");
+  const importEnd = app.indexOf("\nfunction analyzePastedText(", importStart);
+  assert.ok(importStart >= 0 && importEnd > importStart, "Impossible de délimiter précisément importBatch() pour les contrôles de reprise");
+  const importCatch = app.slice(importStart, importEnd);
+  assert.match(importCatch, /errorMessage=describeImportStorageError\(e\)/, "Les erreurs de quota lors de l’enregistrement final doivent être expliquées dans la file");
+  assert.match(importCatch, /La fiche reste dans la file et tu peux réessayer/, "Un échec de sauvegarde doit indiquer que l’élément reste récupérable");
+  assert.match(importCatch, /q\.video\?\.name\|\|"vidéo sans nom"/, "Un média vidéo absent ne doit pas interrompre la boucle avant le traitement isolé de l’élément");
+  assert.match(app, /function renderBatchPreview\(\)[\s\S]*if\(!q\.video\)\{return/, "La prévisualisation doit tolérer une référence vidéo absente et permettre de retirer l’élément incomplet");
+  assert.match(app, /const reserve=Math\.min\(free\*0\.15,Math\.max\(32\*1024\*1024,\(estimate\.quota\|\|0\)\*0\.03\)\)/, "Réserve de sécurité du quota absente");
+  assert.match(app, /const overlapFactor=isAndroid\?1\.25:1\.15/, "Marge pour le chevauchement stockage temporaire/final absente");
+  assert.match(app, /unknownLimit=isAndroid\?250:500/, "Seuil prudent lorsque le quota est inconnu absent");
+  assert.match(app, /QuotaExceededError/, "Gestion explicite du dépassement de quota absente");
+  assert.match(app, /ancienne file a été conservée/, "Le message d'erreur doit garantir la conservation de l'ancienne file");
   assert.match(app, /missingMedia/, "Détection des médias manquants absente");
   assert.match(html, /id="storageHealth"/, "Zone de diagnostic absente");
   assert.match(html, /id="refreshStorageBtn"/, "Bouton d'actualisation absent");
@@ -160,10 +642,306 @@ check("Dépendances PDF.js préchargées pour le mode hors connexion", () => {
   const workerUrl = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
   assert.ok(html.includes(scriptUrl), "Script PDF.js absent ou version différente");
   assert.ok(app.includes(workerUrl), "Worker PDF.js absent ou version différente");
-  assert.match(sw, /const PDF_ASSETS=\[/, "Liste des dépendances PDF.js absente du cache PWA");
+  assert.match(sw, /const OPTIONAL_ASSETS=\[/, "Liste des dépendances PDF.js absente du cache PWA");
   assert.ok(sw.includes(scriptUrl) && sw.includes(workerUrl), "Les deux dépendances PDF.js doivent être préchargées");
-  assert.match(sw, /Promise\.allSettled\(PDF_ASSETS\.map\(asset=>cache\.add\(asset\)\)\)/, "L'échec du préchargement PDF ne doit pas bloquer l'installation");
-  assert.match(sw, /if\(PDF_ASSETS\.includes\(url\.href\)\)/, "Cache réseau des dépendances PDF.js absent");
+  assert.match(sw, /Promise\.allSettled\(OPTIONAL_ASSETS\.map\(asset=>cache\.add\(asset\)\)\)/, "L'échec du préchargement PDF ne doit pas bloquer l'installation");
+  assert.match(sw, /if\(OPTIONAL_ASSETS\.includes\(url\.href\)\)/, "Cache réseau des dépendances PDF.js absent");
+});
+
+await checkAsync("Indexation multi-ZIP et fermeture des lecteurs après erreur", async () => {
+  const start = app.indexOf("function batchZipMime(");
+  const end = app.indexOf("function describeImportStorageError(", start);
+  assert.ok(start >= 0 && end > start, "Fonctions d'indexation ZIP introuvables");
+  let closeCount = 0;
+  let idCount = 0;
+  class FakeBlobReader { constructor(blob) { this.blob = blob; } }
+  class FakeZipReader {
+    constructor(blobReader) { this.archive = blobReader.blob; this.warnings = []; }
+    async *getEntriesGenerator() { for (const entry of this.archive.entries) yield entry; }
+    async close() { closeCount++; }
+  }
+  const context = {
+    window: { WukongZip: { ZipReader: FakeZipReader, BlobReader: FakeBlobReader } },
+    navigator: { userAgent: "Android" },
+    WritableStream,
+    crypto: { randomUUID: () => "archive-test-" + (++idCount) },
+    document: { querySelector: () => ({ textContent: "" }) },
+    $: () => ({ textContent: "" }),
+    console,
+    Error,
+    Number,
+    String,
+    Math,
+    Set
+  };
+  vm.runInNewContext(app.slice(start, end) + String.fromCharCode(10) + "globalThis.expandZipArchives = expandZipArchives;", context);
+  const makeEntry = (filename, overrides = {}) => ({
+    filename, directory: false, encrypted: false, symlink: false,
+    uncompressedSize: 128, compressedSize: 128, ...overrides
+  });
+  const firstArchive = { name: "collection.zip", type: "application/zip", size: 256, lastModified: 1, entries: [makeEntry("Lot/Tao-video.mp4")] };
+  const secondArchive = { name: "collection.zip", type: "application/zip", size: 256, lastModified: 1, entries: [makeEntry("Lot/Tao-video.mp4")] };
+  const prepared = await context.expandZipArchives([firstArchive, secondArchive], "Taos");
+  assert.equal(prepared.files.length, 2, "Deux archives homonymes contenant le même chemin doivent produire deux sources distinctes");
+  assert.notEqual(prepared.files[0].wukongArchiveId, prepared.files[1].wukongArchiveId, "Chaque archive doit recevoir un identifiant indépendant");
+  assert.equal(prepared.files[0].wukongArchiveName, prepared.files[1].wukongArchiveName, "Le scénario doit bien couvrir deux ZIP portant le même nom");
+  assert.equal(prepared.files[0].wukongGlobalCategory, "Taos", "La catégorie globale doit être propagée aux fichiers extraits");
+  await prepared.close();
+  assert.equal(closeCount, 2, "Tous les lecteurs doivent être fermés après une indexation réussie");
+  closeCount = 0;
+  const encryptedArchive = { name: "locked.zip", type: "application/zip", size: 128, entries: [makeEntry("secret.pdf", { encrypted: true })] };
+  await assert.rejects(() => context.expandZipArchives([encryptedArchive], "Taos"), /mot de passe non prise en charge/, "Une archive chiffrée doit être refusée");
+  assert.equal(closeCount, 1, "Le lecteur doit aussi être fermé quand l'indexation échoue");
+  closeCount = 0;
+  const unsafeArchive = { name: "unsafe.zip", type: "application/zip", size: 128, entries: [makeEntry("../escape.pdf")] };
+  await assert.rejects(() => context.expandZipArchives([unsafeArchive], "Taos"), /Chemin de fichier dangereux/, "Les chemins sortant du dossier de l'archive doivent être refusés");
+  assert.equal(closeCount, 1, "Le lecteur doit être fermé après le refus d'un chemin dangereux");
+  closeCount = 0;
+  const symlinkArchive = { name: "symlink.zip", type: "application/zip", size: 128, entries: [makeEntry("Lot/link.pdf", { symlink: true })] };
+  await assert.rejects(() => context.expandZipArchives([symlinkArchive], "Taos"), /Lien symbolique refusé/, "Les liens symboliques doivent être refusés");
+  assert.equal(closeCount, 1, "Le lecteur doit être fermé après le refus d'un lien symbolique");
+  closeCount = 0;
+  const junkArchive = {
+    name: "clean.zip", type: "application/zip", size: 256,
+    entries: [
+      makeEntry("__MACOSX/._metadata.pdf"),
+      makeEntry("Lot/._hidden.pdf"),
+      makeEntry("Lot/readme.exe"),
+      makeEntry("Lot/visible.pdf")
+    ]
+  };
+  const clean = await context.expandZipArchives([junkArchive], "Taos");
+  assert.equal(clean.files.length, 1, "Les métadonnées macOS et extensions non prises en charge doivent être ignorées");
+  assert.equal(clean.files[0].name, "visible.pdf", "Seul le PDF exploitable doit être conservé");
+  await clean.close();
+  assert.equal(closeCount, 1, "Le lecteur du ZIP nettoyé doit être fermé");
+  closeCount = 0;
+  const oversizedArchive = { name: "oversized.zip", type: "application/zip", size: 128, entries: [makeEntry("Lot/huge.mp4", { uncompressedSize: 300 * 1024 * 1024 + 1, compressedSize: 300 * 1024 * 1024 })] };
+  await assert.rejects(() => context.expandZipArchives([oversizedArchive], "Taos"), /Fichier extrait trop volumineux/, "Un fichier dépassant 300 Mio doit être refusé avant extraction");
+  assert.equal(closeCount, 1, "Le lecteur doit être fermé après le refus d'un fichier trop volumineux");
+  closeCount = 0;
+  const ratioArchive = { name: "ratio.zip", type: "application/zip", size: 128, entries: [makeEntry("Lot/ratio.mp4", { uncompressedSize: 2000, compressedSize: 1 })] };
+  await assert.rejects(() => context.expandZipArchives([ratioArchive], "Taos"), /Taux de compression anormalement élevé/, "Un taux de compression supérieur à la limite doit être refusé");
+  assert.equal(closeCount, 1, "Le lecteur doit être fermé après le refus d'un taux de compression anormal");
+  closeCount = 0;
+  const tooManyEntries = { name: "many.zip", type: "application/zip", size: 128, entries: Array.from({ length: 1201 }, (_, index) => makeEntry("Lot/video-" + index + ".mp4")) };
+  await assert.rejects(() => context.expandZipArchives([tooManyEntries], "Taos"), /limite : 1200/, "Une archive dépassant 1 200 entrées doit être refusée");
+  assert.equal(closeCount, 1, "Le lecteur doit être fermé après le dépassement du nombre d'entrées");
+  closeCount = 0;
+  const totalTooLarge = { name: "total-too-large.zip", type: "application/zip", size: 128, entries: Array.from({ length: 7 }, (_, index) => makeEntry("Lot/large-" + index + ".mp4", { uncompressedSize: 300 * 1024 * 1024, compressedSize: 300 * 1024 * 1024 })) };
+  await assert.rejects(() => context.expandZipArchives([totalTooLarge], "Taos"), /Taille totale décompressée supérieure/, "La taille totale décompressée Android supérieure à 2 Gio doit être refusée");
+  assert.equal(closeCount, 1, "Le lecteur doit être fermé après le dépassement de la taille totale");
+});
+
+await checkAsync("Écriture ZIP en morceaux : intégrité, taille et nettoyage après erreur", async () => {
+  const start = app.indexOf("async function storeZipEntryInChunks(");
+  const end = app.indexOf("\nconst $=", start);
+  assert.ok(start >= 0 && end > start, "Fonction de stockage ZIP par morceaux introuvable");
+  const chunks = [];
+  const cleanup = [];
+  let failOnIndex = -1;
+  const context = {
+    WritableStream,
+    Uint8Array,
+    Blob,
+    Number,
+    Error,
+    saveImportChunk: async (jobId, role, index, blob) => {
+      if (index === failOnIndex) throw new Error("simulated IndexedDB write failure");
+      chunks.push({ jobId, role, index, blob });
+    },
+    deleteImportChunks: async (jobId, role) => {
+      cleanup.push({ jobId, role });
+      for (let i = chunks.length - 1; i >= 0; i--) {
+        if (chunks[i].jobId === jobId && chunks[i].role === role) chunks.splice(i, 1);
+      }
+    }
+  };
+  vm.runInNewContext(app.slice(start, end) + String.fromCharCode(10) + "globalThis.storeZipEntryInChunks = storeZipEntryInChunks;", context);
+  const payload = new Uint8Array(1024 * 1024 + 777);
+  for (let i = 0; i < payload.length; i++) payload[i] = i % 251;
+  const makeEntry = async (data) => ({
+    getData: async (sink) => {
+      const writer = sink.getWriter();
+      await writer.write(data.subarray(0, 333333));
+      await writer.write(data.subarray(333333, 900000));
+      await writer.write(data.subarray(900000));
+      await writer.close();
+    }
+  });
+  const meta = { name: "large-video.mp4", type: "video/mp4", size: payload.length, webkitRelativePath: "Lot/large-video.mp4" };
+  const stored = await context.storeZipEntryInChunks(await makeEntry(payload), meta, "job-ok", "video", 2 * 1024 * 1024);
+  assert.equal(stored.chunked, true, "Le média extrait doit être référencé comme stockage segmenté");
+  assert.equal(chunks.length, 2, "Un fichier de 1 Mio + 777 octets doit produire exactement deux morceaux");
+  assert.ok(chunks.every(chunk => chunk.blob.size <= 1024 * 1024), "Aucun morceau ne doit dépasser 1 Mio");
+  const ordered = chunks.sort((a, b) => a.index - b.index);
+  const rebuilt = new Uint8Array(await new Blob(ordered.map(chunk => chunk.blob)).arrayBuffer());
+  assert.equal(rebuilt.length, payload.length, "La taille reconstituée doit être exacte");
+  assert.ok(rebuilt.every((value, index) => value === payload[index]), "Les octets doivent être conservés à l'identique");
+  chunks.length = 0;
+  await assert.rejects(
+    async () => context.storeZipEntryInChunks(await makeEntry(payload.subarray(0, 100)), { ...meta, size: payload.length }, "job-short", "video", 2 * 1024 * 1024),
+    /Extraction incomplète ou taille incorrecte/,
+    "Une extraction tronquée doit être rejetée"
+  );
+  assert.ok(cleanup.some(item => item.jobId === "job-short" && item.role === "video"), "Les morceaux d'une extraction tronquée doivent être nettoyés");
+  chunks.length = 0;
+  failOnIndex = 1;
+  await assert.rejects(
+    async () => context.storeZipEntryInChunks(await makeEntry(payload), meta, "job-write-fail", "video", 2 * 1024 * 1024),
+    /simulated IndexedDB write failure/,
+    "Une erreur d'écriture IndexedDB doit interrompre l'extraction"
+  );
+  assert.ok(cleanup.some(item => item.jobId === "job-write-fail" && item.role === "video"), "Les morceaux partiellement écrits doivent être nettoyés après erreur");
+});
+
+await checkAsync("Reprise au redémarrage : travaux interrompus, importés et file prête", async () => {
+  const start = app.indexOf("async function restoreBatchQueue()");
+  const end = app.indexOf("\nasync function clearBatchQueue()", start);
+  assert.ok(start >= 0 && end > start, "Fonction de restauration de la file introuvable");
+  const jobs = [
+    { id: "preparing", state: "preparing", createdAt: 1 },
+    { id: "staged", state: "staged", createdAt: 2 },
+    { id: "retired", state: "retired", createdAt: 3 },
+    { id: "ready", state: "ready", createdAt: 4, video: { name: "ready.mp4" } },
+    { id: "imported", state: "ready", imported: true, createdAt: 5, video: { name: "done.mp4", chunked: true } }
+  ];
+  const calls = [];
+  let batchQueue = [];
+  const context = {
+    console,
+    batchQueue,
+    allJobs: async () => jobs.map(job => ({ ...job })),
+    deleteImportChunks: async id => { calls.push("chunks:" + id); if (id === "staged") throw new Error("simulated cleanup failure"); },
+    deleteJob: async id => { calls.push("job:" + id); },
+    cleanupImportedQueueChunks: async q => { calls.push("imported-cleanup:" + q.id); },
+    restoreFile: file => ({ ...file, restored: true }),
+    renderBatchPreview: async () => { calls.push("render"); },
+    $: selector => ({ textContent: "", hidden: true }),
+  };
+  vm.runInNewContext(app.slice(start, end) + String.fromCharCode(10) + "globalThis.restoreBatchQueue = restoreBatchQueue; globalThis.getBatchQueue = () => batchQueue;", context);
+  await context.restoreBatchQueue();
+  const restored = context.getBatchQueue();
+  assert.equal(restored.map(q => q.id).join(","), "ready,imported", "Seuls les éléments prêts ou déjà importés doivent réapparaître dans la file");
+  assert.equal(restored[0].video.restored, true, "Les métadonnées des fichiers prêts doivent être réhydratées");
+  assert.ok(calls.indexOf("chunks:preparing") < calls.indexOf("job:preparing"), "Les morceaux doivent être supprimés avant l'enregistrement interrompu");
+  assert.ok(calls.includes("chunks:retired") && calls.includes("job:retired"), "Les anciens travaux retirés doivent être nettoyés");
+  assert.ok(calls.includes("chunks:staged") && !calls.includes("job:staged"), "Si le nettoyage échoue, l'enregistrement staged doit rester pour retenter au prochain démarrage");
+  assert.ok(calls.includes("imported-cleanup:imported"), "Les morceaux d'un élément déjà importé doivent être nettoyés à la reprise");
+  assert.ok(calls.includes("render"), "La file récupérée doit être affichée");
+});
+
+await checkAsync("Validation atomique du remplacement de file : commit ou abandon complet", async () => {
+  const start = app.indexOf("async function commitPreparedBatch(");
+  const end = app.indexOf("\nasync function cleanupRetiredImportJobs(", start);
+  assert.ok(start >= 0 && end > start, "Fonction de validation atomique du lot introuvable");
+  const execute = async shouldAbort => {
+    const writes = [];
+    const context = {
+      Promise,
+      Error,
+      JOB_STORE: "importJobs",
+      db: {
+        transaction: (storeName, mode) => {
+          assert.equal(storeName, "importJobs", "La transaction doit cibler le magasin des travaux");
+          assert.equal(mode, "readwrite", "La validation doit être transactionnelle en écriture");
+          const tx = {
+            error: new Error("simulated transaction abort"),
+            objectStore: () => ({ put: value => writes.push({ ...value }) }),
+            oncomplete: null,
+            onerror: null,
+            onabort: null
+          };
+          queueMicrotask(() => {
+            if (shouldAbort) tx.onabort?.();
+            else tx.oncomplete?.();
+          });
+          return tx;
+        }
+      },
+      queueMicrotask
+    };
+    vm.runInNewContext(app.slice(start, end) + String.fromCharCode(10) + "globalThis.commitPreparedBatch = commitPreparedBatch;", context);
+    return { context, writes };
+  };
+  const successful = await execute(false);
+  const incoming = [{ id: "new-1", state: "staged" }, { id: "new-2", state: "staged" }];
+  const previous = [{ id: "old-1", state: "ready" }];
+  await successful.context.commitPreparedBatch(incoming, previous);
+  assert.equal(successful.writes.length, 3, "Le nouveau lot et l'ancienne file doivent être traités dans la même transaction");
+  assert.equal(successful.writes.filter(item => item.state === "ready").length, 2, "Tous les nouveaux travaux doivent passer à ready au commit");
+  assert.equal(successful.writes.filter(item => item.state === "retired").length, 1, "Les anciens travaux doivent être marqués retired au même commit");
+  assert.equal(incoming.every(item => item.state === "ready"), true, "L'état mémoire ne doit être actualisé qu'après commit réussi");
+  const failed = await execute(true);
+  const pending = [{ id: "new-failed", state: "staged" }];
+  await assert.rejects(() => failed.context.commitPreparedBatch(pending, [{ id: "old-keep", state: "ready" }]), /simulated transaction abort/, "Un abandon IndexedDB doit faire échouer le remplacement du lot");
+  assert.equal(pending[0].state, "staged", "Un lot non validé ne doit pas être marqué prêt en mémoire");
+});
+
+await checkAsync("Nettoyage des morceaux importés : déduplication et poursuite après erreur", async () => {
+  const start = app.indexOf("async function cleanupImportedQueueChunks(");
+  const end = app.indexOf("\nasync function restoreBatchQueue()", start);
+  assert.ok(start >= 0 && end > start, "Fonction de nettoyage des morceaux importés introuvable");
+  const calls = [];
+  const warnings = [];
+  const context = {
+    console: { warn: (...args) => warnings.push(args) },
+    deleteImportChunks: async (jobId, role) => {
+      calls.push(jobId + "|" + role);
+      if (role === "video") throw new Error("simulated cleanup failure");
+    }
+  };
+  vm.runInNewContext(app.slice(start, end) + String.fromCharCode(10) + "globalThis.cleanupImportedQueueChunks = cleanupImportedQueueChunks;", context);
+  const video = { chunked: true, jobId: "job-1", role: "video" };
+  const pdf = { chunked: true, jobId: "job-1", role: "pdf" };
+  const descriptor = { chunked: true, jobId: "job-1", role: "descriptor" };
+  const candidate = { chunked: true, jobId: "job-1", role: "pdf-candidate-0" };
+  await context.cleanupImportedQueueChunks({
+    video, pdf, descriptor,
+    pdfs: [pdf],
+    pdfCandidates: [{ meta: candidate }, { meta: candidate }]
+  }, [candidate]);
+  assert.equal(calls.length, 4, "Chaque rôle de morceaux doit être nettoyé une seule fois malgré les références répétées");
+  assert.equal(new Set(calls).size, 4, "Aucun rôle ne doit être nettoyé deux fois");
+  assert.ok(calls.includes("job-1|pdf") && calls.includes("job-1|descriptor") && calls.includes("job-1|pdf-candidate-0"), "Les PDF, descriptifs et candidats doivent tous être nettoyés");
+
+checkAsync("Association manuelle : ne pas confondre deux médias homonymes de même taille", async () => {
+  const start=app.indexOf("async function findNewMediaByContent(");
+  const end=app.indexOf("\nasync function handleSubmit(",start);
+  assert.ok(start>=0&&end>start,"Filtre des nouveaux médias par contenu introuvable");
+  const context={mediaIdentity:m=>String(m.name)+"|"+Number(m.blob?.size||m.size||0)+"|"+String(m.type||""),blobsHaveSameContent:async(a,b)=>(await a.text())===(await b.text()),Blob};
+  vm.runInNewContext(app.slice(start,end)+String.fromCharCode(10)+"globalThis.findNewMediaByContent=findNewMediaByContent;",context);
+  const current={name:"fiche.pdf",type:"application/pdf",blob:new Blob(["AAAA"])};
+  const sameNameDifferentBytes={name:"fiche.pdf",type:"application/pdf",blob:new Blob(["BBBB"])};
+  const exactDuplicate={name:"autre-nom.pdf",type:"application/pdf",blob:new Blob(["AAAA"])};
+  const result=await context.findNewMediaByContent({media:[current]},[sameNameDifferentBytes,exactDuplicate]);
+  assert.equal(result.length,1,"Un média homonyme différent doit être conservé, un contenu identique doit être écarté");
+  assert.equal(await result[0].blob.text(),"BBBB","Le fichier distinct de même nom et taille a été perdu");
+  assert.match(app,/await findNewMediaByContent\(similar\.item,record\.media\)/,"L'association depuis le formulaire doit comparer les octets réels");
+  assert.match(app,/await appendNewMediaByContent\(target,\[item\.media\]\)/,"La copie de médias entre fiches doit comparer les octets réels");
+  assert.match(app,/await findNewMediaByContent\(target,\[m\]\)/,"La prévisualisation de fusion doit conserver les médias homonymes différents");
+  assert.match(app,/const mediaAdded=await appendNewMediaByContent\(target,media\)/,"La fusion doit ajouter les médias après comparaison réelle de leur contenu");
+  assert.match(app,/await blobsHaveSameContent\(previous\.blob,m\.blob\)/,"Le contrôle qualité interne ne doit pas confondre deux médias homonymes différents");
+  assert.match(app,/await findNewMediaByContent\(target,\[media\]\)/,"La recherche de médias complémentaires doit comparer les octets réels");
+});
+  assert.match(app, /cleanupMetas:extraPdfMetas/, "Les métadonnées des PDF supplémentaires doivent être persistées atomiquement avec la fiche importée pour permettre le nettoyage après arrêt brutal");
+  assert.match(app, /\.\.\.\(q\.cleanupMetas\|\|\[\]\)/, "La reprise doit retrouver les morceaux des PDF supplémentaires après redémarrage");
+  assert.equal(warnings.length, 1, "Une erreur de nettoyage doit être journalisée sans interrompre les autres suppressions");
+});
+
+check("Échec d’import mémorisé pour reprise après redémarrage", () => {
+  assert.match(app, /queueItem\.lastError=errorMessage/, "Le détail d’un échec doit être mémorisé sur le travail local");
+  assert.match(app, /await saveJob\(queueItem\)/, "L’échec doit être persisté dans IndexedDB");
+  assert.match(app, /q\.lastError\|\|q\.pdfError\|\|status/, "Le motif de l’échec doit réapparaître dans la prévisualisation restaurée");
+  assert.match(app, /q\.lastError="";await commitImportedQueueItem/, "Une réussite doit effacer l’ancien message d’échec");
+});
+
+check("Prévisualisation ZIP lisible sur mobile", () => {
+  assert.match(css, /@media\s*\(max-width:\s*600px\)[\s\S]*?\.batch-preview\{[^}]*max-height:\s*65vh/, "La zone de prévisualisation doit être adaptée à la hauteur d'écran mobile");
+  assert.match(css, /\.batch-card-top\{[^}]*flex-wrap:\s*wrap/, "Les actions des cartes doivent pouvoir passer sur plusieurs lignes");
+  assert.match(css, /\.batch-edit-field input,\.batch-edit-field select,\.batch-edit-field textarea\{[^}]*min-height:\s*42px/, "Les champs tactiles doivent avoir une hauteur suffisante");
+  assert.match(html, /id="batchProgress"[^>]*class="batch-progress"/, "La zone de progression doit rester présente dans l'interface");
+  assert.match(html, /id="batchProgress"[^>]*role="status"[^>]*aria-live="polite"[^>]*aria-atomic="true"/, "La progression de l’import doit être annoncée aux technologies d’assistance");
 });
 
 if (process.exitCode) process.exit(process.exitCode);
