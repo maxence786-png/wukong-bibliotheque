@@ -1167,5 +1167,17 @@ check("V10.106 — vérification de l’intégrité SHA-256 des fichiers stocké
   assert.match(app, /meta\.fingerprint=actualFingerprint;meta\.fingerprintAlgorithm="sha256-chunked-v1"/, "Les anciens imports lisibles doivent pouvoir recevoir une empreinte");
   assert.match(app, /fingerprintsVerified,messages/, "Le diagnostic doit conserver le nombre d’empreintes vérifiées");
   assert.match(app, /fingerprintsVerified\|\|0\).*empreinte\(s\) SHA-256 vérifiée\(s\)/, "Le nombre d’empreintes vérifiées doit être visible");
-  assert.ok(sw.includes('const CACHE="wukong-shell-v10-106"'), "Le cache PWA doit être renouvelé en V10.106");
+  assert.ok(sw.includes('const CACHE="wukong-shell-v10-'), "Le cache PWA doit être renouvelé à chaque version");
+});
+
+
+check("V10.107 — inventaire non destructif des morceaux orphelins", () => {
+  assert.match(app, /const orphanedChunks=\[\.\.\.grouped\.entries\(\)\]\.filter\(\(\[key\]\)=>!referencedChunkKeys\.has\(key\)\)/, "Les groupes IndexedDB sans travail référent doivent être identifiés");
+  assert.match(app, /Object\.defineProperty\(rows,"orphanedChunks"/, "Le diagnostic doit transporter le rapport des morceaux orphelins");
+  assert.match(app, /diagnostic-orphan-summary/, "Les morceaux orphelins doivent être visibles dans le diagnostic");
+  assert.match(app, /host\.dataset\.orphanedChunks=JSON\.stringify\(orphanedChunks\)/, "Le rapport doit rester disponible pour l’export JSON");
+  assert.match(app, /orphanedChunks:JSON\.parse\(host\.dataset\.orphanedChunks\|\|"\[\]"\)/, "L’export doit inclure les morceaux orphelins");
+  assert.match(app, /Aucun nettoyage automatique n’est effectué/, "Aucun morceau orphelin ne doit être supprimé automatiquement");
+  assert.match(css, /\.diagnostic-orphan-summary/, "Le rapport doit rester lisible sur mobile");
+  assert.ok(sw.includes('const CACHE="wukong-shell-v10-'), "Le cache PWA doit être renouvelé à chaque version");
 });

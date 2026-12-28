@@ -1586,7 +1586,12 @@ async function summarizeImportChunks(){
 }
 async function collectImportDiagnostics(){
  const jobs=(await allJobs()).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
- const grouped=await summarizeImportChunks();
+ const grouped=await summarizeImportChunks(),referencedChunkKeys=new Set();
+ for(const job of jobs){
+  const metas=[job.video,job.pdf,job.descriptor,...(job.pdfs||[]),...(job.pdfCandidates||[]).map(item=>item.meta),...(job.cleanupMetas||[]),...(job.repairHistory||[]).flatMap(entry=>(entry.changes||[]).flatMap(change=>[change.oldMeta,change.newMeta]))];
+  for(const meta of metas)if(meta?.chunked)referencedChunkKeys.add(String(meta.jobId||job.id)+"|"+String(meta.role||""));
+ }
+ const orphanedChunks=[...grouped.entries()].filter(([key])=>!referencedChunkKeys.has(key)).map(([key,summary])=>({key,jobId:key.split("|")[0],role:key.split("|").slice(1).join("|"),chunks:summary.count,bytes:summary.bytes}));
  const describeMeta=(job,meta)=>{
   if(!meta?.chunked)return {name:meta?.name||"Fichier",role:meta?.role||"fichier",chunked:false,expected:0,actual:0,expectedBytes:Number(meta?.size||0),actualBytes:Number(meta?.size||0),integrity:"non découpé",hasFingerprint:!!meta?.fingerprint};
   const key=String(meta.jobId||job.id)+"|"+String(meta.role||"");
@@ -1595,22 +1600,25 @@ async function collectImportDiagnostics(){
   const valid=summary.count===expected&&!summary.invalidIndex&&summary.sizes.size===expected&&(expected===0||summary.minIndex===0&&summary.maxIndex===expected-1)&&summary.bytes===size&&Array.from(summary.sizes).every(([index,bytes])=>bytes===Math.min(1024*1024,size-index*1024*1024));
   return {name:meta.name||"Fichier",role:meta.role||"fichier",chunked:true,expected,actual:summary.count,expectedBytes:size,actualBytes:summary.bytes,integrity:valid?"intègre":"incomplet ou désordonné",hasFingerprint:!!meta.fingerprint};
  };
- return jobs.map(job=>{
+ const rows=jobs.map(job=>{
   const entries=[{meta:job.video,target:"video"},{meta:job.pdf,target:"pdf"},{meta:job.descriptor,target:"descriptor"},...(job.pdfs||[]).map((meta,index)=>({meta,target:"pdfs:"+index})),...(job.pdfCandidates||[]).map((item,index)=>({meta:item.meta,target:"pdfCandidates:"+index})),...(job.cleanupMetas||[]).map((meta,index)=>({meta,target:"cleanupMetas:"+index}))].filter(item=>item.meta);
   const unique=new Map();for(const entry of entries){const meta=entry.meta,key=meta.chunked?String(meta.jobId||job.id)+"|"+String(meta.role):String(meta.name)+"|"+String(meta.size);if(!unique.has(key)){const file=describeMeta(job,meta);file.target=entry.target;file.repairType=entry.target==="video"?"video":entry.target==="descriptor"?"descriptor":entry.target==="pdf"||entry.target.startsWith("pdfs:")||entry.target.startsWith("pdfCandidates:")?"pdf":null;unique.set(key,file);}}
   const files=[...unique.values()],bad=files.filter(file=>file.integrity!=="intègre"&&file.integrity!=="non découpé");
   const state=job.imported?"fiche déjà intégrée":job.state==="interrupted"?"préparation interrompue":job.geminiAnalysisStatus==="error"?"erreur Gemini":job.geminiAnalysisStatus==="pending"?"analyse Gemini en attente":job.geminiAnalysisStatus==="running"?"analyse à reprendre":job.geminiAnalysisStatus==="done"?"analyse Gemini terminée":job.state||"état non précisé";
   return {id:job.id,name:job.video?.name||job.pdf?.name||job.descriptor?.name||"Élément sans nom",state,gemini:job.geminiAnalysisStatus||"non lancée",lastError:job.lastError||job.pdfError||job.geminiAnalysisError||"",files,integrity:bad.length?"à vérifier":files.length?"contrôlé":"aucun média référencé",diagnosticLastCheck:job.diagnosticLastCheck||null,repairHistory:(job.repairHistory||[]).map(entry=>({id:entry.id,at:entry.at,kind:entry.kind,status:entry.status,files:(entry.changes||[]).map(change=>change.newMeta?.name||change.oldMeta?.name||"Fichier")})),createdAt:job.createdAt||null,imported:!!job.imported};
  });
+ Object.defineProperty(rows,"orphanedChunks",{value:orphanedChunks,enumerable:false});
+ return rows;
 }
 async function renderImportDiagnostics(){
  const host=$("#importDiagnostics");if(!host)return;
  host.innerHTML='<p>Vérification des fichiers temporaires…</p>';
  try{
-  const rows=await collectImportDiagnostics(),bad=rows.filter(row=>row.integrity==="à vérifier").length,interrupted=rows.filter(row=>row.state==="préparation interrompue").length,pending=rows.filter(row=>row.gemini==="pending"||row.gemini==="running").length;
+  const rows=await collectImportDiagnostics(),bad=rows.filter(row=>row.integrity==="à vérifier").length,interrupted=rows.filter(row=>row.state==="préparation interrompue").length,pending=rows.filter(row=>row.gemini==="pending"||row.gemini==="running").length,orphanedChunks=rows.orphanedChunks||[],orphanedBytes=orphanedChunks.reduce((sum,item)=>sum+item.bytes,0);
   const details=rows.map(row=>'<article class="import-diagnostic-item"><div><b>'+escapeHTML(row.name)+'</b><span class="batch-status '+(row.integrity==="à vérifier"?"is-warning":row.imported?"is-done":"")+'">'+escapeHTML(row.state)+'</span></div><p>'+escapeHTML(row.integrity)+' · '+row.files.length+' fichier(s) suivi(s) · Gemini : '+escapeHTML(row.gemini)+'</p>'+(row.files.length?'<ul>'+row.files.map(file=>'<li>'+escapeHTML(file.name)+' — '+escapeHTML(file.role)+' : '+escapeHTML(file.integrity)+(file.chunked?' ('+file.actual+'/'+file.expected+' morceaux · '+file.actualBytes+'/'+file.expectedBytes+' octets)':'')+' · '+(file.hasFingerprint?'empreinte SHA-256 disponible':'empreinte à établir lors d’une réparation')+'</li>').join("")+'</ul>':'')+(row.repairHistory?.length?'<div class="diagnostic-repair-history"><b>Historique des réparations</b><ul>'+row.repairHistory.map(entry=>'<li>'+new Date(entry.at||0).toLocaleString('fr-FR')+' · '+(entry.kind==="batch"?"réparation groupée":"réparation individuelle")+' · '+escapeHTML(entry.files.join(", "))+' · '+(entry.status==="rolled-back"?"annulée":"active")+'</li>').join("")+'</ul></div>':'')+(row.repairHistory?.some(entry=>entry.status==="active")&&!row.imported?'<button type="button" class="secondary-btn" data-diagnostic-rollback="'+escapeHTML(row.id)+'">Annuler la dernière réparation</button>':'')+(row.state==="préparation interrompue"&&!row.imported?'<button type="button" class="secondary-btn" data-diagnostic-resume="'+escapeHTML(row.id)+'">Vérifier et reprendre cet import</button>':'')+(row.files.filter(file=>!row.imported&&file.integrity!=="intègre"&&file.repairType).map(file=>'<label class="diagnostic-repair-source">Réassocier '+escapeHTML(file.repairType)+' · '+escapeHTML(file.name)+'<input type="file" accept="'+(file.repairType==="video"?"video/*":file.repairType==="pdf"?".pdf,application/pdf":"*/*")+'" data-diagnostic-repair="'+escapeHTML(row.id)+'" data-diagnostic-repair-role="'+escapeHTML(file.role)+'" data-diagnostic-repair-target="'+escapeHTML(file.target)+'"></label>').join(""))+(row.files.some(file=>!row.imported&&file.integrity!=="intègre"&&file.repairType)?'<label class="diagnostic-repair-source">Réparer plusieurs fichiers de cet import<input type="file" multiple accept="video/*,.pdf,application/pdf,.txt,.md,.json" data-diagnostic-repair-multiple="'+escapeHTML(row.id)+'"></label>':'')+(row.lastError?'<small>'+escapeHTML(row.lastError)+'</small>':'')+(row.diagnosticLastCheck?'<div class="diagnostic-last-check"><b>Dernier test : </b>'+new Date(row.diagnosticLastCheck.at||0).toLocaleString('fr-FR')+' · '+Number(row.diagnosticLastCheck.passed||0)+' lisible(s) · '+Number(row.diagnosticLastCheck.failed||0)+' problème(s) · '+Number(row.diagnosticLastCheck.fingerprintsVerified||0)+' empreinte(s) SHA-256 vérifiée(s)<ul>'+(row.diagnosticLastCheck.messages||[]).map(message=>'<li>'+escapeHTML(message)+'</li>').join('')+'</ul></div>':'')+(row.imported?'':'<div class="import-diagnostic-actions"><button type="button" class="secondary-btn" data-diagnostic-verify="'+escapeHTML(row.id)+'">Tester la lecture des fichiers</button>'+(row.gemini!=="done"&&row.files.some(file=>file.role==="pdf")?'<button type="button" class="secondary-btn" data-diagnostic-gemini="'+escapeHTML(row.id)+'">Réessayer Gemini pour ce PDF</button>':'')+'</div>')+'</article>').join("");
-  host.innerHTML='<div class="import-diagnostic-summary"><b>'+rows.length+' travail(aux) local(aux)</b><span>'+bad+' intégrité(s) à vérifier</span><span>'+interrupted+' préparation(s) interrompue(s)</span><span>'+pending+' analyse(s) Gemini à reprendre</span></div>'+(rows.length?details:'<p>Aucun travail temporaire enregistré.</p>');
-  host.dataset.diagnostics=JSON.stringify(rows);
+  const orphanDetails=orphanedChunks.length?'<div class="diagnostic-orphan-summary"><b>'+orphanedChunks.length+' groupe(s) de morceaux sans travail référent · '+(orphanedBytes/1048576).toFixed(1)+' Mo</b><ul>'+orphanedChunks.map(item=>'<li>Travail '+escapeHTML(item.jobId)+' · '+escapeHTML(item.role)+' · '+item.chunks+' morceau(x) · '+item.bytes+' octets</li>').join("")+'</ul><small>Ces données sont uniquement signalées. Aucun nettoyage automatique n’est effectué.</small></div>':'';
+  host.innerHTML='<div class="import-diagnostic-summary"><b>'+rows.length+' travail(aux) local(aux)</b><span>'+bad+' intégrité(s) à vérifier</span><span>'+interrupted+' préparation(s) interrompue(s)</span><span>'+pending+' analyse(s) Gemini à reprendre</span><span>'+orphanedChunks.length+' groupe(s) de morceaux orphelins</span></div>'+orphanDetails+(rows.length?details:'<p>Aucun travail temporaire enregistré.</p>');
+  host.dataset.diagnostics=JSON.stringify(rows);host.dataset.orphanedChunks=JSON.stringify(orphanedChunks);
  }catch(error){host.innerHTML='<p class="diagnostic-error">Diagnostic impossible : '+escapeHTML(error.message||String(error))+'</p>';}
 }
 
@@ -1846,7 +1854,7 @@ async function retryImportDiagnosticGemini(jobId){
 }
 function exportImportDiagnostics(){
  const host=$("#importDiagnostics"),rows=host?.dataset.diagnostics;if(!rows){toast("Actualise d’abord le diagnostic.");return;}
- const blob=new Blob([JSON.stringify({application:"Wukong",generatedAt:new Date().toISOString(),diagnostics:JSON.parse(rows)},null,2)],{type:"application/json"});
+ const blob=new Blob([JSON.stringify({application:"Wukong",generatedAt:new Date().toISOString(),diagnostics:JSON.parse(rows),orphanedChunks:JSON.parse(host.dataset.orphanedChunks||"[]")},null,2)],{type:"application/json"});
  downloadBlob(blob,"wukong-diagnostic-imports-"+new Date().toISOString().slice(0,10)+".json");
 }
 async function restoreBatchQueue(){
