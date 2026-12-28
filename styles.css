@@ -490,3 +490,6 @@
 .import-diagnostic-item .import-diagnostic-actions{margin-top:12px}
 .import-diagnostic-item .import-diagnostic-actions button{min-height:40px}
 @media(max-width:600px){.import-diagnostic-item .import-diagnostic-actions{display:grid;grid-template-columns:1fr}.import-diagnostic-item .import-diagnostic-actions button{width:100%}}
+
+/* V10.97 — diagnostic des morceaux en parcours IndexedDB */
+.import-diagnostic-summary{overflow-wrap:anywhere}
