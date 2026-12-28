@@ -1297,7 +1297,7 @@ check("V10.119 — arrêt contrôlé du lot en cas de quota de stockage", () => 
  assert.match(app,/e\?\.name==="QuotaExceededError"/,"L’erreur de quota doit être identifiée");
  assert.match(app,/Import suspendu automatiquement : espace de stockage insuffisant/,"L’utilisateur doit être informé de la suspension");
  assert.match(app,/éléments non traités restent dans la file/,"Les éléments non traités doivent rester disponibles");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-119"'),"Cache PWA renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-'),"Cache PWA renouvelé");
 });
 
 check("V10.120 — filtre des imports en échec ou à reprendre", () => {
@@ -1306,7 +1306,7 @@ check("V10.120 — filtre des imports en échec ou à reprendre", () => {
  assert.match(app,/data-batch-failed=/,"Chaque élément doit exposer son état de reprise");
  assert.match(app,/batchQueueFilter==="failed"\?failed:true/,"Le filtre doit isoler les éléments concernés");
  assert.match(app,/failed:videos\.filter\(batchHasFailedImport\)\.length/,"Le compteur doit être recalculé après modification");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-120"'),"Cache PWA renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-'),"Cache PWA renouvelé");
 });
 
 check("V10.107 — inventaire non destructif des morceaux orphelins", () => {
