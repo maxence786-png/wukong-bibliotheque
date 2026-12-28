@@ -1225,84 +1225,130 @@ async function renderBatchPreview(){
 }
 async function deleteJobsAtomically(ids){if(!ids.length)return;await new Promise((resolve,reject)=>{let settled=false;const transaction=db.transaction(JOB_STORE,"readwrite"),fail=error=>{if(settled)return;settled=true;reject(error||new Error("Remplacement de la file impossible."));};const store=transaction.objectStore(JOB_STORE);for(const id of ids)store.delete(id);transaction.oncomplete=()=>{if(settled)return;settled=true;resolve();};transaction.onerror=()=>fail(transaction.error);transaction.onabort=()=>fail(transaction.error||new Error("Remplacement de la file annulé."));});}
 
-async function expandZipArchives(selectedFiles,globalCategory){
- const files=[...selectedFiles];
- const archives=files.filter(f=>/\.zip$/i.test(f.name||"")||/application\/(?:zip|x-zip-compressed)/i.test(f.type||""));
- if(!archives.length)return files;
- if(!window.JSZip)throw new Error("Le lecteur ZIP n’est pas chargé. Connecte-toi une première fois à Internet, recharge l’application, puis réessaie.");
- const expanded=files.filter(f=>!archives.includes(f));
- const isAndroid=/Android/i.test(navigator.userAgent||"");
- const deviceMemory=Number(navigator.deviceMemory||0);
- const MAX_ENTRIES=1200,MAX_SINGLE=300*1024*1024,MAX_RATIO=1500;
- // JSZip conserve les fichiers extraits avant leur enregistrement : budget prudent sur mobile.
- const MAX_TOTAL=isAndroid?(deviceMemory>0&&deviceMemory<=4?350:deviceMemory>4?550:400)*1024*1024:1200*1024*1024;
- const MAX_ARCHIVE_INPUT=isAndroid?500*1024*1024:900*1024*1024;
- const archiveInputTotal=archives.reduce((sum,file)=>sum+Number(file.size||0),0);
- if(archiveInputTotal>MAX_ARCHIVE_INPUT)throw new Error("Les ZIP sélectionnés pèsent "+(archiveInputTotal/1048576).toFixed(0)+" Mo. Pour protéger la mémoire du téléphone, répartis-les en plusieurs lots (limite actuelle : "+(MAX_ARCHIVE_INPUT/1048576).toFixed(0)+" Mo par préparation).");
- let totalExpanded=0,actualExpanded=0,totalEntries=0;
- for(let a=0;a<archives.length;a++){
-  const archive=archives[a];
-  $("#batchProgress").textContent="Ouverture de l’archive "+(a+1)+"/"+archives.length+" : "+archive.name;
-  const zip=await JSZip.loadAsync(archive,{checkCRC32:false});
-  const entries=Object.values(zip.files).filter(entry=>!entry.dir&&!entry.name.startsWith("__MACOSX/")&&!entry.name.split("/").some(part=>part.startsWith("._")));
-  totalEntries+=entries.length;
-  if(totalEntries>MAX_ENTRIES)throw new Error("Archive trop volumineuse en nombre de fichiers (limite : "+MAX_ENTRIES+").");
-  for(let i=0;i<entries.length;i++){
-   const entry=entries[i],path=String(entry.name||"").replace(/\\/g,"/");
-   if(path.startsWith("/")||path.split("/").some(part=>part===".."||part==="."))throw new Error("Chemin de fichier dangereux détecté dans "+archive.name+" : "+path);
-   if(!/\.(mp4|mov|m4v|webm|avi|mkv|3gp|pdf|txt|md|json|csv|srt|vtt)$/i.test(path))continue;
-   const size=Number(entry._data?.uncompressedSize||0),compressed=Number(entry._data?.compressedSize||0);
-   if(size>MAX_SINGLE)throw new Error("Fichier extrait trop volumineux ("+(size/1048576).toFixed(0)+" Mo) : "+path);
-   if(compressed>0&&size/compressed>MAX_RATIO)throw new Error("Taux de compression anormalement élevé : "+path+". Archive refusée par sécurité.");
-   totalExpanded+=size;
-   if(totalExpanded>MAX_TOTAL)throw new Error("Taille totale décompressée supérieure à la limite prudente de "+(MAX_TOTAL/1048576).toFixed(0)+" Mo pour cet appareil. Répartis les fichiers en plusieurs lots.");
-   $("#batchProgress").textContent="Décompression locale · "+archive.name+" · "+(i+1)+"/"+entries.length+" fichiers";
-   const blob=await entry.async("blob");
-   if(!blob.size)continue;
-   if(blob.size>MAX_SINGLE)throw new Error("Fichier extrait trop volumineux après décompression : "+path);actualExpanded+=blob.size;if(actualExpanded>MAX_TOTAL)throw new Error("Taille réellement extraite supérieure à la limite prudente de "+(MAX_TOTAL/1048576).toFixed(0)+" Mo pour cet appareil. Répartis les fichiers en plusieurs lots.");
-   const ext=path.split(".").pop().toLowerCase();const videoMimes={mp4:"video/mp4",mov:"video/quicktime",m4v:"video/x-m4v",webm:"video/webm",avi:"video/x-msvideo",mkv:"video/x-matroska","3gp":"video/3gpp"};
-   const mime=ext==="pdf"?"application/pdf":videoMimes[ext]||blob.type||"text/plain";
-   const file=new File([blob],path.split("/").pop(),{type:mime,lastModified:archive.lastModified||Date.now()});
-   Object.defineProperty(file,"webkitRelativePath",{value:archive.name+"/"+path,configurable:true});
-   file.wukongArchiveName=archive.name;
-   file.wukongGlobalCategory=globalCategory||"";
-   expanded.push(file);
-  }
- }
- if(!expanded.length)throw new Error("Aucun PDF, vidéo ou descriptif exploitable n’a été trouvé dans les ZIP.");
- return expanded;
+function batchZipMime(path){
+ const ext=String(path).split(".").pop().toLowerCase();
+ const videoMimes={mp4:"video/mp4",mov:"video/quicktime",m4v:"video/x-m4v",webm:"video/webm",avi:"video/x-msvideo",mkv:"video/x-matroska","3gp":"video/3gpp"};
+ return ext==="pdf"?"application/pdf":videoMimes[ext]||(/^(txt|md|json|csv|srt|vtt)$/.test(ext)?"text/plain":"application/octet-stream");
 }
-
-async function prepareBatch(){
- const selected=[...($("#batchFiles").files||[]),...($("#batchFolder").files||[]),...($("#batchZipFiles").files||[])];const globalCategory=$("#batchGlobalCategory")?.value||"";const hasZip=selected.some(file=>/\.zip$/i.test(file.name||"")||/application\/(?:zip|x-zip-compressed)/i.test(file.type||""));if(hasZip&&!globalCategory){toast("Choisis une catégorie globale avant de préparer les ZIP.");return;}let files;try{files=await expandZipArchives(selected,globalCategory);}catch(error){console.error("Décompression ZIP impossible",error);$("#batchProgress").textContent="Décompression interrompue : "+(error.message||"erreur inconnue")+". La file existante est conservée.";toast("ZIP non préparé : "+(error.message||"erreur de lecture"));return;}const unique=[...new Map(files.map(file=>[(file.webkitRelativePath||file.name)+"|"+file.size+"|"+file.lastModified,file])).values()];
- const videos=unique.filter(file=>file.type.startsWith("video/")||/\.(mp4|mov|m4v|webm|avi|mkv|3gp)$/i.test(file.name)),pdfs=unique.filter(file=>file.type==="application/pdf"||/\.pdf$/i.test(file.name)),texts=unique.filter(file=>/\.(txt|md|json|csv|srt|vtt)$/i.test(file.name));
- if(!videos.length&&!pdfs.length){toast("Aucune vidéo ni aucun PDF trouvé dans la sélection");return;}
- const previous=await allJobs();
- if(previous.length&&!confirm("Une ancienne file d’import contient "+previous.length+" élément(s). La remplacer ? Elle restera intacte si la préparation est annulée ou échoue."))return;
- for(const pdf of pdfs){const validation=await validatePdfFile(pdf);if(!validation.ok){toast("PDF refusé (« "+pdf.name+" ») : "+validation.reason+". Aucune file existante n’a été modifiée.");return;}}
- const total=unique.reduce((n,f)=>n+f.size,0);let estimate=null,free=null,quotaKnown=false;try{estimate=navigator.storage?.estimate?await navigator.storage.estimate():null;free=estimate?.quota?estimate.quota-(estimate.usage||0):null;quotaKnown=free!==null;}catch(error){console.warn("Estimation du stockage indisponible ; préparation maintenue avec avertissement.",error);}if(!quotaKnown&&total>500*1024*1024&&!confirm("Le navigateur ne permet pas de vérifier l’espace disponible et ce lot dépasse 500 Mo. Continuer à tes risques ? L’ancienne file restera conservée si la préparation échoue.")){toast("Préparation annulée : espace libre non vérifiable.");return;}
- if(free!==null&&total>free*0.85){toast("Espace disponible insuffisant pour préparer ce lot. L’ancienne file est conservée.");return;}
- if(!confirm("Préparer "+videos.length+" vidéo(s), "+pdfs.length+" PDF et "+texts.length+" descriptif(s) ?\nTaille totale : "+(total/1073741824).toFixed(2)+" Go. Les fichiers seront copiés dans la file locale. L’ancienne file ne sera remplacée qu’une fois le nouveau lot entièrement préparé."))return;
- $("#prepareBatchBtn").disabled=true;
- const createdIds=[];let oldQueueReplaced=false;batchQueue=[];let pairs=0,ambiguous=0,unmatched=0,pdfRead=0,pdfErrors=0;
+async function expandZipArchives(selectedFiles,globalCategory){
+ const files=[...selectedFiles],archives=files.filter(f=>/\.zip$/i.test(f.name||"")||/application\/(?:zip|x-zip-compressed)/i.test(f.type||""));
+ const readers=[],sources=files.filter(f=>!archives.includes(f)).map(file=>({name:file.name,type:file.type||"application/octet-stream",size:file.size,lastModified:file.lastModified||Date.now(),webkitRelativePath:file.webkitRelativePath||file.name,load:async()=>file}));
+ if(!archives.length)return{files:sources,close:async()=>{}};
+ const zipApi=window.WukongZip;
+ if(!zipApi?.ZipReader||!zipApi?.BlobReader||!zipApi?.BlobWriter)throw new Error("Le lecteur ZIP sécurisé n’est pas encore chargé. Vérifie la connexion puis recharge l’application.");
+ const isAndroid=/Android/i.test(navigator.userAgent||"");
+ const MAX_ENTRIES=1200,MAX_SINGLE=300*1024*1024,MAX_RATIO=1500;
+ const MAX_TOTAL=(isAndroid?2:5)*1024*1024*1024,MAX_ARCHIVE_INPUT=isAndroid?500*1024*1024:900*1024*1024;
+ const archiveInputTotal=archives.reduce((sum,file)=>sum+Number(file.size||0),0);
+ if(archiveInputTotal>MAX_ARCHIVE_INPUT)throw new Error("Les ZIP sélectionnés pèsent "+(archiveInputTotal/1048576).toFixed(0)+" Mo. Pour protéger le téléphone, répartis-les en plusieurs lots (limite actuelle : "+(MAX_ARCHIVE_INPUT/1048576).toFixed(0)+" Mo par préparation).");
+ let totalExpanded=0,totalEntries=0;
  try{
-  if(!videos.length){
-   const newJobs=pdfs.map(pdf=>({id:crypto.randomUUID(),kind:"orphan-pdf",video:null,pdf,descriptor:null,imported:false,createdAt:Date.now()}));
-   for(const q of newJobs){await saveJob(q);createdIds.push(q.id);batchQueue.push(q);}
+  for(let a=0;a<archives.length;a++){
+   const archive=archives[a];
+   $("#batchProgress").textContent="Lecture de l’index ZIP "+(a+1)+"/"+archives.length+" : "+archive.name;
+   const reader=new zipApi.ZipReader(new zipApi.BlobReader(archive),{strictness:"balanced"});
+   readers.push(reader);
+   const entries=await reader.getEntries();
+   if(reader.warnings?.length)console.warn("Avertissements ZIP",archive.name,reader.warnings);
+   totalEntries+=entries.length;
+   if(totalEntries>MAX_ENTRIES)throw new Error("Archive trop volumineuse en nombre de fichiers (limite : "+MAX_ENTRIES+").");
+   for(let i=0;i<entries.length;i++){
+    const entry=entries[i],path=String(entry.filename||"").replace(/\\/g,"/");
+    if(entry.directory||path.startsWith("__MACOSX/")||path.split("/").some(part=>part.startsWith("._")))continue;
+    if(path.startsWith("/")||/^[a-z]:/i.test(path)||path.split("/").some(part=>part===".."||part==="."))throw new Error("Chemin de fichier dangereux détecté dans "+archive.name+" : "+path);
+    if(!/\.(mp4|mov|m4v|webm|avi|mkv|3gp|pdf|txt|md|json|csv|srt|vtt)$/i.test(path))continue;
+    const size=Number(entry.uncompressedSize||0),compressed=Number(entry.compressedSize||0);
+    if(!Number.isFinite(size)||size<0||size>MAX_SINGLE)throw new Error("Fichier extrait trop volumineux ou taille invalide : "+path);
+    if(compressed>0&&size/compressed>MAX_RATIO)throw new Error("Taux de compression anormalement élevé : "+path+". Archive refusée par sécurité.");
+    totalExpanded+=size;
+    if(totalExpanded>MAX_TOTAL)throw new Error("Taille totale décompressée supérieure à la limite de "+(MAX_TOTAL/1073741824).toFixed(0)+" Go pour cet appareil. Prépare plusieurs lots.");
+    const name=path.split("/").pop(),type=batchZipMime(path),relativePath=archive.name+"/"+path;
+    sources.push({name,type,size,lastModified:archive.lastModified||Date.now(),webkitRelativePath:relativePath,wukongArchiveName:archive.name,wukongGlobalCategory:globalCategory||"",load:async()=>{
+     $("#batchProgress").textContent="Extraction sécurisée · "+name;
+     const blob=await entry.getData(new zipApi.BlobWriter(type));
+     if(!(blob instanceof Blob)||blob.size!==size)throw new Error("Extraction incomplète ou taille incorrecte pour "+path+". Le fichier n’a pas été ajouté à la file.");
+     return new File([blob],name,{type,lastModified:archive.lastModified||Date.now()});
+    }});
+    $("#batchProgress").textContent="Indexation ZIP · "+archive.name+" · "+(i+1)+"/"+entries.length+" fichiers";
+   }
+  }
+  if(!sources.length)throw new Error("Aucun PDF, vidéo ou descriptif exploitable n’a été trouvé dans les ZIP.");
+  return{files:sources,close:async()=>{for(const reader of readers){try{await reader.close();}catch(error){console.warn("Fermeture du lecteur ZIP impossible",error);}}}};
+ }catch(error){for(const reader of readers){try{await reader.close();}catch(closeError){}}throw error;}
+}
+async function prepareBatch(){
+ const selected=[...($("#batchFiles").files||[]),...($("#batchFolder").files||[]),...($("#batchZipFiles").files||[])],globalCategory=$("#batchGlobalCategory")?.value||"";
+ const hasZip=selected.some(file=>/\.zip$/i.test(file.name||"")||/application\/(?:zip|x-zip-compressed)/i.test(file.type||""));
+ if(hasZip&&!globalCategory){toast("Choisis une catégorie globale avant de préparer les ZIP.");return;}
+ let sourceSet=null;
+ try{sourceSet=await expandZipArchives(selected,globalCategory);}
+ catch(error){console.error("Lecture ZIP impossible",error);$("#batchProgress").textContent="Préparation interrompue : "+(error.message||"erreur inconnue")+". La file existante est conservée.";toast("ZIP non préparé : "+(error.message||"erreur de lecture"));return;}
+ try{
+  const unique=[...new Map(sourceSet.files.map(file=>[(file.webkitRelativePath||file.name)+"|"+file.size+"|"+file.lastModified,file])).values()];
+  const videos=unique.filter(file=>String(file.type||"").startsWith("video/")||/\.(mp4|mov|m4v|webm|avi|mkv|3gp)$/i.test(file.name));
+  const pdfs=unique.filter(file=>file.type==="application/pdf"||/\.pdf$/i.test(file.name));
+  const texts=unique.filter(file=>/\.(txt|md|json|csv|srt|vtt)$/i.test(file.name));
+  if(!videos.length&&!pdfs.length){toast("Aucune vidéo ni aucun PDF trouvé dans la sélection");return;}
+  const previous=await allJobs();
+  if(previous.length&&!confirm("Une ancienne file d’import contient "+previous.length+" élément(s). La remplacer ? Elle restera intacte si la préparation est annulée ou échoue."))return;
+  const total=unique.reduce((n,f)=>n+Number(f.size||0),0);
+  let estimate=null,free=null,quotaKnown=false;
+  try{estimate=navigator.storage?.estimate?await navigator.storage.estimate():null;free=estimate?.quota?estimate.quota-(estimate.usage||0):null;quotaKnown=free!==null;}catch(error){console.warn("Estimation du stockage indisponible ; préparation maintenue avec avertissement.",error);}
+  if(!quotaKnown&&total>500*1024*1024&&!confirm("Le navigateur ne permet pas de vérifier l’espace disponible et ce lot dépasse 500 Mo. Continuer à tes risques ? L’ancienne file restera conservée si la préparation échoue.")){toast("Préparation annulée : espace libre non vérifiable.");return;}
+  if(free!==null&&total>free*0.85){toast("Espace disponible insuffisant pour préparer ce lot. L’ancienne file est conservée.");return;}
+  if(!confirm("Préparer "+videos.length+" vidéo(s), "+pdfs.length+" PDF et "+texts.length+" descriptif(s) ?\nTaille totale : "+(total/1073741824).toFixed(2)+" Go. Les éléments seront extraits un par un et enregistrés dans la file locale. L’ancienne file ne sera remplacée qu’une fois le nouveau lot entièrement préparé."))return;
+  $("#prepareBatchBtn").disabled=true;
+  const createdIds=[];let oldQueueReplaced=false;
+  batchQueue=[];let pairs=0,ambiguous=0,unmatched=0,pdfRead=0,pdfErrors=0;
+  try{
+   if(!videos.length){
+    for(let i=0;i<pdfs.length;i++){
+     const pdf=await pdfs[i].load(),validation=await validatePdfFile(pdf);
+     if(!validation.ok)throw new Error("PDF refusé (« "+pdf.name+" ») : "+validation.reason);
+     const q={id:crypto.randomUUID(),kind:"orphan-pdf",video:null,pdf,descriptor:null,imported:false,createdAt:Date.now()};
+     await saveJob(q);createdIds.push(q.id);batchQueue.push(q);
+     $("#batchProgress").textContent="PDF isolé sauvegardé · "+(i+1)+"/"+pdfs.length;
+    }
+    await deleteJobsAtomically(previous.map(old=>old.id));oldQueueReplaced=true;
+    await renderBatchPreview();$("#batchProgress").textContent=batchQueue.length+" PDF isolé(s) ajoutés à la file. Choisis une fiche existante pour rattacher chaque document.";
+    $("#resumeBatchBtn").hidden=false;$("#clearBatchBtn").hidden=false;return;
+   }
+   const usedPdfs=new Set();
+   for(let i=0;i<videos.length;i++){
+    const videoSource=videos[i],pm=matchingFile(videoSource,pdfs),tm=matchingFile(videoSource,texts);
+    const pdfSource=pm.file,descriptorSource=tm.file;
+    if(pdfSource||descriptorSource)pairs++;
+    if(pm.ambiguous||tm.ambiguous)ambiguous++;
+    if(!pdfSource&&!descriptorSource)unmatched++;
+    const video=await videoSource.load(),pdf=pdfSource&&!pm.ambiguous?await pdfSource.load():null,descriptor=descriptorSource&&!tm.ambiguous?await descriptorSource.load():null;
+    if(pdfSource&&!pm.ambiguous){const validation=await validatePdfFile(pdf);if(!validation.ok)throw new Error("PDF refusé (« "+pdf.name+" ») : "+validation.reason);usedPdfs.add(pdfSource);}
+    let raw="",pdfText="",pdfError="";
+    if(descriptor){raw=await descriptor.text();if(/\.json$/i.test(descriptor.name)){try{const obj=JSON.parse(raw);raw=typeof obj==="string"?obj:Object.entries(obj).map(([k,v])=>k+": "+(typeof v==="string"?v:JSON.stringify(v))).join("\n");}catch(e){}}}
+    if(pdf){try{$("#batchProgress").textContent="Lecture PDF "+(i+1)+"/"+videos.length+" : "+pdf.name;pdfText=await extractPdfText(pdf,(page,totalPages)=>{$("#batchProgress").textContent="Lecture PDF "+(i+1)+"/"+videos.length+" · page "+page+"/"+totalPages+" : "+pdf.name;});pdfRead++;if(!pdfText.trim())pdfError="Aucun texte sélectionnable dans ce PDF (document probablement scanné).";}catch(e){pdfError=e.message;pdfErrors++;}}
+    const parsed=parseBatchText([pdfText,raw].filter(Boolean).join("\n\n"),video.name);parsed.text="";
+    const inheritedCategory=videoSource.wukongGlobalCategory||globalCategory||"";if(inheritedCategory)parsed.category=inheritedCategory;
+    const q={id:crypto.randomUUID(),video,pdf,descriptor,pdfText,descriptorText:raw,pdfError,pdfAmbiguous:!!pm.ambiguous,textAmbiguous:!!tm.ambiguous,pdfMatchMethod:pm.method||"",textMatchMethod:tm.method||"",pdfMatchScore:pm.score||0,textMatchScore:tm.score||0,pdfNeedsConfirmation:!!pm.needsConfirmation,textNeedsConfirmation:!!tm.needsConfirmation,parsed,globalCategory:inheritedCategory,archiveName:videoSource.wukongArchiveName||"",aiResult:null,sourceUrl:"",imported:false,createdAt:Date.now()};
+    await saveJob(q);createdIds.push(q.id);batchQueue.push(q);
+    $("#batchProgress").textContent="Fiche préparée et sauvegardée · "+(i+1)+"/"+videos.length;
+   }
+   const orphanPdfs=pdfs.filter(file=>!usedPdfs.has(file));
+   for(let i=0;i<orphanPdfs.length;i++){
+    const pdf=await orphanPdfs[i].load(),validation=await validatePdfFile(pdf);
+    if(!validation.ok)throw new Error("PDF refusé (« "+pdf.name+" ») : "+validation.reason);
+    const orphan={id:crypto.randomUUID(),kind:"orphan-pdf",video:null,pdf,descriptor:null,imported:false,createdAt:Date.now()};
+    await saveJob(orphan);createdIds.push(orphan.id);batchQueue.push(orphan);
+    $("#batchProgress").textContent="PDF sans vidéo sauvegardé · "+(i+1)+"/"+orphanPdfs.length;
+   }
    await deleteJobsAtomically(previous.map(old=>old.id));oldQueueReplaced=true;
-   await renderBatchPreview();$("#batchProgress").textContent=newJobs.length+" PDF isolé(s) ajoutés à la file. Choisis une fiche existante pour rattacher chaque document.";$("#resumeBatchBtn").hidden=false;$("#clearBatchBtn").hidden=false;return;
-  }
-  for(let i=0;i<videos.length;i++){const video=videos[i],pm=matchingFile(video,pdfs),tm=matchingFile(video,texts),pdf=pm.file,descriptor=tm.file;if(pdf||descriptor)pairs++;if(pm.ambiguous||tm.ambiguous)ambiguous++;if(!pdf&&!descriptor)unmatched++;let raw="",pdfText="",pdfError="";
-   if(descriptor){raw=await descriptor.text();if(/\.json$/i.test(descriptor.name)){try{const obj=JSON.parse(raw);raw=typeof obj==="string"?obj:Object.entries(obj).map(([k,v])=>k+": "+(typeof v==="string"?v:JSON.stringify(v))).join("\n");}catch(e){}}}
-   if(pdf&&!pm.ambiguous){try{$("#batchProgress").textContent="Lecture PDF "+(i+1)+"/"+videos.length+" : "+pdf.name;pdfText=await extractPdfText(pdf,(page,totalPages)=>{$("#batchProgress").textContent="Lecture PDF "+(i+1)+"/"+videos.length+" · page "+page+"/"+totalPages+" : "+pdf.name;});pdfRead++;if(!pdfText.trim())pdfError="Aucun texte sélectionnable dans ce PDF (document probablement scanné).";}catch(e){pdfError=e.message;pdfErrors++;}}
-   const parsed=parseBatchText([pdfText,raw].filter(Boolean).join("\n\n"),video.name);parsed.text="";const inheritedCategory=video.wukongGlobalCategory||globalCategory||"";if(inheritedCategory)parsed.category=inheritedCategory;const q={id:crypto.randomUUID(),video,pdf,descriptor,pdfText,descriptorText:raw,pdfError,pdfAmbiguous:!!pm.ambiguous,textAmbiguous:!!tm.ambiguous,pdfMatchMethod:pm.method||"",textMatchMethod:tm.method||"",pdfMatchScore:pm.score||0,textMatchScore:tm.score||0,pdfNeedsConfirmation:!!pm.needsConfirmation,textNeedsConfirmation:!!tm.needsConfirmation,parsed,globalCategory:inheritedCategory,archiveName:video.wukongArchiveName||"",aiResult:null,sourceUrl:"",imported:false,createdAt:Date.now()};
-   await saveJob(q);createdIds.push(q.id);batchQueue.push(q);$("#batchProgress").textContent="File de préparation sauvegardée : "+(i+1)+"/"+videos.length;
-  }
-  const usedPdfs=new Set(batchQueue.map(q=>q.pdf).filter(Boolean)),orphanPdfs=pdfs.filter(file=>!usedPdfs.has(file));for(const pdf of orphanPdfs){const orphan={id:crypto.randomUUID(),kind:"orphan-pdf",video:null,pdf,descriptor:null,imported:false,createdAt:Date.now()};await saveJob(orphan);createdIds.push(orphan.id);batchQueue.push(orphan);}
-  await deleteJobsAtomically(previous.map(old=>old.id));oldQueueReplaced=true;
-  await renderBatchPreview();$("#batchProgress").textContent=videos.length+" vidéo(s) préparée(s) · "+pdfRead+" PDF lu(s) · "+pdfErrors+" erreur(s) PDF · "+pairs+" paire(s) · "+ambiguous+" association(s) ambiguë(s) · "+unmatched+" vidéo(s) sans document · "+orphanPdfs.length+" PDF sans vidéo correspondante"+(orphanPdfs.length?" : "+orphanPdfs.map(f=>f.name).join(", "):"")+". Nouveau lot enregistré ; ancienne file remplacée.";
- }catch(e){console.error(e);if(!oldQueueReplaced){for(const id of createdIds){try{await deleteJob(id);}catch(cleanupError){console.warn("Nettoyage de la file temporaire impossible",cleanupError);}}}batchQueue=[];await restoreBatchQueue();$("#batchProgress").textContent="Préparation interrompue : "+e.message+(oldQueueReplaced?". Le nouveau lot reste enregistré dans la file.":". L’ancienne file a été conservée ; relance après correction.");
- }finally{$("#prepareBatchBtn").disabled=false;}
+   await renderBatchPreview();
+   $("#batchProgress").textContent=videos.length+" vidéo(s) préparée(s) · "+pdfRead+" PDF lu(s) · "+pdfErrors+" erreur(s) PDF · "+pairs+" paire(s) · "+ambiguous+" association(s) ambiguë(s) · "+unmatched+" vidéo(s) sans document · "+orphanPdfs.length+" PDF sans vidéo correspondante"+(orphanPdfs.length?" : "+orphanPdfs.map(f=>f.name).join(", "):"")+". Nouveau lot enregistré ; ancienne file remplacée.";
+  }catch(error){
+   console.error(error);
+   if(!oldQueueReplaced){for(const id of createdIds){try{await deleteJob(id);}catch(cleanupError){console.warn("Nettoyage de la file temporaire impossible",cleanupError);}}}
+   batchQueue=[];await restoreBatchQueue();
+   $("#batchProgress").textContent="Préparation interrompue : "+(error.message||"erreur inconnue")+(oldQueueReplaced?". Le nouveau lot reste enregistré dans la file.":". L’ancienne file a été conservée ; relance après correction.");
+  }finally{$("#prepareBatchBtn").disabled=false;}
+ }finally{try{await sourceSet.close();}catch(error){console.warn("Fermeture des archives ZIP impossible",error);}}
 }
 async function restoreBatchQueue(){
  const jobs=(await allJobs()).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
