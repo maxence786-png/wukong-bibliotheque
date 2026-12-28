@@ -1370,7 +1370,8 @@ async function prepareBatch(){
  try{sourceSet=await expandZipArchives(selected,globalCategory);}
  catch(error){console.error("Lecture ZIP impossible",error);$("#batchProgress").textContent="Préparation interrompue : "+(error.message||"erreur inconnue")+". La file existante est conservée.";toast("ZIP non préparé : "+(error.message||"erreur de lecture"));return;}
  try{
-  const unique=[...new Map(sourceSet.files.map(file=>[(file.webkitRelativePath||file.name)+"|"+file.size+"|"+file.lastModified,file])).values()];
+  // Ne jamais fusionner deux sources sur leur seul chemin, nom, taille ou horodatage : deux ZIP distincts peuvent contenir des fichiers différents avec les mêmes métadonnées.
+  const unique=sourceSet.files;
   const videos=unique.filter(file=>String(file.type||"").startsWith("video/")||/\.(mp4|mov|m4v|webm|avi|mkv|3gp)$/i.test(file.name));
   const pdfs=unique.filter(file=>file.type==="application/pdf"||/\.pdf$/i.test(file.name));
   const texts=unique.filter(file=>/\.(txt|md|json|csv|srt|vtt)$/i.test(file.name));
