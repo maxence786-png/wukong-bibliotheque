@@ -1814,12 +1814,25 @@ async function resumeInterruptedImportJob(jobId){
 async function verifyImportDiagnosticJob(jobId){
  const job=batchQueue.find(item=>item.id===jobId)||(await allJobs()).find(item=>item.id===jobId);
  if(!job){toast("Cet import n’est plus présent dans la file locale.");await renderImportDiagnostics();return;}
- const metas=[job.video,job.pdf,job.descriptor,...(job.pdfs||[]),...(job.pdfCandidates||[]).map(item=>item.meta)].filter(Boolean);
- if(!metas.length){toast("Aucun fichier n’est référencé pour cet import.");return;}
- let passed=0,failed=0;const messages=[];
- for(const meta of metas){try{await loadChunkedFile(meta);passed++;messages.push("OK · "+(meta.name||meta.role||"fichier"));}catch(error){failed++;messages.push("À réparer · "+(meta.name||meta.role||"fichier")+" : "+(error.message||String(error)));}}
- job.diagnosticLastCheck={at:Date.now(),passed,failed,messages};await saveJob(job);
- const status=failed?"Vérification terminée : "+passed+" fichier(s) lisible(s), "+failed+" problème(s). Aucun fichier n’a été modifié.":"Vérification terminée : "+passed+" fichier(s) lisible(s). Aucun fichier n’a été modifié.";
+ const metas=[job.video,job.pdf,job.descriptor,...(job.pdfs||[]),...(job.pdfCandidates||[]).map(item=>item.meta)].filter(Boolean),unique=new Map();
+ for(const meta of metas){const key=meta.chunked?String(meta.jobId)+"|"+String(meta.role):String(meta.name)+"|"+String(meta.size);if(!unique.has(key))unique.set(key,meta);}
+ if(!unique.size){toast("Aucun fichier n’est référencé pour cet import.");return;}
+ let passed=0,failed=0,fingerprintsVerified=0;const messages=[];
+ for(const meta of unique.values()){
+  try{
+   const file=await loadChunkedFile(meta),actualFingerprint=await fingerprintBlobInChunks(file);
+   if(meta.fingerprint){
+    if(!actualFingerprint||actualFingerprint!==meta.fingerprint)throw new Error("Empreinte SHA-256 différente : le contenu ne correspond plus à la source enregistrée.");
+    fingerprintsVerified++;messages.push("SHA-256 vérifiée · "+(meta.name||meta.role||"fichier"));
+   }else if(actualFingerprint){
+    meta.fingerprint=actualFingerprint;meta.fingerprintAlgorithm="sha256-chunked-v1";fingerprintsVerified++;
+    messages.push("SHA-256 calculée et enregistrée · "+(meta.name||meta.role||"fichier"));
+   }else messages.push("Lecture OK, empreinte indisponible · "+(meta.name||meta.role||"fichier"));
+   passed++;
+  }catch(error){failed++;messages.push("À réparer · "+(meta.name||meta.role||"fichier")+" : "+(error.message||String(error)));}
+ }
+ job.diagnosticLastCheck={at:Date.now(),passed,failed,fingerprintsVerified,messages};await saveJob(job);
+ const status=failed?"Vérification terminée : "+passed+" fichier(s) lisible(s), "+failed+" problème(s), "+fingerprintsVerified+" empreinte(s) vérifiée(s). Aucun fichier n’a été modifié.":"Vérification terminée : "+passed+" fichier(s) lisible(s), "+fingerprintsVerified+" empreinte(s) vérifiée(s). Aucun fichier n’a été modifié.";
  $("#batchProgress").textContent=status;toast(status);await renderImportDiagnostics();
 }
 async function retryImportDiagnosticGemini(jobId){
