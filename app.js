@@ -1444,7 +1444,7 @@ function describeImportStorageError(error){
  return message||"erreur inconnue";
 }
 async function prepareBatch(){
- const selected=[...($("#batchFiles").files||[]),...($("#batchFolder").files||[]),...($("#batchZipFiles").files||[])],globalCategory=$("#batchGlobalCategory")?.value||"";
+ const selected=[...($("#batchFiles").files||[]),...($("#batchFolder").files||[]),...($("#batchZipFiles").files||[])],globalCategory=$("#batchGlobalCategory")?.value||"";const reportHost=$("#batchImportReport");if(reportHost)reportHost.hidden=true;
  const hasZip=selected.some(file=>/\.zip$/i.test(file.name||"")||/application\/(?:zip|x-zip-compressed)/i.test(file.type||""));
  if(hasZip&&!globalCategory){toast("Choisis une catégorie globale avant de préparer les ZIP.");return;}
  let sourceSet=null;
@@ -1479,7 +1479,7 @@ async function prepareBatch(){
     for(let i=0;i<pdfs.length;i++){
      const id=crypto.randomUUID();createdIds.push(id);await saveJob({id,state:"staged",batchId,createdAt:Date.now()});const pdf=await pdfs[i].store(id,"pdf"),pdfFile=await loadChunkedFile(pdf),validation=await validatePdfFile(pdfFile);
      if(!validation.ok)throw new Error("PDF refusé (« "+pdf.name+" ») : "+validation.reason);
-     const q={id,state:"staged",batchId,kind:"orphan-pdf",video:null,pdf,descriptor:null,imported:false,createdAt:Date.now()};
+     const q={id,state:"staged",batchId,batchInputCounts:{extracted:unique.length,videos:videos.length,pdfs:pdfs.length,texts:texts.length},kind:"orphan-pdf",video:null,pdf,descriptor:null,imported:false,createdAt:Date.now()};
      await saveJob(q);batchQueue.push(q);
      $("#batchProgress").textContent="PDF isolé sauvegardé · "+(i+1)+"/"+pdfs.length;
     }
@@ -1539,6 +1539,7 @@ async function restoreBatchQueue(){
  const interrupted=jobs.filter(q=>q.state==="preparing"||q.state==="staged");for(const q of interrupted){q.state="interrupted";q.lastError=q.video?"Préparation interrompue : fichiers conservés, vérifie les associations avant de poursuivre.":"Extraction interrompue : données temporaires conservées pour contrôle manuel ; aucun fichier n’a été supprimé.";q.interruptedAt=Date.now();try{await saveJob(q);}catch(error){console.warn("Impossible de marquer l’import interrompu ; les données existantes sont conservées.",error);}}
  const completed=jobs.filter(q=>q.imported);for(const q of completed){const cleaned=await cleanupImportedQueueChunks(q);if(cleaned){try{await deleteJob(q.id);}catch(error){console.warn("Suppression du marqueur d’import terminé impossible ; il sera repris au prochain démarrage.",error);}}}
  batchQueue=jobs.filter(q=>q.state!=="retired"&&!q.imported).map(q=>{const restored={...q,video:q.video?restoreFile(q.video):null,pdf:q.pdf?restoreFile(q.pdf):null,descriptor:q.descriptor?restoreFile(q.descriptor):null};if(restored.geminiAnalysisStatus==="running")restored.geminiAnalysisStatus="pending";return restored;});for(const q of batchQueue)if(q.geminiAnalysisStatus==="pending"||q.state==="interrupted")await saveJob(q);
+ const previousReport=loadLastBatchImportReport();if(previousReport)renderBatchImportReport(previousReport,batchQueue.filter(q=>!q.imported).length);
  if(batchQueue.length){renderBatchPreview();$("#batchProgress").textContent=batchQueue.filter(q=>!q.imported).length+" élément(s) à reprendre dans la file locale · "+batchQueue.filter(q=>q.imported).length+" déjà enregistré(s).";$("#resumeBatchBtn").hidden=false;$("#clearBatchBtn").hidden=false;}
 }
 async function clearBatchQueue(){if(typeof batchAnalysisRunning!=="undefined"&&batchAnalysisRunning){toast("Mets d’abord l’analyse Gemini en pause.");return;}if(!batchQueue.length)return;if(!confirm("Supprimer les fichiers temporaires de la file d’import ? Les fiches déjà enregistrées ne seront pas touchées."))return;for(const q of [...batchQueue]){try{await deleteImportChunks(q.id);await deleteJob(q.id);batchQueue=batchQueue.filter(item=>item.id!==q.id);}catch(error){console.warn("Nettoyage global interrompu ; les éléments restants sont conservés pour une nouvelle tentative.",error);await renderBatchPreview();$("#batchProgress").textContent="Nettoyage interrompu : "+batchQueue.length+" élément(s) restent dans la file et pourront être supprimés après correction du stockage.";toast("Nettoyage partiel : les éléments restants sont conservés.");return;}}batchQueue=[];$("#batchPreview").innerHTML="";$("#batchProgress").textContent="File temporaire vidée. Les fiches déjà enregistrées sont conservées.";$("#resumeBatchBtn").hidden=true;$("#clearBatchBtn").hidden=true;$("#importBatchBtn").disabled=true;$("#analyzePDFButton").disabled=true;}
