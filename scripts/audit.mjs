@@ -1031,7 +1031,14 @@ check("V10.110 — manifeste individuel des fichiers sources de chaque lot", () 
  assert.match(app,/source\.result=status/,"Le manifeste doit être actualisé après chaque résultat");
  assert.match(app,/manifestUnassigned/,"Les fichiers extraits sans association doivent être comptés");
  assert.match(app,/sources tracées/,"Le nombre de sources doit être visible dans la réconciliation");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-110"'),"Cache PWA renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-'),"Cache PWA renouvelé");
+});
+check("V10.111 — export CSV du manifeste source", () => {
+ assert.match(app,/function exportBatchSourceManifestCsv\(/,"L’export CSV du manifeste doit être disponible");
+ assert.match(app,/text\/csv;charset=utf-8/,"Le manifeste doit être exporté en CSV UTF-8");
+ assert.match(app,/data-export-batch-manifest-csv/,"L’action d’export CSV doit être visible après réconciliation");
+ assert.match(app,/Fichier source.*Type MIME.*Taille/,"Le CSV doit inclure les métadonnées des fichiers sources");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-111"'),"Cache PWA renouvelé");
 });
 if (process.exitCode) process.exit(process.exitCode);
 console.log("\nAudit Wukong terminé.");
