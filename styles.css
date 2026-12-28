@@ -518,3 +518,5 @@
 .reconciliation-warning{padding:9px 11px;border-left:3px solid #b7791f;background:#fff7e8;color:#704b15;border-radius:4px;margin:10px 0;font-weight:600}
 
 .diagnostic-orphan-summary li{overflow-wrap:anywhere}.diagnostic-orphan-summary small{display:block;margin-top:8px}
+
+.diagnostic-orphan-summary li button{margin:6px 0 10px;display:inline-flex;max-width:100%;white-space:normal;text-align:left}
