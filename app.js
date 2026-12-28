@@ -1258,11 +1258,13 @@ async function expandZipArchives(selectedFiles,globalCategory){
    for(let i=0;i<entries.length;i++){
     const entry=entries[i],path=String(entry.filename||"").replace(/\\/g,"/");
     if(entry.directory||path.startsWith("__MACOSX/")||path.split("/").some(part=>part.startsWith("._")))continue;
+    if(entry.encrypted)throw new Error("Archive protégée par mot de passe non prise en charge : "+path);
+    if(entry.symlink)throw new Error("Lien symbolique refusé dans l’archive : "+path);
     if(path.startsWith("/")||/^[a-z]:/i.test(path)||path.split("/").some(part=>part===".."||part==="."))throw new Error("Chemin de fichier dangereux détecté dans "+archive.name+" : "+path);
     if(!/\.(mp4|mov|m4v|webm|avi|mkv|3gp|pdf|txt|md|json|csv|srt|vtt)$/i.test(path))continue;
     const size=Number(entry.uncompressedSize||0),compressed=Number(entry.compressedSize||0);
     if(!Number.isFinite(size)||size<0||size>MAX_SINGLE)throw new Error("Fichier extrait trop volumineux ou taille invalide : "+path);
-    if(compressed>0&&size/compressed>MAX_RATIO)throw new Error("Taux de compression anormalement élevé : "+path+". Archive refusée par sécurité.");
+    if((compressed===0&&size>0)||(compressed>0&&size/compressed>MAX_RATIO))throw new Error("Taux de compression anormalement élevé : "+path+". Archive refusée par sécurité.");
     totalExpanded+=size;
     if(totalExpanded>MAX_TOTAL)throw new Error("Taille totale décompressée supérieure à la limite de "+(MAX_TOTAL/1073741824).toFixed(0)+" Go pour cet appareil. Prépare plusieurs lots.");
     const name=path.split("/").pop(),type=batchZipMime(path),relativePath=archive.name+"/"+path;
