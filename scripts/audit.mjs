@@ -1422,7 +1422,7 @@ check("V10.127 — analyse en lot des PDF isolés", () => {
 });
 
 check("V10.133 — affichage intégral du manifeste ZIP", () => {
- assert.match(app,/const allSources=summary\\.sourceRows\\.length/,"La réconciliation doit préparer la liste de toutes les sources");
- assert.match(app,/allSources\\+outstanding/,"La liste complète doit être affichée dans la réconciliation");
+ assert.match(app,/const allSources=summary\.sourceRows\.length/,"La réconciliation doit préparer la liste de toutes les sources");
+ assert.match(app,/allSources\+outstanding/,"La liste complète doit être affichée dans la réconciliation");
  assert.ok(sw.includes('const CACHE="wukong-shell-v10-133"'),"Cache PWA renouvelé");
 });
