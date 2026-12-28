@@ -714,7 +714,7 @@ await checkAsync("Reprise au redémarrage : travaux interrompus, importés et fi
   vm.runInNewContext(app.slice(start, end) + String.fromCharCode(10) + "globalThis.restoreBatchQueue = restoreBatchQueue; globalThis.getBatchQueue = () => batchQueue;", context);
   await context.restoreBatchQueue();
   const restored = context.getBatchQueue();
-  assert.deepEqual(restored.map(q => q.id), ["ready", "imported"], "Seuls les éléments prêts ou déjà importés doivent réapparaître dans la file");
+  assert.equal(restored.map(q => q.id).join(","), "ready,imported", "Seuls les éléments prêts ou déjà importés doivent réapparaître dans la file");
   assert.equal(restored[0].video.restored, true, "Les métadonnées des fichiers prêts doivent être réhydratées");
   assert.ok(calls.indexOf("chunks:preparing") < calls.indexOf("job:preparing"), "Les morceaux doivent être supprimés avant l'enregistrement interrompu");
   assert.ok(calls.includes("chunks:retired") && calls.includes("job:retired"), "Les anciens travaux retirés doivent être nettoyés");
