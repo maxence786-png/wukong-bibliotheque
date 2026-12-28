@@ -830,11 +830,11 @@ function batchNameTokens(file){
 }
 function batchNumberTokens(file){
  const raw=String(file.webkitRelativePath||file.name).replace(/\\/g,"/").toLowerCase();
- return new Set(raw.match(/\\d{1,4}/g)||[]);
+ return new Set(raw.match(/\d{1,4}/g)||[]);
 }
 function batchFolderTokens(file){
  const folder=batchFolderKey(file);
- return new Set(folder.split(/[\\s/]+/).filter(token=>token.length>2&&!/^\\d+$/.test(token)&&!["video","videos","pdf","fiches","documents","technique","techniques","export","copie"].includes(token)));
+ return new Set(folder.split(/[\s/]+/).filter(token=>token.length>2&&!/^\d+$/.test(token)&&!["video","videos","pdf","fiches","documents","technique","techniques","export","copie"].includes(token)));
 }
 function batchFolderKey(file){
  const raw=String(file.webkitRelativePath||file.name).replace(/\\/g,"/");
@@ -883,7 +883,7 @@ function matchingFile(video,files){
   const tokens=batchNameTokens(file),common=[...sourceTokens].filter(token=>tokens.has(token)).length;
   const dice=2*common/Math.max(1,sourceTokens.size+tokens.size),sharedNumbers=[...sourceNumbers].filter(number=>batchNumberTokens(file).has(number)),sharedFolders=[...sourceFolders].filter(token=>batchFolderTokens(file).has(token));
   const folder=sourceFolder&&sourceFolder===batchFolderKey(file),numberMatch=common>=1&&sharedNumbers.length>0&&dice>=.42;
-  const score=Math.min(1,dice+(numberMatch?0.14:0)+Math.min(.08,sharedFolders.length*.04)+(folder?.12:0));
+  const score=Math.min(1,dice+(numberMatch?0.14:0)+Math.min(.08,sharedFolders.length*.04)+(folder ? .12 : 0));
   return {file,score,dice,common,folder,sharedNumbers,sharedFolders,numberMatch};
  }).filter(x=>x.dice>=.72||x.numberMatch).sort((a,b)=>b.score-a.score||b.common-a.common);
  if(!ranked.length){
