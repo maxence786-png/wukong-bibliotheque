@@ -133,7 +133,10 @@ check("Import ZIP massif sécurisé", () => {
   assert.match(sw, /jszip\/3\.10\.1\/jszip\.min\.js/, "JSZip absent du cache hors connexion");
   assert.match(app, /async function expandZipArchives\(selectedFiles,globalCategory\)/, "Décompression ZIP locale absente");
   assert.match(app, /MAX_ENTRIES=1200/, "Limite du nombre d'entrées ZIP absente");
-  assert.match(app, /MAX_TOTAL=1200\*1024\*1024/, "Limite de taille décompressée absente");
+  assert.match(app, /const MAX_TOTAL=isAndroid\?/, "Limite de décompression adaptée aux appareils absente");
+  assert.match(app, /navigator\.deviceMemory/, "Détection de la mémoire disponible absente");
+  assert.match(app, /MAX_ARCHIVE_INPUT=isAndroid\?/, "Limite de taille des ZIP sur mobile absente");
+  assert.match(app, /limite prudente de/, "Message explicatif de protection mémoire absent");
   assert.match(app, /MAX_SINGLE=300\*1024\*1024/, "Limite par fichier extrait absente");
   assert.match(app, /MAX_RATIO=1500/, "Protection contre les taux de compression anormaux absente");
   assert.match(app, /part==="\.\."\|\|part==="\."/ , "Protection contre les chemins ZIP dangereux absente");
