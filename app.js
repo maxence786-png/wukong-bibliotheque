@@ -828,6 +828,14 @@ function batchPathKey(file){return String(file.webkitRelativePath||file.name).re
 function batchNameTokens(file){
  return new Set(batchStem(file.name).split(/\s+/).filter(x=>x.length>1&&!["video","vid","pdf","fiche","technique","document","final","copie"].includes(x)));
 }
+function batchNumberTokens(file){
+ const raw=String(file.webkitRelativePath||file.name).replace(/\\/g,"/").toLowerCase();
+ return new Set(raw.match(/\d{1,4}/g)||[]);
+}
+function batchFolderTokens(file){
+ const folder=batchFolderKey(file);
+ return new Set(folder.split(/[\s/]+/).filter(token=>token.length>2&&!/^\d+$/.test(token)&&!["video","videos","pdf","fiches","documents","technique","techniques","export","copie"].includes(token)));
+}
 function batchFolderKey(file){
  const raw=String(file.webkitRelativePath||file.name).replace(/\\/g,"/");
  return raw.includes("/")?batchPathKey({name:raw.slice(0,raw.lastIndexOf("/"))}):"";
@@ -868,15 +876,16 @@ function matchingFile(video,files){
   if(folderHits.length===1)return {file:folderHits[0],method:"document unique du même dossier",score:.96,needsConfirmation:true};
   if(folderHits.length>1)scoringCandidates=folderHits;
  }
- const sourceTokens=batchNameTokens(video);
+ const sourceTokens=batchNameTokens(video),sourceNumbers=batchNumberTokens(video),sourceFolders=batchFolderTokens(video);
  if(!sourceTokens.size)return {file:null,method:"aucune correspondance"};
  const sourceFolder=batchFolderKey(video);
  const ranked=scoringCandidates.map(file=>{
   const tokens=batchNameTokens(file),common=[...sourceTokens].filter(token=>tokens.has(token)).length;
-  const dice=2*common/Math.max(1,sourceTokens.size+tokens.size);
-  const folder=sourceFolder&&sourceFolder===batchFolderKey(file);
-  return {file,score:Math.min(1,dice+(folder ? 0.12 : 0)),dice,common,folder};
- }).filter(x=>x.dice>=.72).sort((a,b)=>b.score-a.score||b.common-a.common);
+  const dice=2*common/Math.max(1,sourceTokens.size+tokens.size),sharedNumbers=[...sourceNumbers].filter(number=>batchNumberTokens(file).has(number)),sharedFolders=[...sourceFolders].filter(token=>batchFolderTokens(file).has(token));
+  const folder=sourceFolder&&sourceFolder===batchFolderKey(file),numberMatch=common>=1&&sharedNumbers.length>0&&dice>=.42;
+  const score=Math.min(1,dice+(numberMatch?0.14:0)+Math.min(.08,sharedFolders.length*.04)+(folder ? .12 : 0));
+  return {file,score,dice,common,folder,sharedNumbers,sharedFolders,numberMatch};
+ }).filter(x=>x.dice>=.72||x.numberMatch).sort((a,b)=>b.score-a.score||b.common-a.common);
  if(!ranked.length){
   if(folderHits.length>1)return {file:null,ambiguous:true,count:folderHits.length,candidates:folderHits,method:"plusieurs documents du même dossier"};
   return {file:null,method:"aucune correspondance fiable"};
@@ -886,8 +895,9 @@ function matchingFile(video,files){
   const close=ranked.filter(x=>best.score-x.score<.12);
   return {file:null,ambiguous:true,count:close.length,candidates:close.map(x=>x.file),method:"plusieurs noms proches"};
  }
- if(best.dice<.78)return {file:null,method:"correspondance trop incertaine"};
- return {file:best.file,method:best.folder?"nom proche dans le même dossier à confirmer":"nom proche à confirmer",score:best.score,needsConfirmation:true};
+ if(best.dice<.78&&!best.numberMatch)return {file:null,method:"correspondance trop incertaine"};
+ const method=best.numberMatch?"identifiant commun + nom proche":best.folder?"nom proche dans le même dossier":"nom proche";
+ return {file:best.file,method:method+" à confirmer",score:best.score,needsConfirmation:true};
 }
 async function extractPdfText(file,onProgress){
  if(!window.pdfjsLib)throw Error("Le lecteur PDF n’est pas chargé. Vérifie la connexion Internet puis recharge l’application.");
