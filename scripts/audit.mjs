@@ -1023,6 +1023,16 @@ check("V10.109 — centre de maintenance priorisé et export enrichi", () => {
  assert.ok(sw.includes('const CACHE="wukong-shell-v10-109"'),"Cache PWA renouvelé");
 });
 
+check("V10.110 — manifeste individuel des fichiers sources de chaque lot", () => {
+ assert.match(app,/function buildBatchSourceManifest\(/,"Chaque fichier extrait doit avoir une entrée de manifeste");
+ assert.match(app,/sourceIds=new Map\(unique\.map/,"Les sources doivent avoir un identifiant dans le lot");
+ assert.match(app,/sourceIds:\[videoSource,pdfSource,descriptorSource/,"Les sources associées doivent être reliées au travail");
+ assert.match(app,/manifest:buildBatchSourceManifest\(unique,batchQueue,sourceIds\)/,"Le manifeste doit être conservé dans le bilan du lot");
+ assert.match(app,/source\.result=status/,"Le manifeste doit être actualisé après chaque résultat");
+ assert.match(app,/manifestUnassigned/,"Les fichiers extraits sans association doivent être comptés");
+ assert.match(app,/sources tracées/,"Le nombre de sources doit être visible dans la réconciliation");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-110"'),"Cache PWA renouvelé");
+});
 if (process.exitCode) process.exit(process.exitCode);
 console.log("\nAudit Wukong terminé.");
 
