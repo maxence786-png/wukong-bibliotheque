@@ -1058,14 +1058,14 @@ check("V10.112 — finalisation du bilan résistante aux fermetures brutales", (
 });
 
 check("V10.113 — réconciliation détaillée de chaque fichier source", () => {
- assert.match(app,/const sourceRows=manifest\\.map\\(file=>/,"Chaque fichier du manifeste doit recevoir un état réconcilié");
- assert.match(app,/resultsById\\.get\\(key\\)/,"Le résultat du travail associé doit être rapproché de chaque fichier");
- assert.match(app,/sourceCounts=\\{saved:/,"Les sources doivent être comptées par état réel");
- assert.match(app,/sourceIssues=sourceRows\\.filter/,"Les sources en attente, en erreur ou non associées doivent être listées");
- assert.match(app,/manifestMismatch=manifest\\.length>0/,"Un écart entre fichiers extraits et manifeste doit être signalé");
+ assert.match(app,/const sourceRows=manifest\.map\(file=>/,"Chaque fichier du manifeste doit recevoir un état réconcilié");
+ assert.match(app,/resultsById\.get\(key\)/,"Le résultat du travail associé doit être rapproché de chaque fichier");
+ assert.match(app,/sourceCounts=\{saved:/,"Les sources doivent être comptées par état réel");
+ assert.match(app,/sourceIssues=sourceRows\.filter/,"Les sources en attente, en erreur ou non associées doivent être listées");
+ assert.match(app,/manifestMismatch=manifest\.length>0/,"Un écart entre fichiers extraits et manifeste doit être signalé");
  assert.match(app,/reconciledStatus=status/,"L’état calculé doit être conservé pour l’export");
  assert.match(app,/Statut réconcilié/,"Le CSV doit pouvoir présenter l’état calculé");
- assert.match(css,/\\.reconciliation-warning/,"Les écarts de comptage doivent être visibles sur mobile");
+ assert.match(css,/\.reconciliation-warning/,"Les écarts de comptage doivent être visibles sur mobile");
  assert.ok(sw.includes('const CACHE="wukong-shell-v10-113"'),"Cache PWA renouvelé");
 });
 
