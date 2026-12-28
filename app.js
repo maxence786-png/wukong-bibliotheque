@@ -1248,7 +1248,7 @@ async function attachOrphanPdfToTechnique(id){
    if(status)status.textContent="Ce PDF identique est déjà présent dans cette fiche : aucun doublon ajouté.";
    const button=row?.querySelector('[data-orphan-attach="'+id+'"]');if(button)button.disabled=true;toast("PDF déjà présent dans cette fiche.");return;
   }else{
-   if(!confirm("Ce PDF est déjà présent dans « "+duplicate.name+" ».\\n\\nVeux-tu malgré tout le rattacher aussi à « "+target.name+" » ? Cela permet de partager une fiche source entre plusieurs techniques, sans créer un doublon dans la fiche cible.")){
+   if(!confirm("Ce PDF est déjà présent dans « "+duplicate.name+" ».\n\nVeux-tu malgré tout le rattacher aussi à « "+target.name+" » ? Cela permet de partager une fiche source entre plusieurs techniques, sans créer un doublon dans la fiche cible.")){
     if(status)status.textContent="PDF déjà présent dans « "+duplicate.name+" ». Aucun média ajouté ; le document reste disponible dans la file.";
     return;
    }
