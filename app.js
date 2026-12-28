@@ -239,11 +239,16 @@ async function runLibraryQualityScan(){
   for(const [field,label,minLength] of [["description","description",35],["steps","étapes",25],["objectives","objectif",15],["technicalCues","points techniques",25]]){const issue=fieldQuality(t[field],label,minLength);if(issue)missing.push(issue);}
   const rawCategories=[...(Array.isArray(t.categories)?t.categories:[]),...(t.category?[t.category]:[])].map(x=>String(x||"").trim()).filter(Boolean);const invalidCategories=[...new Set(rawCategories.filter(x=>!CATEGORIES.some(c=>c[0]===x)))];const duplicateCategories=rawCategories.filter((x,i)=>rawCategories.indexOf(x)!==i);if(invalidCategories.length||duplicateCategories.length)classificationIssues.push({t,invalidCategories,duplicateCategories:[...new Set(duplicateCategories)]});
   if(missing.length)incomplete.push({t,missing});
-  const media=t.media||[],seen=new Set(),problems=[];
+  const media=t.media||[],problems=[],checkedMedia=[];
   for(const m of media){
-   const identity=mediaIdentity(m);
-   if(seen.has(identity))problems.push("média présent plusieurs fois : "+(m.name||"sans nom"));
-   seen.add(identity);
+   let duplicate=false;
+   for(const previous of checkedMedia){
+    const sameSize=Number(previous?.blob?.size||previous?.size||0)===Number(m?.blob?.size||m?.size||0);
+    if(sameSize&&previous?.blob instanceof Blob&&m?.blob instanceof Blob&&await blobsHaveSameContent(previous.blob,m.blob)){duplicate=true;break;}
+    if(!(previous?.blob instanceof Blob)||!(m?.blob instanceof Blob)){if(mediaIdentity(previous)===mediaIdentity(m)){duplicate=true;break;}}
+   }
+   if(duplicate)problems.push("média présent plusieurs fois : "+(m.name||"sans nom"));
+   checkedMedia.push(m);
    if(!m.blob||typeof m.blob.size!=="number")problems.push("fichier média absent ou illisible : "+(m.name||"sans nom"));
    else if(m.blob.size===0)problems.push("fichier vide (0 octet) : "+(m.name||"sans nom"));
    else if(typeof m.blob.slice==="function"&&typeof m.blob.slice(0,1).arrayBuffer==="function"){
@@ -295,7 +300,7 @@ async function openAssociationReview(targetId,missingKind){
  const all=await allTech(),target=all.find(t=>String(t.id)===String(targetId));if(!target){toast("Fiche cible introuvable.");return;}
  const wanted=missingKind==="pdf"?"pdf":"video",isWanted=m=>wanted==="pdf"?(String(m.type||m.blob?.type||"").toLowerCase().includes("pdf")||/\.pdf$/i.test(String(m.name||""))):(String(m.type||m.blob?.type||"").toLowerCase().startsWith("video/")||String(m.role||"").toLowerCase().includes("video")||/\.(mp4|mov|m4v|webm|avi|mkv)$/i.test(String(m.name||"")));
  const words=new Set(normalizeSearchText(target.name).split(/\s+/).filter(w=>w.length>2)),candidates=[];
- for(const source of all){if(String(source.id)===String(target.id))continue;for(let index=0;index<(source.media||[]).length;index++){const media=source.media[index];if(!isWanted(media)||!media.blob?.size||(target.media||[]).some(x=>mediaIdentity(x)===mediaIdentity(media)))continue;const tokens=normalizeSearchText((media.name||"")+" "+(source.name||"")).split(/\s+/).filter(w=>w.length>2),overlap=[...new Set(tokens)].filter(w=>words.has(w)).length,sameCategory=techniqueCategories(source).some(c=>techniqueCategories(target).includes(c));candidates.push({source,media,index,score:overlap+(sameCategory?1:0),sameCategory});}}
+ for(const source of all){if(String(source.id)===String(target.id))continue;for(let index=0;index<(source.media||[]).length;index++){const media=source.media[index];if(!isWanted(media)||!media.blob?.size||!(await findNewMediaByContent(target,[media])).length)continue;const tokens=normalizeSearchText((media.name||"")+" "+(source.name||"")).split(/\s+/).filter(w=>w.length>2),overlap=[...new Set(tokens)].filter(w=>words.has(w)).length,sameCategory=techniqueCategories(source).some(c=>techniqueCategories(target).includes(c));candidates.push({source,media,index,score:overlap+(sameCategory?1:0),sameCategory});}}
  candidates.sort((a,b)=>b.score-a.score);window.__wukongAssociationCandidates=candidates.slice(0,60);
  const label=wanted==="pdf"?"PDF":"vidéo",host=$("#libraryQualityResults");
  host.innerHTML='<div class="merge-review"><div class="merge-review-head"><b>Recherche d’un '+label+' à associer</b><button type="button" class="text-btn" data-association-close>Retour au contrôle qualité</button></div><h4>Fiche cible : '+escapeHTML(target.name||"Sans titre")+'</h4><p class="merge-review-note">Choisis manuellement le bon fichier. Le classement par nom et catégorie est indicatif. Aucun fichier ne sera déplacé ou supprimé.</p>'+(candidates.length?'<h4>'+candidates.length+' candidat(s) affiché(s)</h4>'+window.__wukongAssociationCandidates.map((c,i)=>'<label class="merge-choice"><input type="checkbox" data-association-media="'+i+'"><span><b>'+escapeHTML(c.media.name||"Fichier sans nom")+'</b><small>Fiche source : '+escapeHTML(c.source.name||"Sans titre")+' · '+(c.media.blob.size/1048576).toFixed(1)+' Mo · '+(c.sameCategory?"catégorie commune":"catégorie différente")+'</small></span></label>').join("")+'<button type="button" class="primary-btn" data-association-apply="'+escapeHTML(String(target.id))+'">Copier les médias sélectionnés</button>':'<p>Aucun média complémentaire trouvé dans les autres fiches.</p>')+'</div>';
