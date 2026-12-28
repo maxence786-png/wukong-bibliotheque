@@ -175,6 +175,14 @@ check("File d'import remplacée uniquement après préparation réussie", () => 
   assert.match(prep, /catch\(e\).*ancienne file a été conservée/s, "La restauration de l'ancienne file après erreur est absente");
   assert.match(app, /async function deleteJobsAtomically\(ids\)/, "Remplacement atomique de l'ancienne file absent");
 });
+check("Bilan détaillé et persistant de chaque import en masse", () => {
+  assert.match(app, /function persistBatchImportReport\(report\)/, "Le bilan doit être sauvegardé après chaque résultat");
+  assert.match(app, /recordImportResult\(q,"saved"/, "Une nouvelle fiche doit avoir un résultat explicite");
+  assert.match(app, /recordImportResult\(q,"duplicate"/, "Un doublon ou rattachement doit être distingué d'une nouvelle fiche");
+  assert.match(app, /recordImportResult\(queueItem,[\s\S]*?"review":"error"/, "Une vérification manuelle doit être distinguée d'une erreur réelle");
+  assert.match(html, /id="batchImportReport"/, "Une zone de bilan détaillé doit être visible");
+  assert.match(app, /report\.results\.filter\(x=>x\.status==="saved"\)/, "Le nombre de fiches enregistrées doit provenir des résultats individuels");
+});
 check("Comptage exact des PDF ambigus et manifest du ZIP", () => {
   const prep = app.slice(app.indexOf("async function prepareBatch()"), app.indexOf("async function restoreBatchQueue()"));
   assert.match(prep, /if\(pm\.ambiguous&&Array\.isArray\(pm\.candidates\)\)[\s\S]*?usedPdfs\.add\(candidate\)/, "Les PDF ambigus doivent rester attachés à leur vidéo et ne pas devenir des éléments isolés supplémentaires");
