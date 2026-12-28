@@ -1272,6 +1272,17 @@ check("V10.116 — manifeste de récupération des morceaux orphelins", () => {
  assert.ok(sw.includes('const CACHE="wukong-shell-v10-116"'),"Cache PWA renouvelé");
 });
 
+check("V10.117 — validation détaillée avant export des morceaux orphelins", () => {
+ assert.match(app,/const issues=\[\]/,"Les anomalies doivent être détaillées avant export");
+ assert.match(app,/index dupliqué/,"Les index dupliqués doivent être explicitement signalés");
+ assert.match(app,/index manquant ou séquence non continue/,"Les trous d’index doivent être explicitement signalés");
+ assert.match(app,/morceau intermédiaire n’a pas la taille attendue/,"Les morceaux intermédiaires incomplets doivent être signalés");
+ assert.match(app,/le groupe a changé depuis le dernier diagnostic/,"Un diagnostic périmé doit bloquer l’export");
+ assert.match(app,/Aucune donnée n’a été modifiée/,"Le refus doit garantir la non-modification des données");
+ assert.match(app,/try\{fingerprint=await fingerprintBlobInChunks\(blob\)\}/,"L’absence d’empreinte ne doit pas bloquer l’export du manifeste");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-117"'),"Cache PWA renouvelé");
+});
+
 check("V10.107 — inventaire non destructif des morceaux orphelins", () => {
   assert.match(app, /const orphanedChunks=\[\.\.\.grouped\.entries\(\)\]\.filter\(\(\[key\]\)=>!referencedChunkKeys\.has\(key\)\)/, "Les groupes IndexedDB sans travail référent doivent être identifiés");
   assert.match(app, /Object\.defineProperty\(rows,"orphanedChunks"/, "Le diagnostic doit transporter le rapport des morceaux orphelins");
