@@ -1530,13 +1530,15 @@ async function prepareBatch(){
 async function cleanupImportedQueueChunks(q,extraMetas=[]){
  const all=[q.video,q.pdf,q.descriptor,...(q.pdfs||[]),...(q.cleanupMetas||[]),...(extraMetas||[]),...(q.pdfCandidates||[]).map(candidate=>candidate.meta)];
  const seen=new Set(),metas=all.filter(meta=>{if(!meta?.chunked)return false;const key=meta.jobId+"|"+meta.role;if(seen.has(key))return false;seen.add(key);return true;});
- for(const meta of metas){try{await deleteImportChunks(meta.jobId,meta.role);}catch(error){console.warn("Nettoyage différé des morceaux d’un import terminé impossible",error);}}
+ let complete=true;
+ for(const meta of metas){try{await deleteImportChunks(meta.jobId,meta.role);}catch(error){complete=false;console.warn("Nettoyage différé des morceaux d’un import terminé impossible ; le marqueur de reprise est conservé.",error);}}
+ return complete;
 }
 async function restoreBatchQueue(){
  const jobs=(await allJobs()).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
  const interrupted=jobs.filter(q=>q.state==="preparing"||q.state==="staged"||q.state==="retired");for(const q of interrupted){try{await deleteImportChunks(q.id);await deleteJob(q.id);}catch(error){console.warn("Nettoyage d’un import interrompu impossible ; il sera retenté au prochain démarrage",error);}}
- const completed=jobs.filter(q=>q.imported);for(const q of completed)await cleanupImportedQueueChunks(q);
- batchQueue=jobs.filter(q=>q.state!=="preparing"&&q.state!=="staged"&&q.state!=="retired").map(q=>{const restored={...q,video:q.video?restoreFile(q.video):null,pdf:q.pdf?restoreFile(q.pdf):null,descriptor:q.descriptor?restoreFile(q.descriptor):null};if(restored.geminiAnalysisStatus==="running")restored.geminiAnalysisStatus="pending";return restored;});for(const q of batchQueue)if(q.geminiAnalysisStatus==="pending")await saveJob(q);
+ const completed=jobs.filter(q=>q.imported);for(const q of completed){const cleaned=await cleanupImportedQueueChunks(q);if(cleaned){try{await deleteJob(q.id);}catch(error){console.warn("Suppression du marqueur d’import terminé impossible ; il sera repris au prochain démarrage.",error);}}}
+ batchQueue=jobs.filter(q=>q.state!=="preparing"&&q.state!=="staged"&&q.state!=="retired"&&!q.imported).map(q=>{const restored={...q,video:q.video?restoreFile(q.video):null,pdf:q.pdf?restoreFile(q.pdf):null,descriptor:q.descriptor?restoreFile(q.descriptor):null};if(restored.geminiAnalysisStatus==="running")restored.geminiAnalysisStatus="pending";return restored;});for(const q of batchQueue)if(q.geminiAnalysisStatus==="pending")await saveJob(q);
  if(batchQueue.length){renderBatchPreview();$("#batchProgress").textContent=batchQueue.filter(q=>!q.imported).length+" élément(s) à reprendre dans la file locale · "+batchQueue.filter(q=>q.imported).length+" déjà enregistré(s).";$("#resumeBatchBtn").hidden=false;$("#clearBatchBtn").hidden=false;}
 }
 async function clearBatchQueue(){if(typeof batchAnalysisRunning!=="undefined"&&batchAnalysisRunning){toast("Mets d’abord l’analyse Gemini en pause.");return;}if(!batchQueue.length)return;if(!confirm("Supprimer les fichiers temporaires de la file d’import ? Les fiches déjà enregistrées ne seront pas touchées."))return;for(const q of [...batchQueue]){try{await deleteImportChunks(q.id);await deleteJob(q.id);batchQueue=batchQueue.filter(item=>item.id!==q.id);}catch(error){console.warn("Nettoyage global interrompu ; les éléments restants sont conservés pour une nouvelle tentative.",error);await renderBatchPreview();$("#batchProgress").textContent="Nettoyage interrompu : "+batchQueue.length+" élément(s) restent dans la file et pourront être supprimés après correction du stockage.";toast("Nettoyage partiel : les éléments restants sont conservés.");return;}}batchQueue=[];$("#batchPreview").innerHTML="";$("#batchProgress").textContent="File temporaire vidée. Les fiches déjà enregistrées sont conservées.";$("#resumeBatchBtn").hidden=true;$("#clearBatchBtn").hidden=true;$("#importBatchBtn").disabled=true;$("#analyzePDFButton").disabled=true;}
@@ -1560,7 +1562,8 @@ async function commitImportedQueueItem(q,technique=null){
  delete next._storageFiles;delete next._queueItem;delete next.pdfs;
  await new Promise((resolve,reject)=>{let settled=false;const stores=technique?[STORE,JOB_STORE]:[JOB_STORE],transaction=db.transaction(stores,"readwrite"),fail=error=>{if(settled)return;settled=true;reject(error||new Error("Enregistrement de la file impossible."));};if(technique)transaction.objectStore(STORE).put(technique);transaction.objectStore(JOB_STORE).put(next);transaction.oncomplete=()=>{if(settled)return;settled=true;resolve();};transaction.onerror=()=>fail(transaction.error);transaction.onabort=()=>fail(transaction.error||new Error("Transaction d’import annulée."));});
  delete q._storageFiles;delete q._queueItem;delete q.pdfs;Object.assign(q,next);if(queueItem)Object.assign(queueItem,next);
- await cleanupImportedQueueChunks(q,extraPdfMetas);
+ const cleaned=await cleanupImportedQueueChunks(q,extraPdfMetas);
+ if(cleaned){try{await deleteJob(q.id);batchQueue=batchQueue.filter(item=>item.id!==q.id);}catch(error){console.warn("Fiche enregistrée, mais le marqueur de file reste à nettoyer au prochain démarrage.",error);}}
  return q;
 }
 async function importBatch(){
@@ -1582,7 +1585,10 @@ async function importBatch(){
    q.lastError="";await commitImportedQueueItem(q,item);existing.push(item);added++;const importedCheckbox=row?.querySelector('[data-batch="'+q.id+'"]');if(importedCheckbox){importedCheckbox.checked=false;importedCheckbox.disabled=true;}let aiMessage="Fiche + médias enregistrés. Analyse Gemini effectuée avant validation uniquement ; aucune vidéo n’a été analysée.";const st=row?.querySelector('[data-batch-status="'+q.id+'"]');if(st)st.textContent=aiMessage+(sharedPdfFiles.size?" PDF partagé(s) ajouté(s) après confirmation.":pdfMatch?" PDF identique déjà présent dans « "+pdfMatch.name+" » : aucun partage demandé.":"")+" Vidéo jamais envoyée à Gemini.";const ck=row?.querySelector('[data-batch="'+q.id+'"]');if(ck){ck.checked=false;ck.disabled=true;}
   }catch(e){console.error(e);const st=row?.querySelector('[data-batch-status="'+q.id+'"]'),errorMessage=describeImportStorageError(e);if(q.imported){if(st)st.textContent="Fiche enregistrée ; automatisation IA à reprendre dans Contrôle : "+errorMessage+".";}else{errors++;queueItem.lastError=errorMessage;queueItem.lastAttemptAt=Date.now();try{await saveJob(queueItem);}catch(saveError){console.warn("Impossible de mémoriser le détail de l’échec ; le fichier reste dans la file.",saveError);}if(st)st.textContent="Échec de l’enregistrement : "+errorMessage+" La fiche reste dans la file et tu peux réessayer.";}}
  }
- $("#batchProgress").textContent="Lot terminé : "+added+" fiche(s) enregistrée(s) · "+duplicates+" doublon(s) ignoré(s) · "+errors+" erreur(s). Les éléments terminés restent dans la file jusqu’au nettoyage.";toast(added+" fiche(s) enregistrée(s)");btn.disabled=!batchQueue.some(q=>!q.imported);$("#clearBatchBtn").hidden=false;await renderHome();
+ const remaining=batchQueue.filter(q=>!q.imported).length;
+ $("#batchProgress").textContent="Import terminé : "+added+" nouvelle(s) fiche(s) créée(s) · "+duplicates+" fiche(s) existante(s) complétée(s) ou doublon(s) traités · "+errors+" erreur(s) · "+remaining+" élément(s) restant(s) à traiter. Les éléments enregistrés ont été retirés de la file.";
+ toast(added+" nouvelle(s) fiche(s) · "+duplicates+" fiche(s) complétée(s) · "+errors+" erreur(s)");
+ btn.disabled=!batchQueue.some(q=>!q.imported);$("#clearBatchBtn").hidden=!batchQueue.length;await renderBatchPreview();await renderHome();
 }
 
 function analyzePastedText(){
