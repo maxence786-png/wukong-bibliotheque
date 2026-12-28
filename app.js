@@ -1388,10 +1388,10 @@ async function expandZipArchives(selectedFiles,globalCategory){
  const zipApi=window.WukongZip||(window.WukongZipPromise?await window.WukongZipPromise:null);
  if(!zipApi?.ZipReader||!zipApi?.BlobReader||typeof WritableStream==="undefined")throw new Error("Le lecteur ZIP sécurisé n’est pas encore chargé ou les flux de fichiers ne sont pas pris en charge. Vérifie la connexion puis recharge l’application.");
  const isAndroid=/Android/i.test(navigator.userAgent||"");
- const MAX_ENTRIES=1200,MAX_SINGLE=300*1024*1024,MAX_RATIO=1500;
- const MAX_TOTAL=(isAndroid?2:5)*1024*1024*1024,MAX_ARCHIVE_INPUT=isAndroid?500*1024*1024:900*1024*1024;
- const archiveInputTotal=archives.reduce((sum,file)=>sum+Number(file.size||0),0);
- if(archiveInputTotal>MAX_ARCHIVE_INPUT)throw new Error("Les ZIP sélectionnés pèsent "+(archiveInputTotal/1048576).toFixed(0)+" Mo. Pour protéger le téléphone, répartis-les en plusieurs lots (limite actuelle : "+(MAX_ARCHIVE_INPUT/1048576).toFixed(0)+" Mo par préparation).");
+ // Les limites portent sur le contenu réellement extrait, pas sur le poids compressé du ZIP.
+ // Le ZIP est lu par accès aléatoire et chaque entrée est écrite en morceaux de 1 Mio dans IndexedDB.
+ const MAX_ENTRIES=5000,MAX_SINGLE=(isAndroid?2:4)*1024*1024*1024,MAX_RATIO=1500;
+ const MAX_TOTAL=(isAndroid?8:20)*1024*1024*1024;
  let totalExpanded=0,totalEntries=0;
  try{
   for(let a=0;a<archives.length;a++){
@@ -1402,7 +1402,7 @@ async function expandZipArchives(selectedFiles,globalCategory){
    const entries=[];
    for await(const entry of reader.getEntriesGenerator({filenameValidation:"strict"})){
     totalEntries++;
-    if(totalEntries>MAX_ENTRIES)throw new Error("Archive trop volumineuse en nombre de fichiers (limite : "+MAX_ENTRIES+").");
+    if(totalEntries>MAX_ENTRIES)throw new Error("Archive trop volumineuse en nombre de fichiers (limite : "+MAX_ENTRIES+"). Répartis les fichiers en plusieurs ZIP.");
     entries.push(entry);
    }
    if(reader.warnings?.length)console.warn("Avertissements ZIP",archive.name,reader.warnings);
@@ -1414,11 +1414,11 @@ async function expandZipArchives(selectedFiles,globalCategory){
     if(path.startsWith("/")||/^[a-z]:/i.test(path)||path.split("/").some(part=>part===".."||part==="."))throw new Error("Chemin de fichier dangereux détecté dans "+archive.name+" : "+path);
     if(!/\.(mp4|mov|m4v|webm|avi|mkv|3gp|pdf|txt|md|json|csv|srt|vtt)$/i.test(path))continue;
     const size=Number(entry.uncompressedSize||0),compressed=Number(entry.compressedSize||0);
-    if(!Number.isFinite(size)||size<0||size>MAX_SINGLE)throw new Error("Fichier extrait trop volumineux ou taille invalide : "+path);
+    if(!Number.isFinite(size)||size<0||size>MAX_SINGLE)throw new Error("Fichier extrait trop volumineux ou taille invalide pour cet appareil (limite : "+(MAX_SINGLE/1073741824).toFixed(0)+" Go) : "+path);
     if(size===0)continue;
     if((compressed===0&&size>0)||(compressed>0&&size/compressed>MAX_RATIO))throw new Error("Taux de compression anormalement élevé : "+path+". Archive refusée par sécurité.");
     totalExpanded+=size;
-    if(totalExpanded>MAX_TOTAL)throw new Error("Taille totale décompressée supérieure à la limite de "+(MAX_TOTAL/1073741824).toFixed(0)+" Go pour cet appareil. Prépare plusieurs lots.");
+    if(totalExpanded>MAX_TOTAL)throw new Error("Taille totale décompressée supérieure à la limite de "+(MAX_TOTAL/1073741824).toFixed(0)+" Go pour cet appareil. Prépare plusieurs lots ZIP.");
     const name=path.split("/").pop(),type=batchZipMime(path),relativePath=archive.name+"/"+path;
     sources.push({name,type,size,lastModified:archive.lastModified||Date.now(),webkitRelativePath:relativePath,wukongArchiveName:archive.name,wukongArchiveId:archiveId,wukongGlobalCategory:globalCategory||"",store:async(jobId,role)=>{
      $("#batchProgress").textContent="Extraction et sauvegarde par morceaux · "+name;
