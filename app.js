@@ -1235,7 +1235,7 @@ async function expandZipArchives(selectedFiles,globalCategory){
  const readers=[],sources=files.filter(f=>!archives.includes(f)).map(file=>({name:file.name,type:file.type||"application/octet-stream",size:file.size,lastModified:file.lastModified||Date.now(),webkitRelativePath:file.webkitRelativePath||file.name,load:async()=>file}));
  if(!archives.length)return{files:sources,close:async()=>{}};
  const zipApi=window.WukongZip;
- if(!zipApi?.ZipReader||!zipApi?.BlobReader||!zipApi?.BlobWriter)throw new Error("Le lecteur ZIP sécurisé n’est pas encore chargé. Vérifie la connexion puis recharge l’application.");
+ if(!zipApi?.ZipReader||!zipApi?.BlobReader||typeof WritableStream==="undefined")throw new Error("Le lecteur ZIP sécurisé n’est pas encore chargé ou les flux de fichiers ne sont pas pris en charge. Vérifie la connexion puis recharge l’application.");
  const isAndroid=/Android/i.test(navigator.userAgent||"");
  const MAX_ENTRIES=1200,MAX_SINGLE=300*1024*1024,MAX_RATIO=1500;
  const MAX_TOTAL=(isAndroid?2:5)*1024*1024*1024,MAX_ARCHIVE_INPUT=isAndroid?500*1024*1024:900*1024*1024;
@@ -1264,14 +1264,18 @@ async function expandZipArchives(selectedFiles,globalCategory){
     if(!/\.(mp4|mov|m4v|webm|avi|mkv|3gp|pdf|txt|md|json|csv|srt|vtt)$/i.test(path))continue;
     const size=Number(entry.uncompressedSize||0),compressed=Number(entry.compressedSize||0);
     if(!Number.isFinite(size)||size<0||size>MAX_SINGLE)throw new Error("Fichier extrait trop volumineux ou taille invalide : "+path);
+    if(size===0)continue;
     if((compressed===0&&size>0)||(compressed>0&&size/compressed>MAX_RATIO))throw new Error("Taux de compression anormalement élevé : "+path+". Archive refusée par sécurité.");
     totalExpanded+=size;
     if(totalExpanded>MAX_TOTAL)throw new Error("Taille totale décompressée supérieure à la limite de "+(MAX_TOTAL/1073741824).toFixed(0)+" Go pour cet appareil. Prépare plusieurs lots.");
     const name=path.split("/").pop(),type=batchZipMime(path),relativePath=archive.name+"/"+path;
     sources.push({name,type,size,lastModified:archive.lastModified||Date.now(),webkitRelativePath:relativePath,wukongArchiveName:archive.name,wukongGlobalCategory:globalCategory||"",load:async()=>{
      $("#batchProgress").textContent="Extraction sécurisée · "+name;
-     const blob=await entry.getData(new zipApi.BlobWriter(type));
-     if(!(blob instanceof Blob)||blob.size!==size)throw new Error("Extraction incomplète ou taille incorrecte pour "+path+". Le fichier n’a pas été ajouté à la file.");
+     const chunks=[];let actualSize=0;
+     const sink=new WritableStream({write(chunk){const bytes=chunk instanceof Uint8Array?chunk:new Uint8Array(chunk);actualSize+=bytes.byteLength;if(actualSize>MAX_SINGLE)throw new Error("Le contenu réel de "+path+" dépasse la limite de "+(MAX_SINGLE/1048576).toFixed(0)+" Mo. Extraction arrêtée par sécurité.");chunks.push(bytes);}});
+     await entry.getData(sink);
+     if(actualSize!==size)throw new Error("Extraction incomplète ou taille incorrecte pour "+path+". Le fichier n’a pas été ajouté à la file.");
+     const blob=new Blob(chunks,{type});chunks.length=0;
      return new File([blob],name,{type,lastModified:archive.lastModified||Date.now()});
     }});
     $("#batchProgress").textContent="Indexation ZIP · "+archive.name+" · "+(i+1)+"/"+entries.length+" fichiers";
