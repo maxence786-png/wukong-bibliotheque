@@ -38,7 +38,7 @@ async function loadChunkedFile(meta){
  return new File(records.map(item=>item.blob),meta.name,{type:meta.type||"application/octet-stream",lastModified:meta.lastModified||Date.now()});
 }
 async function deleteImportChunks(jobId,role=null){
- await new Promise((resolve,reject)=>{let settled=false;const transaction=db.transaction(CHUNK_STORE,"readwrite"),store=transaction.objectStore(CHUNK_STORE),range=role?IDBKeyRange.only([jobId,role]):IDBKeyRange.bound([jobId,""],[jobId,"\\uffff"]);const request=store.openCursor(range);request.onsuccess=()=>{const cursor=request.result;if(cursor){cursor.delete();cursor.continue();}};request.onerror=()=>{if(!settled){settled=true;reject(request.error);}};transaction.oncomplete=()=>{if(!settled){settled=true;resolve();}};transaction.onerror=()=>{if(!settled){settled=true;reject(transaction.error);}};transaction.onabort=()=>{if(!settled){settled=true;reject(transaction.error);}};});
+ await new Promise((resolve,reject)=>{let settled=false;const transaction=db.transaction(CHUNK_STORE,"readwrite"),store=transaction.objectStore(CHUNK_STORE),range=role?IDBKeyRange.only([jobId,role]):IDBKeyRange.bound([jobId,""],[jobId,"\uffff"]);const request=store.openCursor(range);request.onsuccess=()=>{const cursor=request.result;if(cursor){cursor.delete();cursor.continue();}};request.onerror=()=>{if(!settled){settled=true;reject(request.error);}};transaction.oncomplete=()=>{if(!settled){settled=true;resolve();}};transaction.onerror=()=>{if(!settled){settled=true;reject(transaction.error);}};transaction.onabort=()=>{if(!settled){settled=true;reject(transaction.error);}};});
 }
 async function storeZipEntryInChunks(entry,meta,jobId,role,maxSize){
  const CHUNK_SIZE=1024*1024;let total=0,index=0,pending=new Uint8Array(0);
@@ -1259,7 +1259,7 @@ function batchZipMime(path){
 }
 async function expandZipArchives(selectedFiles,globalCategory){
  const files=[...selectedFiles],archives=files.filter(f=>/\.zip$/i.test(f.name||"")||/application\/(?:zip|x-zip-compressed)/i.test(f.type||""));
- const readers=[],sources=files.filter(f=>!archives.includes(f)).map(file=>({name:file.name,type:file.type||"application/octet-stream",size:file.size,lastModified:file.lastModified||Date.now(),webkitRelativePath:file.webkitRelativePath||file.name,load:async()=>file}));
+ const readers=[],sources=files.filter(f=>!archives.includes(f)).map(file=>({name:file.name,type:file.type||"application/octet-stream",size:file.size,lastModified:file.lastModified||Date.now(),webkitRelativePath:file.webkitRelativePath||file.name,store:async(jobId,role)=>persistBlobInChunks(file,file,jobId,role)}));
  if(!archives.length)return{files:sources,close:async()=>{}};
  const zipApi=window.WukongZip;
  if(!zipApi?.ZipReader||!zipApi?.BlobReader||typeof WritableStream==="undefined")throw new Error("Le lecteur ZIP sécurisé n’est pas encore chargé ou les flux de fichiers ne sont pas pris en charge. Vérifie la connexion puis recharge l’application.");
@@ -1296,14 +1296,9 @@ async function expandZipArchives(selectedFiles,globalCategory){
     totalExpanded+=size;
     if(totalExpanded>MAX_TOTAL)throw new Error("Taille totale décompressée supérieure à la limite de "+(MAX_TOTAL/1073741824).toFixed(0)+" Go pour cet appareil. Prépare plusieurs lots.");
     const name=path.split("/").pop(),type=batchZipMime(path),relativePath=archive.name+"/"+path;
-    sources.push({name,type,size,lastModified:archive.lastModified||Date.now(),webkitRelativePath:relativePath,wukongArchiveName:archive.name,wukongGlobalCategory:globalCategory||"",load:async()=>{
-     $("#batchProgress").textContent="Extraction sécurisée · "+name;
-     const chunks=[];let actualSize=0;
-     const sink=new WritableStream({write(chunk){const bytes=chunk instanceof Uint8Array?chunk:new Uint8Array(chunk);actualSize+=bytes.byteLength;if(actualSize>MAX_SINGLE)throw new Error("Le contenu réel de "+path+" dépasse la limite de "+(MAX_SINGLE/1048576).toFixed(0)+" Mo. Extraction arrêtée par sécurité.");chunks.push(bytes);}});
-     await entry.getData(sink);
-     if(actualSize!==size)throw new Error("Extraction incomplète ou taille incorrecte pour "+path+". Le fichier n’a pas été ajouté à la file.");
-     const blob=new Blob(chunks,{type});chunks.length=0;
-     return new File([blob],name,{type,lastModified:archive.lastModified||Date.now()});
+    sources.push({name,type,size,lastModified:archive.lastModified||Date.now(),webkitRelativePath:relativePath,wukongArchiveName:archive.name,wukongGlobalCategory:globalCategory||"",store:async(jobId,role)=>{
+     $("#batchProgress").textContent="Extraction et sauvegarde par morceaux · "+name;
+     return storeZipEntryInChunks(entry,{name,type,size,lastModified:archive.lastModified||Date.now(),webkitRelativePath:relativePath},jobId,role,MAX_SINGLE);
     }});
     $("#batchProgress").textContent="Indexation ZIP · "+archive.name+" · "+(i+1)+"/"+entries.length+" fichiers";
    }
