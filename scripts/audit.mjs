@@ -556,5 +556,50 @@ check("Dépendances PDF.js préchargées pour le mode hors connexion", () => {
   assert.match(sw, /if\(OPTIONAL_ASSETS\.includes\(url\.href\)\)/, "Cache réseau des dépendances PDF.js absent");
 });
 
+await checkAsync("Indexation multi-ZIP et fermeture des lecteurs après erreur", async () => {
+  const start = app.indexOf("function batchZipMime(");
+  const end = app.indexOf("function describeImportStorageError(", start);
+  assert.ok(start >= 0 && end > start, "Fonctions d'indexation ZIP introuvables");
+  let closeCount = 0;
+  let idCount = 0;
+  class FakeBlobReader { constructor(blob) { this.blob = blob; } }
+  class FakeZipReader {
+    constructor(blobReader) { this.archive = blobReader.blob; this.warnings = []; }
+    async *getEntriesGenerator() { for (const entry of this.archive.entries) yield entry; }
+    async close() { closeCount++; }
+  }
+  const context = {
+    window: { WukongZip: { ZipReader: FakeZipReader, BlobReader: FakeBlobReader } },
+    navigator: { userAgent: "Android" },
+    WritableStream,
+    crypto: { randomUUID: () => "archive-test-" + (++idCount) },
+    document: { querySelector: () => ({ textContent: "" }) },
+    console,
+    Error,
+    Number,
+    String,
+    Math,
+    Set
+  };
+  vm.runInNewContext(app.slice(start, end) + String.fromCharCode(10) + "globalThis.expandZipArchives = expandZipArchives;", context);
+  const makeEntry = (filename, overrides = {}) => ({
+    filename, directory: false, encrypted: false, symlink: false,
+    uncompressedSize: 128, compressedSize: 128, ...overrides
+  });
+  const firstArchive = { name: "collection.zip", type: "application/zip", size: 256, lastModified: 1, entries: [makeEntry("Lot/Tao-video.mp4")] };
+  const secondArchive = { name: "collection.zip", type: "application/zip", size: 256, lastModified: 1, entries: [makeEntry("Lot/Tao-video.mp4")] };
+  const prepared = await context.expandZipArchives([firstArchive, secondArchive], "Taos");
+  assert.equal(prepared.files.length, 2, "Deux archives homonymes contenant le même chemin doivent produire deux sources distinctes");
+  assert.notEqual(prepared.files[0].wukongArchiveId, prepared.files[1].wukongArchiveId, "Chaque archive doit recevoir un identifiant indépendant");
+  assert.equal(prepared.files[0].wukongArchiveName, prepared.files[1].wukongArchiveName, "Le scénario doit bien couvrir deux ZIP portant le même nom");
+  assert.equal(prepared.files[0].wukongGlobalCategory, "Taos", "La catégorie globale doit être propagée aux fichiers extraits");
+  await prepared.close();
+  assert.equal(closeCount, 2, "Tous les lecteurs doivent être fermés après une indexation réussie");
+  closeCount = 0;
+  const encryptedArchive = { name: "locked.zip", type: "application/zip", size: 128, entries: [makeEntry("secret.pdf", { encrypted: true })] };
+  await assert.rejects(() => context.expandZipArchives([encryptedArchive], "Taos"), /mot de passe non prise en charge/, "Une archive chiffrée doit être refusée");
+  assert.equal(closeCount, 1, "Le lecteur doit aussi être fermé quand l'indexation échoue");
+});
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log("\nAudit Wukong terminé.");
