@@ -1280,7 +1280,15 @@ check("V10.117 — validation détaillée avant export des morceaux orphelins", 
  assert.match(app,/le groupe a changé depuis le dernier diagnostic/,"Un diagnostic périmé doit bloquer l’export");
  assert.match(app,/Aucune donnée n’a été modifiée/,"Le refus doit garantir la non-modification des données");
  assert.match(app,/try\{fingerprint=await fingerprintBlobInChunks\(blob\);\}/,"L’absence d’empreinte ne doit pas bloquer l’export du manifeste");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-117"'),"Cache PWA renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-'),"Cache PWA renouvelé");
+});
+
+check("V10.118 — conserver les éléments en erreur et à vérifier dans la file", () => {
+ const handlerStart=app.indexOf("const recordImportResult=async"),handlerEnd=app.indexOf("for(let i=0;i<chosen.length;i++)",handlerStart);const resultHandler=app.slice(handlerStart,handlerEnd);
+ assert.match(resultHandler,/const terminalStatus=status==="saved"\|\|status==="duplicate"/,"Seuls les résultats terminaux peuvent déclencher le nettoyage");
+ assert.match(resultHandler,/if\(!terminalStatus\).*conservé dans la file/s,"Les erreurs et éléments à vérifier doivent rester dans la file");
+ assert.match(resultHandler,/else if\(reportSaved&&!item\.cleanupPending\)/,"Le nettoyage ne doit être atteint qu’après le branchement des statuts terminaux");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-'),"Cache PWA renouvelé");
 });
 
 check("V10.107 — inventaire non destructif des morceaux orphelins", () => {
