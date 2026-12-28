@@ -1,3 +1,12 @@
+## V10.134 — recherche et filtres du manifeste ZIP
+
+- Recherche instantanée dans les noms de fichiers, les fiches associées et les candidats.
+- Filtre par état : intégré, doublon/complété, à vérifier, erreur, attente, candidat ou sans association.
+- Les associations affichent maintenant le titre lisible de la fiche en plus de son identifiant et de son résultat.
+- Les candidats affichent également le titre de leur élément de file.
+- Correction de la version figée dans l’export JSON de réconciliation.
+- Filtrage local dans le navigateur, sans réseau ni modification des données ; aucun média supprimé.
+
 ## V10.133 — affichage intégral du manifeste ZIP
 
 - La réconciliation propose désormais une rubrique repliable listant chaque fichier source du ZIP.
