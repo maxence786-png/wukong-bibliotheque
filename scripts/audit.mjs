@@ -301,6 +301,35 @@ check("Suppression individuelle de la file sans perte en cas d’échec", () => 
   assert.match(fn, /await deleteImportChunks\(id\);await deleteJob\(id\)/, "Les morceaux doivent être supprimés avant l’enregistrement de file");
   assert.match(fn, /catch\(error\)[\s\S]*l’élément reste dans la file/, "En cas d’échec, l’élément doit rester récupérable et afficher un message");
 });
+await checkAsync("Suppression individuelle : échec puis reprise sans perte", async () => {
+  const start = app.indexOf("async function removeBatchQueueItem(");
+  const end = app.indexOf("function restoreFile(", start);
+  assert.ok(start >= 0 && end > start, "Fonction de suppression introuvable");
+  const source = app.slice(start, end) + String.fromCharCode(10) + "globalThis.removeBatchQueueItem = removeBatchQueueItem;";
+  const events = [];
+  let fail = true;
+  const context = {
+    batchQueue: [{ id: "job-remove", video: { name: "test.mp4" } }],
+    confirm: () => true,
+    deleteImportChunks: async (id) => {
+      events.push("chunks:" + id);
+      if (fail) throw new Error("simulated storage error");
+    },
+    deleteJob: async (id) => { events.push("job:" + id); },
+    renderBatchPreview: async () => {},
+    toast: () => {},
+    console: { warn() {} },
+    $: () => ({ textContent: "", hidden: false })
+  };
+  vm.runInNewContext(source, context);
+  await context.removeBatchQueueItem("job-remove");
+  assert.equal(context.batchQueue.length, 1, "Le travail doit rester dans la file après l’échec du nettoyage");
+  assert.deepEqual(events, ["chunks:job-remove"], "L’enregistrement ne doit pas être supprimé si les morceaux restent");
+  fail = false;
+  await context.removeBatchQueueItem("job-remove");
+  assert.deepEqual(events, ["chunks:job-remove", "chunks:job-remove", "job:job-remove"], "La reprise doit nettoyer les morceaux avant l’enregistrement");
+  assert.equal(context.batchQueue.length, 0, "Le travail doit disparaître après le nettoyage réussi");
+});
 check("Associations ZIP testées sur des noms réels", () => {
   const start = app.indexOf("function batchStem(");
   const end = app.indexOf("async function extractPdfText(", start);
