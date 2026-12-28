@@ -486,3 +486,7 @@ Un PDF isolé peut directement créer une nouvelle fiche technique, avec un titr
 
 ### V10.126 — analyse IA des PDF isolés
 Les PDF isolés peuvent être analysés individuellement avec Gemini avant la création d’une fiche. Les propositions de titre, catégorie, description, étapes, objectifs, points techniques, erreurs, matériel, nom chinois et pinyin sont modifiables. Le texte extrait localement et le résultat IA sont conservés dans la fiche ; l’instructeur doit relire et valider les informations. Seul le PDF est envoyé à Gemini, jamais la vidéo. En cas d’échec, le document reste dans la file.
+
+
+### V10.127 — analyse Gemini en lot des PDF isolés
+Le bouton global d’analyse Gemini traite désormais aussi les PDF isolés, en plus des PDF associés aux vidéos. La progression, la pause et la reprise incluent ces documents. Chaque analyse reste indépendante, le résultat est sauvegardé dans la file et le PDF demeure disponible en cas d’erreur. Les vidéos ne sont jamais envoyées à Gemini.
