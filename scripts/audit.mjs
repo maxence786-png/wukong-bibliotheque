@@ -996,5 +996,13 @@ check("Aperçus photo/vidéo différés et libérés à la fermeture de vue", ()
   assert.match(css, /\.tech-thumb-video/, "Le style de l'aperçu vidéo doit exister");
 });
 
+check("Nettoyage des imports terminés sans perte des fiches enregistrées", () => {
+  assert.match(app, /const cleaned=await cleanupImportedQueueChunks\(q,extraPdfMetas\);/, "Les morceaux temporaires doivent être nettoyés après la transaction d'enregistrement");
+  assert.match(app, /if\(cleaned\)\{try\{await deleteJob\(q\.id\);batchQueue=batchQueue\.filter\(item=>item\.id!==q\.id\);\}/, "Un import terminé doit quitter la file après nettoyage réussi");
+  assert.match(app, /const completed=jobs\.filter\(q=>q\.imported\);for\(const q of completed\)\{const cleaned=await cleanupImportedQueueChunks\(q\);if\(cleaned\)\{try\{await deleteJob\(q\.id\);/, "Les marqueurs d'import terminés doivent être récupérés après redémarrage");
+  assert.match(app, /const remaining=batchQueue\.filter\(q=>!q\.imported\)\.length/, "Le bilan doit distinguer les éléments restants des éléments enregistrés");
+  assert.match(app, /await renderBatchPreview\(\);await renderHome\(\);/, "La file affichée doit être actualisée après l'import");
+});
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log("\nAudit Wukong terminé.");
