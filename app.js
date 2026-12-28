@@ -1455,7 +1455,7 @@ async function cleanupImportedQueueChunks(q,extraMetas=[]){
 }
 async function restoreBatchQueue(){
  const jobs=(await allJobs()).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
- const interrupted=jobs.filter(q=>q.state==="preparing"||q.state==="staged");for(const q of interrupted){try{await deleteJob(q.id);await deleteImportChunks(q.id);}catch(error){console.warn("Nettoyage d’un import interrompu impossible",error);}}
+ const interrupted=jobs.filter(q=>q.state==="preparing"||q.state==="staged");for(const q of interrupted){try{await deleteImportChunks(q.id);await deleteJob(q.id);}catch(error){console.warn("Nettoyage d’un import interrompu impossible ; il sera retenté au prochain démarrage",error);}}
  const completed=jobs.filter(q=>q.imported);for(const q of completed)await cleanupImportedQueueChunks(q);
  batchQueue=jobs.filter(q=>q.state!=="preparing"&&q.state!=="staged").map(q=>({...q,video:q.video?restoreFile(q.video):null,pdf:q.pdf?restoreFile(q.pdf):null,descriptor:q.descriptor?restoreFile(q.descriptor):null}));
  if(batchQueue.length){renderBatchPreview();$("#batchProgress").textContent=batchQueue.filter(q=>!q.imported).length+" élément(s) à reprendre dans la file locale · "+batchQueue.filter(q=>q.imported).length+" déjà enregistré(s).";$("#resumeBatchBtn").hidden=false;$("#clearBatchBtn").hidden=false;}
