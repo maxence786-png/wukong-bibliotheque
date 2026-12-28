@@ -118,13 +118,31 @@ check("Validation de signature des PDF avant stockage", () => {
   assert.match(app, /for\(const pdf of pdfs\)\{const validation=await validatePdfFile\(pdf\)/, "Préparation de lot non protégée");
   assert.match(app, /const validation=await validatePdfFile\(q\.pdf\)/, "Rattachement PDF isolé non protégé");
 });
-check("Audit final V10.59 à V10.68", () => {
+check("Audit final V10.59 à V10.69", () => {
   assert.match(app, /validateRestoredPdfBlob/, "Contrôle des PDF de sauvegarde absent");
   assert.match(app, /quotaKnown/, "Repli si quota navigateur indisponible absent");
   assert.match(app, /pixelBudget=16000000/, "Limite mémoire canvas PDF absente");
   assert.match(app, /aria-live","polite"/, "Annonce accessible du rendu PDF absente");
   assert.match(app, /role","alert"/, "Alerte accessible PDF absente");
-  assert.match(sw, /wukong-shell-v10-68/, "Cache PWA non synchronisé avec la version");
+  assert.match(sw, /wukong-shell-v10-69/, "Cache PWA non synchronisé avec la version");
+});
+check("Import ZIP massif sécurisé", () => {
+  assert.match(html, /id="batchZipFiles"/, "Sélecteur de fichiers ZIP absent");
+  assert.match(html, /id="batchGlobalCategory"/, "Catégorie globale ZIP absente");
+  assert.match(html, /jszip\/3\.10\.1\/jszip\.min\.js/, "Dépendance JSZip versionnée absente");
+  assert.match(sw, /jszip\/3\.10\.1\/jszip\.min\.js/, "JSZip absent du cache hors connexion");
+  assert.match(app, /async function expandZipArchives\(selectedFiles,globalCategory\)/, "Décompression ZIP locale absente");
+  assert.match(app, /MAX_ENTRIES=1200/, "Limite du nombre d'entrées ZIP absente");
+  assert.match(app, /MAX_TOTAL=1200\*1024\*1024/, "Limite de taille décompressée absente");
+  assert.match(app, /MAX_SINGLE=300\*1024\*1024/, "Limite par fichier extrait absente");
+  assert.match(app, /MAX_RATIO=1500/, "Protection contre les taux de compression anormaux absente");
+  assert.match(app, /part==="\.\."\|\|part==="\."/ , "Protection contre les chemins ZIP dangereux absente");
+  assert.match(app, /file\.wukongGlobalCategory=globalCategory/, "Catégorie globale non transmise aux fichiers extraits");
+  assert.match(app, /function matchingFile\(video,files\)/, "Association des fiches et vidéos absente");
+  assert.match(app, /document unique du même dossier/, "Association d'une fiche commune à plusieurs vidéos absente");
+  assert.match(app, /data-confirm-pdf/, "Confirmation manuelle des associations incertaines absente");
+  assert.match(app, /Confirme d’abord manuellement l’association/, "Contrôle de confirmation avant import absent");
+  assert.match(app, /if\(!oldQueueReplaced\)[\s\S]*ancienne file a été conservée/, "Conservation de l'ancienne file en cas d'échec absente");
 });
 check("Récupération des erreurs de démarrage", () => {
   assert.match(app, /function showStartupError\(error\)/, "Gestionnaire d'erreur de démarrage absent");
