@@ -1043,3 +1043,13 @@ check("V10.95 — centre de diagnostic non destructif des imports ZIP", () => {
   assert.match(css, /\.import-diagnostic-item/, "Les résultats doivent être lisibles sur mobile");
   assert.match(sw, /wukong-shell-v10-95/, "Le cache PWA doit être renouvelé");
 });
+
+check("V10.96 — récupération guidée et ciblée des imports", () => {
+  assert.match(app, /async function verifyImportDiagnosticJob\(/, "La vérification ciblée d’un import doit exister");
+  assert.match(app, /async function retryImportDiagnosticGemini\(/, "La reprise Gemini ciblée doit exister");
+  assert.match(app, /data-diagnostic-verify/, "L’action de vérification doit être affichée");
+  assert.match(app, /data-diagnostic-gemini/, "L’action de reprise Gemini doit être affichée");
+  assert.match(app, /analyzeBatchPdfWithGemini\(jobId\)/, "L’analyse doit pouvoir cibler un seul import");
+  assert.match(app, /Aucun fichier n’a été modifié/, "Le diagnostic doit rester non destructif");
+  assert.match(sw, /wukong-shell-v10-96/, "Le cache PWA doit être renouvelé");
+});
