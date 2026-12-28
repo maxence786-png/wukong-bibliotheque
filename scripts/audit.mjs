@@ -990,3 +990,20 @@ check("Nettoyage des imports terminés sans perte des fiches enregistrées", () 
 
 if (process.exitCode) process.exit(process.exitCode);
 console.log("\nAudit Wukong terminé.");
+
+check("Accès mobile direct à l'importation en masse", () => {
+  assert.match(html, /id="topBulk"[^>]*data-view="bulk"|id="topBulk"/, "Le bouton Import ZIP doit être présent dans la barre supérieure mobile");
+  assert.match(app, /\$\("#topBulk"\)\.onclick=\(\)=>go\("bulk"\)/, "Le bouton Import ZIP doit ouvrir la vue d'importation en masse");
+  assert.match(html, /id="bulkView"/, "La vue d'importation en masse doit rester disponible");
+});
+check("Aperçu vidéo visible et clairement identifiable dans les cartes", () => {
+  assert.match(app, /video-play-indicator/, "Un indicateur visuel de lecture doit apparaître sur les cartes vidéo");
+  assert.match(css, /\.tech-thumb\.video-preview\{height:178px/, "Les aperçus vidéo doivent être plus hauts sur grand écran");
+  assert.match(css, /\.tech-thumb\.video-preview\{height:158px/, "Les aperçus vidéo doivent rester lisibles sur mobile");
+  assert.match(css, /\.video-play-indicator/, "Le repère visuel de lecture doit être stylé");
+});
+
+check("Priorité de l'aperçu vidéo lorsqu'une fiche contient vidéo et photo", () => {
+  const cardSource = app.slice(app.indexOf("function card(t)"), app.indexOf("function activateCardVideoPreviews"));
+  assert.match(cardSource, /video=media\\.find\\(m=>mediaKind\\(m\\)==='video'&&m\\.blob\\),thumb=!video&&media\\.find\\(m=>mediaKind\\(m\\)==='image'&&m\\.blob\\)/, "Une vidéo disponible doit être choisie avant la photo dans la carte de bibliothèque");
+});
