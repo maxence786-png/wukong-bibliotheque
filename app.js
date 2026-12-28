@@ -1644,7 +1644,7 @@ async function retryImportDiagnosticGemini(jobId){
 function exportImportDiagnostics(){
  const host=$("#importDiagnostics"),rows=host?.dataset.diagnostics;if(!rows){toast("Actualise d’abord le diagnostic.");return;}
  const blob=new Blob([JSON.stringify({application:"Wukong",generatedAt:new Date().toISOString(),diagnostics:JSON.parse(rows)},null,2)],{type:"application/json"});
- const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="wukong-diagnostic-imports-"+new Date().toISOString().slice(0,10)+".json";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ downloadBlob(blob,"wukong-diagnostic-imports-"+new Date().toISOString().slice(0,10)+".json");
 }
 async function restoreBatchQueue(){
  const jobs=(await allJobs()).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
