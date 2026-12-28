@@ -1225,7 +1225,7 @@ async function expandZipArchives(selectedFiles,globalCategory){
  if(!window.JSZip)throw new Error("Le lecteur ZIP n’est pas chargé. Connecte-toi une première fois à Internet, recharge l’application, puis réessaie.");
  const expanded=files.filter(f=>!archives.includes(f));
  const MAX_ENTRIES=1200,MAX_TOTAL=1200*1024*1024,MAX_SINGLE=300*1024*1024,MAX_RATIO=1500;
- let totalExpanded=0,totalEntries=0;
+ let totalExpanded=0,actualExpanded=0,totalEntries=0;
  for(let a=0;a<archives.length;a++){
   const archive=archives[a];
   $("#batchProgress").textContent="Ouverture de l’archive "+(a+1)+"/"+archives.length+" : "+archive.name;
@@ -1245,7 +1245,7 @@ async function expandZipArchives(selectedFiles,globalCategory){
    $("#batchProgress").textContent="Décompression locale · "+archive.name+" · "+(i+1)+"/"+entries.length+" fichiers";
    const blob=await entry.async("blob");
    if(!blob.size)continue;
-   if(blob.size>MAX_SINGLE)throw new Error("Fichier extrait trop volumineux après décompression : "+path);
+   if(blob.size>MAX_SINGLE)throw new Error("Fichier extrait trop volumineux après décompression : "+path);actualExpanded+=blob.size;if(actualExpanded>MAX_TOTAL)throw new Error("Taille réellement extraite supérieure à 1,2 Go. Répartis l’archive en plusieurs ZIP.");
    const ext=path.split(".").pop().toLowerCase();const videoMimes={mp4:"video/mp4",mov:"video/quicktime",m4v:"video/x-m4v",webm:"video/webm",avi:"video/x-msvideo",mkv:"video/x-matroska","3gp":"video/3gpp"};
    const mime=ext==="pdf"?"application/pdf":videoMimes[ext]||blob.type||"text/plain";
    const file=new File([blob],path.split("/").pop(),{type:mime,lastModified:archive.lastModified||Date.now()});
