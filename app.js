@@ -1650,6 +1650,7 @@ async function repairImportDiagnosticSource(jobId,role,file,target=role){
   if(Array.isArray(job.pdfs))job.pdfs=job.pdfs.map(meta=>meta===oldMeta?staged:meta);
   if(Array.isArray(job.pdfCandidates))job.pdfCandidates=job.pdfCandidates.map(candidate=>candidate?.meta===oldMeta?{...candidate,name:staged.name,size:staged.size,meta:staged}:candidate);
   job.cleanupMetas=[...(job.cleanupMetas||[]),oldMeta].filter((meta,index,array)=>meta?.chunked&&array.findIndex(other=>other.jobId===meta.jobId&&other.role===meta.role)===index);
+  job.repairHistory=[...(job.repairHistory||[]),{id:crypto.randomUUID(),at:Date.now(),kind:"single",status:"active",changes:[{target,oldMeta,newMeta:staged}]}];
   job.diagnosticLastCheck={at:Date.now(),passed:1,failed:0,messages:["Source réassociée et relue : "+file.name+" ("+file.size+" octets). Ancienne source conservée jusqu’au nettoyage normal après intégration."]};
   await saveJob(job);committed=true;
   const active=batchQueue.find(item=>String(item.id)===String(job.id));
@@ -1719,6 +1720,7 @@ async function repairImportDiagnosticSources(jobId,files){
    updated.cleanupMetas.push(oldMeta);
   }
   updated.cleanupMetas=updated.cleanupMetas.filter((meta,index,array)=>meta?.chunked&&array.findIndex(other=>other.jobId===meta.jobId&&other.role===meta.role)===index);
+  updated.repairHistory=[...(updated.repairHistory||[]),{id:crypto.randomUUID(),at:Date.now(),kind:"batch",status:"active",changes:stagedItems.map(entry=>({target:entry.item.target,oldMeta:entry.current,newMeta:entry.staged}))}];
   updated.diagnosticLastCheck={at:Date.now(),passed:stagedItems.length,failed:0,messages:stagedItems.map(entry=>"Source réassociée et relue : "+entry.staged.name+" ("+entry.staged.size+" octets).")};
   await saveJob(updated);committed=true;
   const active=batchQueue.find(item=>String(item.id)===String(job.id));if(active)Object.assign(active,updated);
