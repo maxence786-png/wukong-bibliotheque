@@ -81,7 +81,7 @@ function revokeViewObjectURLs(view){
  for(const url of urls)URL.revokeObjectURL(url);
  viewObjectUrls.delete(view);
 }
-function go(view){const target=$("#"+view+"View");if(!target){console.warn("Vue Wukong inconnue :",view);toast("Cette rubrique n’est pas disponible.");return false;}if(currentView!==view)revokeViewObjectURLs(currentView);currentView=view;document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));target.classList.add("active");document.querySelectorAll(".nav-link").forEach(b=>b.classList.toggle("active",b.dataset.view===view));$("#crumb").textContent=({home:"Accueil",library:"Bibliothèque",favorites:"Favoris",add:"Ajouter",detail:"Fiche technique",storage:"Stockage",documents:"Documents fédéraux",paths:"Parcours techniques",control:"Contrôle"}[view]||view);window.scrollTo(0,0);if(view==="library")renderLibrary();if(view==="paths")renderLearningPaths();if(view==="favorites")renderFavorites();if(view==="storage")renderStorage();if(view==="documents")renderDocuments();if(view==="control")updateControlModelLabel();return true;}
+function go(view){const target=$("#"+view+"View");if(!target){console.warn("Vue Wukong inconnue :",view);toast("Cette rubrique n’est pas disponible.");return false;}if(currentView!==view){if(currentView==="detail")cleanupPdfViewers();revokeViewObjectURLs(currentView);}currentView=view;document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));target.classList.add("active");document.querySelectorAll(".nav-link").forEach(b=>b.classList.toggle("active",b.dataset.view===view));$("#crumb").textContent=({home:"Accueil",library:"Bibliothèque",favorites:"Favoris",add:"Ajouter",detail:"Fiche technique",storage:"Stockage",documents:"Documents fédéraux",paths:"Parcours techniques",control:"Contrôle"}[view]||view);window.scrollTo(0,0);if(view==="library")renderLibrary();if(view==="paths")renderLearningPaths();if(view==="favorites")renderFavorites();if(view==="storage")renderStorage();if(view==="documents")renderDocuments();if(view==="control")updateControlModelLabel();return true;}
 function categorySetup(){const html='<option value="">Choisir les catégories ci-dessous</option>'+CATEGORIES.map(c=>`<option value="${escapeHTML(c[0])}">${escapeHTML(c[0])}</option>`).join("");$("#formCategory").innerHTML=html;$("#categoryFilter").innerHTML='<option value="">Toutes les catégories</option>'+html;$("#categoryGrid").innerHTML=CATEGORIES.map(c=>`<button class="category-card" data-category="${escapeHTML(c[0])}"><span class="category-arrow">↗</span><div class="category-icon">${c[2]}</div><b>${escapeHTML(c[0])}</b><small>${escapeHTML(c[1])}</small></button>`).join("");const host=$("#formCategories");if(host){host.innerHTML=CATEGORIES.map(c=>'<label class="category-choice"><input type="checkbox" name="categories" value="'+escapeHTML(c[0])+'"><span>'+escapeHTML(c[0])+'</span></label>').join("");host.addEventListener("change",()=>{const chosen=host.querySelector('input[name="categories"]:checked');$("#formCategory").value=chosen?.value||"";});}}
 async function setupDocumentOptions(){const docs=await allDocs();const select=$("#sourceDocumentSelect");if(select)select.innerHTML='<option value="">Aucun document associé</option>'+docs.map(d=>`<option value="${escapeHTML(d.id)}">${escapeHTML(d.federation)} · ${escapeHTML(d.title)}</option>`).join("");}
 function techniqueCategories(t){const values=Array.isArray(t.categories)?t.categories:[];return [...new Set([t.category,...values].filter(x=>CATEGORIES.some(c=>c[0]===x)))];}
@@ -394,13 +394,18 @@ async function editTechnique(id){
  for(const key of ["name","chinese","pinyin","category","difficulty","description","steps","objectives","technicalCues","commonMistakes","equipment","sourceUrl","sourceFederation","sourceGrade","sourceDocument","sourcePage"]){const field=f.elements.namedItem(key);if(field)field.value=t[key]??"";}const selectedCats=techniqueCategories(t);f.querySelectorAll('input[name="categories"]').forEach(input=>input.checked=selectedCats.includes(input.value));$("#formCategory").value=selectedCats[0]||"";
  f.elements.tags.value=(t.tags||[]).join(", ");$("#analysisFeedback").textContent="Modification de la fiche. Les médias existants sont conservés ; les nouveaux fichiers seront ajoutés.";$("#pasteSourceText").value="";f.scrollIntoView({behavior:"smooth",block:"start"});
 }
+const activePdfDocuments=new Set();
+function cleanupPdfViewers(){
+ for(const pdf of activePdfDocuments){try{const result=pdf.destroy();if(result&&typeof result.catch==="function")result.catch(error=>console.warn("Nettoyage PDF",error));}catch(error){console.warn("Nettoyage PDF",error);}}
+ activePdfDocuments.clear();
+}
 async function mountPdfViewer(host,blob,title="Document PDF"){
  if(!host||!blob)return;
  const fallback='<div class="pdf-reader-error"><b>Lecture intégrée indisponible</b><p>'+escapeHTML(title)+' · '+formatBytes(blob.size)+'</p><p>Le fichier original est conservé. Tu peux l’ouvrir dans un lecteur PDF externe.</p><a class="detail-file-link" target="_blank" rel="noopener" href="'+createViewObjectURL(blob)+'">Ouvrir le PDF séparément</a></div>';
  if(!window.pdfjsLib){host.innerHTML=fallback;return;}
  try{
   window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-  const data=await blob.arrayBuffer(),pdf=await window.pdfjsLib.getDocument({data}).promise;
+  const data=await blob.arrayBuffer(),pdf=await window.pdfjsLib.getDocument({data}).promise;activePdfDocuments.add(pdf);
   let page=1,scale=1,renderTask=null,renderToken=0;
   host.innerHTML='<div class="pdf-reader-toolbar"><button type="button" data-pdf-prev aria-label="Page précédente">‹</button><span data-pdf-page>Page 1 / '+pdf.numPages+'</span><button type="button" data-pdf-next aria-label="Page suivante">›</button><span class="pdf-reader-spacer"></span><button type="button" data-pdf-zoom-out aria-label="Réduire">−</button><button type="button" data-pdf-zoom-in aria-label="Agrandir">＋</button><button type="button" data-pdf-fit>Adapter</button></div><div class="pdf-reader-canvas-wrap"><canvas class="pdf-reader-canvas" aria-label="'+escapeHTML(title)+'"></canvas></div><div class="pdf-reader-foot" data-pdf-foot>'+pdf.numPages+' page(s) · Chargement…</div>';
   const canvas=host.querySelector("canvas"),ctx=canvas.getContext("2d"),pageLabel=host.querySelector("[data-pdf-page]"),foot=host.querySelector("[data-pdf-foot]");if(foot){foot.setAttribute("role","status");foot.setAttribute("aria-live","polite");}if(pageLabel)pageLabel.setAttribute("aria-live","polite");
@@ -517,7 +522,7 @@ async function deleteTechniqueAndRelations(id){
  librarySelectedIds.delete(String(id));
 }
 async function openDetail(id){
- revokeViewObjectURLs("detail");currentDetailId=id;
+ cleanupPdfViewers();revokeViewObjectURLs("detail");currentDetailId=id;
  const t=(await allTech()).find(x=>x.id===id);if(!t)return;
  go("detail");
  const media=t.media||[];
