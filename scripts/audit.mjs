@@ -1345,3 +1345,13 @@ check("V10.123 — bilan distinct des vidéos et PDF isolés", () => {
  assert.ok(app.includes('btn.disabled=!batchQueue.some(q=>!q.imported&&q.kind!=="orphan-pdf")'), "L’action d’import vidéo doit être désactivée lorsqu’il ne reste que des PDF à rattacher");
  assert.ok(sw.includes('const CACHE="wukong-shell-v10-123"'), "Cache PWA renouvelé");
 });
+
+
+check("V10.124 — suggestions prudentes de rattachement des PDF isolés", () => {
+ assert.match(app,/function suggestTechniqueForOrphanPdf\(pdfName,techniques\)/,"Le rapprochement des PDF isolés doit être centralisé");
+ assert.match(app,/best\.common<2\|\|best\.dice<\.55/,"Une suggestion exige plusieurs mots communs ou une correspondance exacte");
+ assert.match(app,/best\.dice-second\.dice<\.14/,"Les résultats trop proches ne doivent pas être proposés automatiquement");
+ assert.match(app,/suggestTechniqueForOrphanPdf\(q\.pdf\?\.name\|\|\"\",existingTechniques\)/,"La file doit calculer une suggestion pour chaque PDF isolé");
+ assert.match(app,/Vérifie avant de rattacher/,"La suggestion doit rester à confirmer par l'utilisateur");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-124"'),"Cache PWA renouvelé");
+});
