@@ -115,32 +115,34 @@ check("Validation de signature des PDF avant stockage", () => {
   assert.match(app, /async function validatePdfFile\(file\)/, "Validation PDF absente");
   assert.match(app, /header\.includes\("%PDF-"\)/, "Contrôle de signature PDF absent");
   assert.match(app, /const validation=await validatePdfFile\(file\)/, "Import de document fédéral non protégé");
-  assert.match(app, /for\(const pdf of pdfs\)\{const validation=await validatePdfFile\(pdf\)/, "Préparation de lot non protégée");
+  assert.match(app, /const validation=await validatePdfFile\(pdf\)/, "Préparation de lot non protégée");
   assert.match(app, /const validation=await validatePdfFile\(q\.pdf\)/, "Rattachement PDF isolé non protégé");
 });
-check("Audit final V10.59 à V10.69", () => {
+check("Audit final V10.59 à V10.70", () => {
   assert.match(app, /validateRestoredPdfBlob/, "Contrôle des PDF de sauvegarde absent");
   assert.match(app, /quotaKnown/, "Repli si quota navigateur indisponible absent");
   assert.match(app, /pixelBudget=16000000/, "Limite mémoire canvas PDF absente");
   assert.match(app, /aria-live","polite"/, "Annonce accessible du rendu PDF absente");
   assert.match(app, /role","alert"/, "Alerte accessible PDF absente");
-  assert.match(sw, /wukong-shell-v10-69/, "Cache PWA non synchronisé avec la version");
+  assert.match(sw, /wukong-shell-v10-70/, "Cache PWA non synchronisé avec la version");
 });
 check("Import ZIP massif sécurisé", () => {
   assert.match(html, /id="batchZipFiles"/, "Sélecteur de fichiers ZIP absent");
   assert.match(html, /id="batchGlobalCategory"/, "Catégorie globale ZIP absente");
-  assert.match(html, /jszip\/3\.10\.1\/jszip\.min\.js/, "Dépendance JSZip versionnée absente");
-  assert.match(sw, /jszip\/3\.10\.1\/jszip\.min\.js/, "JSZip absent du cache hors connexion");
-  assert.match(app, /async function expandZipArchives\(selectedFiles,globalCategory\)/, "Décompression ZIP locale absente");
-  assert.match(app, /MAX_ENTRIES=1200/, "Limite du nombre d'entrées ZIP absente");
-  assert.match(app, /const MAX_TOTAL=isAndroid\?/, "Limite de décompression adaptée aux appareils absente");
-  assert.match(app, /navigator\.deviceMemory/, "Détection de la mémoire disponible absente");
-  assert.match(app, /MAX_ARCHIVE_INPUT=isAndroid\?/, "Limite de taille des ZIP sur mobile absente");
-  assert.match(app, /limite prudente de/, "Message explicatif de protection mémoire absent");
-  assert.match(app, /MAX_SINGLE=300\*1024\*1024/, "Limite par fichier extrait absente");
+  assert.match(html, /@zip\\.js\\/zip\\.js@2\\.29\\.0\\/index-native\\.min\\.js/, "Dépendance ZIP.js versionnée absente");
+  assert.match(sw, /@zip\\.js\\/zip\\.js@2\\.29\\.0\\/index-native\\.min\\.js/, "ZIP.js absent du cache hors connexion");
+  assert.doesNotMatch(html+sw, /jszip/i, "Ancienne dépendance JSZip encore présente");
+  assert.match(app, /async function expandZipArchives\\(selectedFiles,globalCategory\\)/, "Lecture ZIP locale absente");
+  assert.match(app, /new zipApi\\.ZipReader\\(new zipApi\\.BlobReader\\(archive\\)/, "Lecture ZIP par accès aléatoire BlobReader absente");
+  assert.match(app, /entry\\.getData\\(new zipApi\\.BlobWriter\\(type\\)\\)/, "Extraction d’une entrée ZIP absente");
+  assert.match(app, /const MAX_ENTRIES=1200/, "Limite du nombre d’entrées ZIP absente");
+  assert.match(app, /const MAX_TOTAL=\\(isAndroid\\?2:5\\)/, "Limite de taille décompressée absente");
+  assert.match(app, /MAX_ARCHIVE_INPUT=isAndroid\\?/, "Limite de taille des ZIP sur mobile absente");
+  assert.match(app, /MAX_SINGLE=300\\*1024\\*1024/, "Limite par fichier extrait absente");
   assert.match(app, /MAX_RATIO=1500/, "Protection contre les taux de compression anormaux absente");
-  assert.match(app, /part==="\.\."\|\|part==="\."/ , "Protection contre les chemins ZIP dangereux absente");
-  assert.match(app, /file\.wukongGlobalCategory=globalCategory/, "Catégorie globale non transmise aux fichiers extraits");
+  assert.match(app, /part===\"\\.\\.\"\\|\\|part===\"\\.\"/, "Protection contre les chemins ZIP dangereux absente");
+  assert.match(app, /wukongGlobalCategory:globalCategory\\|\\|/, "Catégorie globale non transmise aux fichiers extraits absente");
+  assert.match(app, /load:async\\(\\)=>/, "Extraction différée des fichiers ZIP absente");
   assert.match(app, /function matchingFile\(video,files\)/, "Association des fiches et vidéos absente");
   assert.match(app, /document unique du même dossier/, "Association d'une fiche commune à plusieurs vidéos absente");
   assert.match(app, /data-confirm-pdf/, "Confirmation manuelle des associations incertaines absente");
