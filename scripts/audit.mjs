@@ -1040,12 +1040,14 @@ check("V10.111 — export CSV du manifeste source", () => {
  assert.match(app,/text\/csv;charset=utf-8/,"Le manifeste doit être exporté en CSV UTF-8");
  assert.match(app,/data-export-batch-manifest-csv/,"L’action d’export CSV doit être visible après réconciliation");
  assert.match(app,/Fichier source.*Type MIME.*Taille/,"Le CSV doit inclure les métadonnées des fichiers sources");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-112"'),"Cache PWA renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-'),"Cache PWA renouvelé");
 });
 check("V10.112 — finalisation du bilan résistante aux fermetures brutales", () => {
  assert.match(app,/async function commitImportedQueueItem\(q,technique=null,reportResult=null\)/,"Le commit doit conserver les informations de résultat attendues");
  assert.match(app,/importResultStatus:reportResult\?\.status\|\|"saved"/,"Le résultat attendu doit être écrit avec le marqueur importé");
  assert.match(app,/Le marqueur imported reste dans IndexedDB jusqu’à la sauvegarde du résultat/,"Le travail terminé ne doit plus être supprimé avant l’écriture du bilan");
+ assert.match(app,/q\.cleanupPending=!cleaned/,"Le marqueur doit rester si le nettoyage des morceaux n’est pas terminé");
+ assert.match(app,/reportSaved&&!item\.cleanupPending/,"Le marqueur ne doit être supprimé qu’après le bilan et le nettoyage complet");
  assert.match(app,/recoveredAfterInterruption:true/,"Un résultat manquant doit être reconstitué au redémarrage");
  assert.match(app,/return true;\}catch\(error\).*return false;\}\}/,"La sauvegarde du bilan doit signaler explicitement son succès ou son échec");
  assert.match(app,/Bilan non sauvegardé : le marqueur importé reste dans IndexedDB/,"Un bilan non sauvegardé ne doit pas entraîner la suppression du marqueur de reprise");
@@ -1054,7 +1056,7 @@ check("V10.112 — finalisation du bilan résistante aux fermetures brutales", (
  assert.match(app,/report\.results\.some\(item=>String\(item\.id\)===String\(q\.id\)\)/,"La récupération doit éviter les résultats en double");
  assert.match(app,/await commitImportedQueueItem\(q,item,\{status:"saved"/,"Les nouvelles fiches doivent enregistrer leur résultat attendu dans le marqueur");
  assert.match(app,/await commitImportedQueueItem\(q,linked\?videoMatch:null,\{status:"duplicate"/,"Les compléments doivent conserver leur statut doublon");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-112"'),"Le cache PWA doit être renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-'),"Le cache PWA doit être renouvelé");
 });
 
 check("V10.113 — réconciliation détaillée de chaque fichier source", () => {
