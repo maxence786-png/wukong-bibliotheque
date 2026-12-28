@@ -173,6 +173,11 @@ check("Partage volontaire des PDF entre plusieurs fiches", () => {
   assert.match(app, /sans créer un doublon dans la fiche cible/, "La confirmation de partage ne précise pas la prévention du doublon local");
   assert.match(app, /function appendNewMedia\(target,media\)/, "Le mécanisme de rattachement sans écrasement est absent");
 });
+check("Nettoyage différé des morceaux après import validé", () => {
+  assert.match(app, /async function cleanupImportedQueueChunks\(q\)/, "Le nettoyage différé des fichiers temporaires importés est absent");
+  assert.match(app, /const completed=jobs\.filter\(q=>q\.imported\);for\(const q of completed\)await cleanupImportedQueueChunks\(q\)/, "La reprise ne nettoie pas les morceaux des imports déjà validés");
+  assert.match(app, /candidate\.meta\)\]\.filter\(meta=>meta\?\.chunked\)/, "Les PDF candidats temporaires ne sont pas inclus dans le nettoyage différé");
+});
 check("Validation asynchrone de l’import et reprise", () => {
   assert.match(app, /async function commitImportedQueueItem\(q,technique=null\)\s*\{/, "La validation de la file doit être asynchrone pour attendre la transaction IndexedDB");
   assert.match(app, /transaction\.oncomplete=\(\)=>\{if\(settled\)return;settled=true;resolve\(\);\}/, "La file doit être marquée importée après validation de la transaction");
