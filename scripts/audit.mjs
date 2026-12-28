@@ -998,6 +998,20 @@ check("V10.99 — réassociation non destructive des sources manquantes", () => 
   assert.ok(sw.includes('const CACHE="wukong-shell-v10-'), "Le cache PWA doit être renouvelé à chaque version");
 });
 
+check("V10.108 — réconciliation des lots et historique local non destructif", () => {
+ assert.match(app,/function loadBatchImportHistory\(/,"Historique local des bilans disponible");
+ assert.match(app,/wukong-batch-import-history-v1/,"Historique des lots conservé séparément");
+ assert.match(app,/async function reconcileLastBatchImport\(/,"Réconciliation des travaux et résultats");
+ assert.match(app,/unreportedItems/,"Travaux en attente sans résultat identifiés");
+ assert.match(app,/missingTechniqueReferences/,"Références de fiches contrôlables");
+ assert.match(app,/exportBatchReconciliation\(/,"Export JSON de la réconciliation");
+ assert.match(html,/id="reconcileBatchBtn"/,"Action accessible dans l’interface");
+ assert.match(html,/id="batchReconciliation"/,"Zone de résultat présente");
+ assert.match(app,/persistBatchImportReport\(\{batchId,input:\{extracted:unique\.length,videos:videos\.length,pdfs:pdfs\.length,texts:texts\.length,queueItems:batchQueue\.length\},results:\[\],createdAt:Date\.now\(\)\}\)/,"Bilan initial créé dès la préparation du lot");
+ assert.match(css,/\.batch-reconciliation/,"Résultat lisible sur mobile");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-108"'),"Cache PWA renouvelé");
+});
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log("\nAudit Wukong terminé.");
 

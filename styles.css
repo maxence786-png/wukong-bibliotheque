@@ -506,3 +506,5 @@
 .diagnostic-orphan-summary ul{margin:8px 0;padding-left:20px}
 .diagnostic-orphan-summary li{font-size:.84rem;overflow-wrap:anywhere;margin:5px 0}
 .diagnostic-orphan-summary small{display:block;color:var(--muted,#aab0bb);margin-top:8px}
+
+.batch-reconciliation{margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink,#252830);font-size:12px;line-height:1.6}.batch-reconciliation-summary>b{display:block;font:700 14px Manrope;margin-bottom:4px}.batch-reconciliation-summary>span{display:block;color:var(--muted);margin-bottom:10px}.batch-reconciliation-summary p{color:var(--muted);margin:10px 0}.batch-reconciliation details{margin:9px 0;padding:9px;background:#f7f7f5;border-radius:6px}.batch-reconciliation summary{cursor:pointer;font-weight:700}.batch-reconciliation ul{margin:8px 0 0;padding-left:20px}.batch-reconciliation li{overflow-wrap:anywhere;margin:4px 0}
