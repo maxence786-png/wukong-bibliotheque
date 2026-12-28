@@ -344,13 +344,13 @@ await checkAsync("Détection des doublons vidéo ajoutés plus tôt dans le mêm
     const part = data.slice(from, to);
     return { arrayBuffer: async () => part.buffer.slice(part.byteOffset, part.byteOffset + part.byteLength) };
   }});
-  const file = { name: "same-video.mp4", size: 4, type: "video/mp4", blob: fakeBlob(bytes) };
+  const file = Object.assign(fakeBlob(bytes), { name: "same-video.mp4", type: "video/mp4" });
   const existing = [];
   assert.equal(await context.findExistingVideoByIdentity(existing, file), null, "Une bibliothèque vide ne doit pas produire de doublon");
   const justImported = { id: "created-earlier", name: "Première fiche", media: [{ name: file.name, role: "video-original", type: file.type, blob: fakeBlob(bytes) }] };
   existing.push(justImported);
   assert.equal(await context.findExistingVideoByIdentity(existing, file), justImported, "Une fiche importée plus tôt dans le même lot doit être reconnue");
-  const changed = { ...file, blob: fakeBlob(Uint8Array.from([9, 8, 7, 5])) };
+  const changed = Object.assign(fakeBlob(Uint8Array.from([9, 8, 7, 5])), { name: file.name, type: file.type });
   assert.equal(await context.findExistingVideoByIdentity(existing, changed), null, "Une vidéo différente de même nom et taille ne doit pas être confondue");
   assert.match(app, /await commitImportedQueueItem\(q,item\);existing\.push\(item\)/, "L’import doit actualiser sa liste anti-doublons après chaque nouvelle fiche");
 });
