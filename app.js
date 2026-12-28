@@ -7,7 +7,7 @@ const CATEGORIES = [
   ["Applications martiales","Travail à deux et mises en situation","✣"],["Armes traditionnelles","Bâton, sabre, épée","刀"]
 ];
 const DB_NAME = "wukong-local-v1", STORE = "techniques", DOC_STORE = "documents", JOB_STORE = "importJobs", CHUNK_STORE = "importChunks";
-let db, currentView = "home", activeCategory = "", batchQueue = [], batchAnalysisPauseRequested=false, batchAnalysisRunning=false, returnToTitleReview = false, returnToCategoryReview = false, librarySelectedIds = new Set(), libraryVisibleIds = [], qualitySuggestions = new Map();
+let db, currentView = "home", activeCategory = "", batchQueue = [], batchAnalysisPauseRequested=false, batchAnalysisRunning=false, activeCardPreview=null, returnToTitleReview = false, returnToCategoryReview = false, librarySelectedIds = new Set(), libraryVisibleIds = [], qualitySuggestions = new Map();
 let pathDraft = [], pathEditingId = "", pathDraftObjectives = {}, pathDraftLevel = "debutant";
 
 function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,4);req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains(STORE))d.createObjectStore(STORE,{keyPath:"id"});if(!d.objectStoreNames.contains(DOC_STORE))d.createObjectStore(DOC_STORE,{keyPath:"id"});if(!d.objectStoreNames.contains(JOB_STORE))d.createObjectStore(JOB_STORE,{keyPath:"id"});if(!d.objectStoreNames.contains(CHUNK_STORE)){const chunks=d.createObjectStore(CHUNK_STORE,{keyPath:["jobId","role","index"]});chunks.createIndex("byJobRole",["jobId","role"],{unique:false});}};req.onblocked=()=>console.warn("Mise à niveau IndexedDB bloquée : ferme les autres onglets Wukong puis réessaie.");req.onsuccess=()=>{const connection=req.result;connection.onversionchange=()=>{connection.close();console.warn("La base Wukong change de version. Recharge cette page pour continuer.");};resolve(connection);};req.onerror=()=>reject(req.error||new Error("Ouverture du stockage local impossible."));});}
@@ -78,6 +78,7 @@ function createViewObjectURL(blob){
 }
 function revokeViewObjectURLs(view){
  const observer=viewObservers.get(view);if(observer){observer.disconnect();viewObservers.delete(view);}
+ if(activeCardPreview){activeCardPreview.pause();activeCardPreview=null;}
  const urls=viewObjectUrls.get(view);if(!urls)return;
  for(const url of urls)URL.revokeObjectURL(url);
  viewObjectUrls.delete(view);
@@ -100,7 +101,7 @@ function card(t){
  const icon=CATEGORIES.find(c=>c[0]===cats[0])?.[2]||'武';
  return '<article class="tech-card" data-open="'+t.id+'"><div class="tech-thumb '+(thumb?'photo':video?'video-preview':'')+'" '+bg+'>'+(thumb?'':video?videoHtml:icon)+'<span class="kind">'+(media.length?media.length+' média(s)':'Fiche technique')+'</span></div><div class="tech-info"><h3>'+escapeHTML(t.name||'Titre à compléter')+'</h3><p>'+escapeHTML(cats.join(' · ')||'À déterminer')+' · '+escapeHTML(t.chinese||t.pinyin||'Nom chinois à compléter')+'</p><div class="tech-meta"><span class="difficulty">'+escapeHTML(t.difficulty||'Difficulté à déterminer')+'</span><button class="fav-btn '+(t.favorite?'on':'')+'" data-fav="'+t.id+'" aria-label="Favori">'+(t.favorite?'★':'☆')+'</button></div></div></article>';
 }
-function activateCardVideoPreviews(container){if(!container||!('IntersectionObserver' in window))return;const observer=new IntersectionObserver(entries=>{for(const entry of entries){const video=entry.target;if(entry.isIntersecting){if(!video.dataset.loaded){video.dataset.loaded='1';video.load();}const play=video.play();if(play?.catch)play.catch(()=>{});}else video.pause();}},{rootMargin:'120px',threshold:0.15});viewObservers.set(currentView,observer);container.querySelectorAll('video[data-card-video]').forEach(video=>observer.observe(video));}
+function activateCardVideoPreviews(container){if(!container||!('IntersectionObserver' in window))return;const observer=new IntersectionObserver(entries=>{for(const entry of entries){const video=entry.target;if(entry.isIntersecting){if(activeCardPreview&&activeCardPreview!==video)activeCardPreview.pause();activeCardPreview=video;if(!video.dataset.loaded){video.dataset.loaded='1';video.load();}const play=video.play();if(play?.catch)play.catch(()=>{if(activeCardPreview===video)activeCardPreview=null;});}else{video.pause();if(activeCardPreview===video)activeCardPreview=null;}}},{rootMargin:'120px',threshold:0.15});viewObservers.set(currentView,observer);container.querySelectorAll('video[data-card-video]').forEach(video=>observer.observe(video));}
 async function renderHome(){revokeViewObjectURLs("home");const items=(await allTech()).filter(t=>!t.archivedAt);$("#recentGrid").innerHTML=items.length?items.slice(0,3).map(card).join(""):'<div class="empty"><b>La bibliothèque commence ici.</b>Ajoute ta première technique pour créer le répertoire Wukong.</div>';$("#categoryCount").textContent=`${CATEGORIES.length} catégories`;activateCardVideoPreviews($("#recentGrid"));}
 function normalizeSearchText(value){return String(value??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[’'\x60]/g," ").replace(/[^a-z0-9]+/g," ").trim();}
 function searchValueText(value){
