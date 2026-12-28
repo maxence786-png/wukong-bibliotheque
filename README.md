@@ -1,4 +1,4 @@
-## V10.121 — Filtre dédié aux PDF isolés dans la file d’importation
+## V10.122 — Filtre dédié aux PDF isolés dans la file d’importation
 
 - Ajout d’un filtre « PDF isolés » pour retrouver rapidement les documents PDF sans vidéo correspondante dans la file.
 - Le compteur est calculé directement depuis les éléments PDF isolés ; les éléments restent conservés dans la file et ne sont ni modifiés ni supprimés par le filtre.
