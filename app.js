@@ -1245,7 +1245,9 @@ async function expandZipArchives(selectedFiles,globalCategory){
    $("#batchProgress").textContent="Décompression locale · "+archive.name+" · "+(i+1)+"/"+entries.length+" fichiers";
    const blob=await entry.async("blob");
    if(!blob.size)continue;
-   const mime=/\.pdf$/i.test(path)?"application/pdf":/\.(mp4|mov|m4v|webm|avi|mkv|3gp)$/i.test(path)?(blob.type||"video/mp4"):(blob.type||"text/plain");
+   if(blob.size>MAX_SINGLE)throw new Error("Fichier extrait trop volumineux après décompression : "+path);
+   const ext=path.split(".").pop().toLowerCase();const videoMimes={mp4:"video/mp4",mov:"video/quicktime",m4v:"video/x-m4v",webm:"video/webm",avi:"video/x-msvideo",mkv:"video/x-matroska","3gp":"video/3gpp"};
+   const mime=ext==="pdf"?"application/pdf":videoMimes[ext]||blob.type||"text/plain";
    const file=new File([blob],path.split("/").pop(),{type:mime,lastModified:archive.lastModified||Date.now()});
    Object.defineProperty(file,"webkitRelativePath",{value:archive.name+"/"+path,configurable:true});
    file.wukongArchiveName=archive.name;
