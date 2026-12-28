@@ -1244,11 +1244,11 @@ async function attachOrphanPdfToTechnique(id){
  const duplicate=await findExistingPdfByContent(all,pdfFile),status=row?.querySelector('[data-batch-status="'+id+'"]');
  if(duplicate){
   if(String(duplicate.id)===String(target.id)){
-   q.imported=true;q.attachedTo=target.id;await saveJob(q);await deleteImportChunks(id,"pdf");
+   q.attachedTo=target.id;q._storageFiles={pdf:q.pdf};await commitImportedQueueItem(q,null);
    if(status)status.textContent="Ce PDF identique est déjà présent dans cette fiche : aucun doublon ajouté.";
    const button=row?.querySelector('[data-orphan-attach="'+id+'"]');if(button)button.disabled=true;toast("PDF déjà présent dans cette fiche.");return;
   }else{
-   if(!confirm("Ce PDF est déjà présent dans « "+duplicate.name+" ».\n\nVeux-tu malgré tout le rattacher aussi à « "+target.name+" » ? Cela permet de partager une fiche source entre plusieurs techniques, sans créer un doublon dans la fiche cible.")){
+   if(!confirm("Ce PDF est déjà présent dans « "+duplicate.name+" ».\\n\\nVeux-tu malgré tout le rattacher aussi à « "+target.name+" » ? Cela permet de partager une fiche source entre plusieurs techniques, sans créer un doublon dans la fiche cible.")){
     if(status)status.textContent="PDF déjà présent dans « "+duplicate.name+" ». Aucun média ajouté ; le document reste disponible dans la file.";
     return;
    }
@@ -1256,8 +1256,8 @@ async function attachOrphanPdfToTechnique(id){
  }
  if(!confirm("Rattacher « "+q.pdf.name+" » à « "+target.name+" » ? Le contenu existant de la fiche ne sera pas remplacé."))return;
  const added=appendNewMedia(target,[{name:pdfFile.name,type:pdfFile.type||"application/pdf",blob:pdfFile,role:"pdf-original"}]);
- if(added){target.updatedAt=Date.now();await saveTech(target);}
- q.imported=true;q.attachedTo=target.id;await saveJob(q);await deleteImportChunks(id,"pdf");
+ if(added)target.updatedAt=Date.now();
+ q.attachedTo=target.id;q._storageFiles={pdf:q.pdf};await commitImportedQueueItem(q,added?target:null);
  if(status)status.textContent="PDF rattaché à « "+target.name+" ». La fiche n'a pas été écrasée.";
  const button=row?.querySelector('[data-orphan-attach="'+id+'"]');if(button)button.disabled=true;
  toast(added?"PDF rattaché à « "+target.name+" ».":"Ce PDF est déjà présent dans cette fiche.");
@@ -1440,7 +1440,7 @@ async function commitImportedQueueItem(q,technique=null){
  const storageFiles=q._storageFiles||null,queueItem=q._queueItem||null,next={...q,...(storageFiles||{}),imported:true,updatedAt:Date.now()};
  delete next._storageFiles;delete next._queueItem;
  await new Promise((resolve,reject)=>{let settled=false;const stores=technique?[STORE,JOB_STORE]:[JOB_STORE],transaction=db.transaction(stores,"readwrite"),fail=error=>{if(settled)return;settled=true;reject(error||new Error("Enregistrement de la file impossible."));};if(technique)transaction.objectStore(STORE).put(technique);transaction.objectStore(JOB_STORE).put(next);transaction.oncomplete=()=>{if(settled)return;settled=true;resolve();};transaction.onerror=()=>fail(transaction.error);transaction.onabort=()=>fail(transaction.error||new Error("Transaction d’import annulée."));});
- Object.assign(q,next);if(queueItem)Object.assign(queueItem,next);
+ delete q._storageFiles;delete q._queueItem;Object.assign(q,next);if(queueItem)Object.assign(queueItem,next);
  if(storageFiles){for(const meta of Object.values(storageFiles)){if(meta?.chunked){try{await deleteImportChunks(meta.jobId,meta.role);}catch(error){console.warn("Nettoyage des morceaux importés impossible",error);}}}}for(const candidate of q.pdfCandidates||[]){if(candidate.meta?.chunked){try{await deleteImportChunks(candidate.meta.jobId,candidate.meta.role);}catch(error){console.warn("Nettoyage des PDF candidats impossible",error);}}}
  return q;
 }
