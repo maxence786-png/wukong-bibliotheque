@@ -264,6 +264,10 @@ check("Ajout de médias sans faux doublons de même nom et taille", () => {
   assert.match(app, /await appendNewMediaByContent\(videoMatch,additions\)/, "Le complément d'une fiche existante doit comparer le contenu exact");
   assert.match(app, /await appendNewMediaByContent\(similar\.item,media\)/, "Le rattachement à une fiche similaire doit comparer le contenu exact");
   assert.match(app, /await blobsHaveSameContent\(current\.blob,entry\.blob\)/, "Deux fichiers de même nom mais de contenu différent ne doivent pas être confondus");
+  assert.match(app, /sharedPdfFiles=new Set\(\)/, "Le partage volontaire des PDF déjà présents doit être suivi explicitement");
+  assert.match(app, /Veux-tu aussi le partager avec/, "Le partage d’un PDF entre plusieurs techniques doit demander une confirmation explicite");
+  assert.match(app, /await appendNewMediaByContent\(target,\[\{name:pdfFile\.name/, "Le rattachement d’un PDF orphelin doit comparer les octets au lieu de se fier au nom");
+  assert.match(app, /await commitImportedQueueItem\(q,item\);existing\.push\(item\)/, "Les fiches créées pendant le lot doivent être ajoutées immédiatement à la liste anti-doublons");
 });
 await checkAsync("Comparaison réelle des octets pour le rattachement de médias", async () => {
   const start = app.indexOf("async function blobsHaveSameContent(");
@@ -288,7 +292,7 @@ await checkAsync("Comparaison réelle des octets pour le rattachement de médias
   const duplicate = await context.appendNewMediaByContent(target, [{ name: "copie.pdf", type: "application/pdf", blob: fakeBlob(bytesA) }]);
   assert.equal(duplicate, 0, "Un média de contenu strictement identique ne doit pas être dupliqué");
  });
-check("Associations ZIP testées sur des noms réels", () => {
+check("Suppression individuelle de la file sans perte en cas d’échec", () => {\n  const start = app.indexOf("async function removeBatchQueueItem(");\n  const end = app.indexOf("function restoreFile(", start);\n  assert.ok(start >= 0 && end > start, "Suppression individuelle introuvable");\n  const fn = app.slice(start, end);\n  assert.match(fn, /await deleteImportChunks\(id\);await deleteJob\(id\)/, "Les morceaux doivent être supprimés avant l’enregistrement de file");\n  assert.match(fn, /catch\(error\)[\\s\\S]*l’élément reste dans la file/, "En cas d’échec, l’élément doit rester récupérable et afficher un message");\n});\ncheck("Associations ZIP testées sur des noms réels", () => {
   const start = app.indexOf("function batchStem(");
   const end = app.indexOf("async function extractPdfText(", start);
   assert.ok(start >= 0 && end > start, "Fonctions d'association ZIP introuvables");
