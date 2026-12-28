@@ -1,9 +1,9 @@
 # Checklist de test réel — import ZIP massif sur Android
 
-**Version visée :** développement 10.72  
+**Version visée :** développement 10.82  
 **Branche :** `feature/import-zip-bulk`  
 **PR :** #70 — brouillon, non fusionnée  
-**Statut :** procédure préparée ; aucun test réel Samsung/Android n'a encore été effectué.
+**Statut :** procédure mise à jour pour V10.82 ; aucun test réel Samsung/Android n'a encore été effectué.
 
 > Important : la version publique 10.68 ne contient pas les changements de cette branche. Ne pas utiliser la bibliothèque publique pour conclure que les nouvelles fonctions ZIP sont testées. Effectuer cette checklist uniquement lorsqu'une prévisualisation de la branche 10.72 est disponible, ou après accord explicite de publication.
 
