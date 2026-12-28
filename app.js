@@ -1582,10 +1582,43 @@ async function renderImportDiagnostics(){
  host.innerHTML='<p>Vérification des fichiers temporaires…</p>';
  try{
   const rows=await collectImportDiagnostics(),bad=rows.filter(row=>row.integrity==="à vérifier").length,interrupted=rows.filter(row=>row.state==="préparation interrompue").length,pending=rows.filter(row=>row.gemini==="pending"||row.gemini==="running").length;
-  const details=rows.map(row=>'<article class="import-diagnostic-item"><div><b>'+escapeHTML(row.name)+'</b><span class="batch-status '+(row.integrity==="à vérifier"?"is-warning":row.imported?"is-done":"")+'">'+escapeHTML(row.state)+'</span></div><p>'+escapeHTML(row.integrity)+' · '+row.files.length+' fichier(s) suivi(s) · Gemini : '+escapeHTML(row.gemini)+'</p>'+(row.files.length?'<ul>'+row.files.map(file=>'<li>'+escapeHTML(file.name)+' — '+escapeHTML(file.role)+' : '+escapeHTML(file.integrity)+(file.chunked?' ('+file.actual+'/'+file.expected+' morceaux · '+file.actualBytes+'/'+file.expectedBytes+' octets)':'')+'</li>').join("")+'</ul>':'')+(row.lastError?'<small>'+escapeHTML(row.lastError)+'</small>':'')+(row.diagnosticLastCheck?'<div class="diagnostic-last-check"><b>Dernier test : </b>'+new Date(row.diagnosticLastCheck.at||0).toLocaleString('fr-FR')+' · '+Number(row.diagnosticLastCheck.passed||0)+' lisible(s) · '+Number(row.diagnosticLastCheck.failed||0)+' problème(s)<ul>'+(row.diagnosticLastCheck.messages||[]).map(message=>'<li>'+escapeHTML(message)+'</li>').join('')+'</ul></div>':'')+(row.imported?'':'<div class="import-diagnostic-actions"><button type="button" class="secondary-btn" data-diagnostic-verify="'+escapeHTML(row.id)+'">Tester la lecture des fichiers</button>'+(row.gemini!=="done"&&row.files.some(file=>file.role==="pdf")?'<button type="button" class="secondary-btn" data-diagnostic-gemini="'+escapeHTML(row.id)+'">Réessayer Gemini pour ce PDF</button>':'')+'</div>')+'</article>').join("");
+  const details=rows.map(row=>'<article class="import-diagnostic-item"><div><b>'+escapeHTML(row.name)+'</b><span class="batch-status '+(row.integrity==="à vérifier"?"is-warning":row.imported?"is-done":"")+'">'+escapeHTML(row.state)+'</span></div><p>'+escapeHTML(row.integrity)+' · '+row.files.length+' fichier(s) suivi(s) · Gemini : '+escapeHTML(row.gemini)+'</p>'+(row.files.length?'<ul>'+row.files.map(file=>'<li>'+escapeHTML(file.name)+' — '+escapeHTML(file.role)+' : '+escapeHTML(file.integrity)+(file.chunked?' ('+file.actual+'/'+file.expected+' morceaux · '+file.actualBytes+'/'+file.expectedBytes+' octets)':'')+'</li>').join("")+'</ul>':'')+(row.files.filter(file=>file.integrity!=="intègre"&&["video","pdf","descriptor"].includes(file.role)).map(file=>'<label class="diagnostic-repair-source">Réassocier '+escapeHTML(file.role)+' · '+escapeHTML(file.name)+'<input type="file" accept="'+(file.role==="video"?"video/*":file.role==="pdf"?".pdf,application/pdf":"*/*")+'" data-diagnostic-repair="'+escapeHTML(row.id)+'" data-diagnostic-repair-role="'+escapeHTML(file.role)+'"></label>').join(""))+(row.lastError?'<small>'+escapeHTML(row.lastError)+'</small>':'')+(row.diagnosticLastCheck?'<div class="diagnostic-last-check"><b>Dernier test : </b>'+new Date(row.diagnosticLastCheck.at||0).toLocaleString('fr-FR')+' · '+Number(row.diagnosticLastCheck.passed||0)+' lisible(s) · '+Number(row.diagnosticLastCheck.failed||0)+' problème(s)<ul>'+(row.diagnosticLastCheck.messages||[]).map(message=>'<li>'+escapeHTML(message)+'</li>').join('')+'</ul></div>':'')+(row.imported?'':'<div class="import-diagnostic-actions"><button type="button" class="secondary-btn" data-diagnostic-verify="'+escapeHTML(row.id)+'">Tester la lecture des fichiers</button>'+(row.gemini!=="done"&&row.files.some(file=>file.role==="pdf")?'<button type="button" class="secondary-btn" data-diagnostic-gemini="'+escapeHTML(row.id)+'">Réessayer Gemini pour ce PDF</button>':'')+'</div>')+'</article>').join("");
   host.innerHTML='<div class="import-diagnostic-summary"><b>'+rows.length+' travail(aux) local(aux)</b><span>'+bad+' intégrité(s) à vérifier</span><span>'+interrupted+' préparation(s) interrompue(s)</span><span>'+pending+' analyse(s) Gemini à reprendre</span></div>'+(rows.length?details:'<p>Aucun travail temporaire enregistré.</p>');
   host.dataset.diagnostics=JSON.stringify(rows);
  }catch(error){host.innerHTML='<p class="diagnostic-error">Diagnostic impossible : '+escapeHTML(error.message||String(error))+'</p>';}
+}
+
+async function repairImportDiagnosticSource(jobId,role,file){
+ if(!file)return;
+ if(!["video","pdf","descriptor"].includes(role)){toast("Ce type de fichier ne peut pas être réparé depuis cet écran.");return;}
+ const jobs=await allJobs(),job=jobs.find(item=>String(item.id)===String(jobId));
+ if(!job||job.imported){toast("Travail introuvable ou déjà intégré ; aucune modification effectuée.");return;}
+ const current=job[role];
+ if(!current){toast("Aucun fichier source de ce type n’est référencé pour ce travail.");return;}
+ if(Number(file.size)!==Number(current.size)){toast("Taille différente : le fichier n’a pas été associé. Sélectionne la source de même taille.");return;}
+ const oldName=String(current.name||"").trim().toLowerCase(),newName=String(file.name||"").trim().toLowerCase();
+ if(oldName!==newName&&!confirm("Le nom du fichier est différent. Sa taille correspond ("+file.size+" octets), mais cela ne garantit pas que son contenu soit identique. Confirmer l’association de « "+file.name+" » à la place de « "+current.name+" » ?"))return;
+ const expected=role==="video"?"video/":role==="pdf"?"application/pdf":"";
+ if(expected&&file.type&&!file.type.startsWith(expected)){toast("Le type du fichier ne correspond pas au média attendu.");return;}
+ const stagingId=String(job.id)+"-repair-"+role+"-"+Date.now();
+ let staged=null,committed=false;
+ try{
+  staged=await persistBlobInChunks(file,file,stagingId,role);
+  await loadChunkedFile(staged);
+  const oldMeta=current;
+  job[role]=staged;
+  job.cleanupMetas=[...(job.cleanupMetas||[]),oldMeta].filter((meta,index,array)=>meta?.chunked&&array.findIndex(other=>other.jobId===meta.jobId&&other.role===meta.role)===index);
+  job.diagnosticLastCheck={at:Date.now(),passed:1,failed:0,messages:["Source réassociée et relue : "+file.name+" ("+file.size+" octets). Ancienne source conservée jusqu’au nettoyage normal après intégration."]};
+  await saveJob(job);committed=true;
+  const active=batchQueue.find(item=>String(item.id)===String(job.id));
+  if(active)Object.assign(active,job);
+  toast("Fichier réassocié et vérifié. L’ancienne source est conservée pour éviter toute perte.");
+  await renderImportDiagnostics();
+  if(currentView==="bulk")await renderBatchPreview();
+ }catch(error){
+  if(staged&&!committed){try{await deleteImportChunks(stagingId,role);}catch(cleanupError){console.warn("Nettoyage du fichier de réparation impossible ; les morceaux restent conservés.",cleanupError);}}
+  toast("Réassociation impossible : "+(error.message||String(error))+". La source précédente est conservée.");
+ }
 }
 
 async function verifyImportDiagnosticJob(jobId){
@@ -1611,7 +1644,7 @@ async function retryImportDiagnosticGemini(jobId){
 function exportImportDiagnostics(){
  const host=$("#importDiagnostics"),rows=host?.dataset.diagnostics;if(!rows){toast("Actualise d’abord le diagnostic.");return;}
  const blob=new Blob([JSON.stringify({application:"Wukong",generatedAt:new Date().toISOString(),diagnostics:JSON.parse(rows)},null,2)],{type:"application/json"});
- const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="wukong-diagnostic-imports-"+new Date().toISOString().slice(0,10)+".json";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ downloadBlob(blob,"wukong-diagnostic-imports-"+new Date().toISOString().slice(0,10)+".json");
 }
 async function restoreBatchQueue(){
  const jobs=(await allJobs()).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
@@ -1744,3 +1777,12 @@ function restoreRepairJobs(){for(const kind of ["titles","categories"]){const st
 async function init(){db=await openDB();await migrateTitleReviewState();await seedDocs();categorySetup();bind();restoreRepairJobs();await setupDocumentOptions();await restoreBatchQueue();connection();window.addEventListener("online",connection);window.addEventListener("offline",connection);await renderHome();if("serviceWorker"in navigator && location.protocol!=="file:"){navigator.serviceWorker.addEventListener("controllerchange",()=>{if(!window.__wukongSwReload){window.__wukongSwReload=true;location.reload();}});navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(reg=>{reg.update().catch(()=>{});if(reg.waiting)reg.waiting.postMessage({type:"SKIP_WAITING"});reg.addEventListener("updatefound",()=>{const worker=reg.installing;if(worker)worker.addEventListener("statechange",()=>{if(worker.state==="installed"&&navigator.serviceWorker.controller)worker.postMessage({type:"SKIP_WAITING"});});});}).catch(()=>{});}if(navigator.storage?.persist){navigator.storage.persist().then(ok=>{if(ok)console.info("Stockage persistant accordé");}).catch(error=>console.warn("Demande de conservation persistante indisponible",error));}}
 function showStartupError(error){const panel=$("#startupError");if(!panel){toast("Démarrage impossible : "+(error?.message||"erreur inconnue"));return;}const detail=$("#startupErrorDetail");if(detail)detail.textContent=(error?.name?error.name+" : ":"")+(error?.message||"Une erreur inconnue a interrompu le démarrage.");panel.hidden=false;panel.setAttribute("aria-hidden","false");}
 init().catch(err=>{console.error("Initialisation Wukong impossible",err);showStartupError(err);});
+
+document.addEventListener("change",async event=>{
+ const input=event.target.closest("[data-diagnostic-repair]");
+ if(!input||!input.files?.[0])return;
+ const file=input.files[0],jobId=input.dataset.diagnosticRepair,role=input.dataset.diagnosticRepairRole;
+ input.disabled=true;
+ try{await repairImportDiagnosticSource(jobId,role,file);}
+ finally{input.value="";input.disabled=false;}
+});

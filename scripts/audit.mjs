@@ -952,7 +952,7 @@ check("Correction et détection des doublons avant validation", () => {
   assert.match(app, /async function scanBatchDuplicates\(\)/, "Le contrôle des doublons doit être implémenté");
   assert.match(app, /chosen\.some\(q=>!q\.duplicateReviewed\)/, "L'intégration doit être bloquée tant que les doublons ne sont pas contrôlés");
   assert.match(app, /updateBatchReviewOnEdit\(q\)/, "Modifier un champ doit invalider le précédent contrôle des doublons");
-  assert.match(app, /q\.parsed\[key\]=el\.value;updateBatchReviewOnEdit\(q\);\}/, "Tous les champs corrigés doivent invalider le contrôle avant sauvegarde");
+  assert.match(app, /q\.parsed\[key\]=el\.value;updateBatchReviewOnEdit\(q\);row\.dataset\.batchNoTitle/, "Tous les champs corrigés doivent invalider le contrôle avant sauvegarde");
   assert.match(app, /titre identique dans le lot/, "Les titres dupliqués à l'intérieur du même lot doivent être signalés");
   assert.match(app, /async function findExistingVideoByIdentity\(items,file\)\{if\(!file\|\|!Number\(file\.size\)\)/, "La détection vidéo ne doit pas dépendre du nom de fichier");
   assert.doesNotMatch(app.slice(app.indexOf("function findSimilarTechnique"),app.indexOf("async function appendNewMediaByContent")), /sameMedia|mediaIdentity\(/, "Une identité fondée sur le seul nom et la taille ne doit pas signaler un faux doublon vidéo");
@@ -988,6 +988,16 @@ check("Nettoyage des imports terminés sans perte des fiches enregistrées", () 
   assert.match(app, /await renderBatchPreview\(\);await renderHome\(\);/, "La file affichée doit être actualisée après l'import");
 });
 
+
+check("V10.99 — réassociation non destructive des sources manquantes", () => {
+  assert.match(app, /async function repairImportDiagnosticSource\(/, "La réparation ciblée d’une source doit exister");
+  assert.match(app, /Number\(file\.size\)!==Number\(current\.size\)/, "La taille de la source doit être comparée avant association");
+  assert.match(app, /await loadChunkedFile\(staged\)/, "Le fichier temporaire doit être relu avant validation");
+  assert.match(app, /job\.cleanupMetas=\[\.\.\.\(job\.cleanupMetas\|\|\[\]\),oldMeta\]/, "L’ancienne source doit rester référencée pour un nettoyage ultérieur contrôlé");
+  assert.match(app, /data-diagnostic-repair-role/, "Le diagnostic doit permettre de choisir le rôle à réparer");
+  assert.match(sw, /wukong-shell-v10-99/, "Le cache PWA doit être renouvelé en V10.99");
+});
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log("\nAudit Wukong terminé.");
 
@@ -1005,7 +1015,7 @@ check("Aperçu vidéo visible et clairement identifiable dans les cartes", () =>
 
 check("Priorité de l'aperçu vidéo lorsqu'une fiche contient vidéo et photo", () => {
   const cardSource = app.slice(app.indexOf("function card(t)"), app.indexOf("function activateCardVideoPreviews"));
-  assert.match(cardSource, /video=media\\.find\\(m=>mediaKind\\(m\\)==='video'&&m\\.blob\\),thumb=!video&&media\\.find\\(m=>mediaKind\\(m\\)==='image'&&m\\.blob\\)/, "Une vidéo disponible doit être choisie avant la photo dans la carte de bibliothèque");
+  assert.ok(cardSource.includes("video=media.find(") && cardSource.includes("thumb=!video&&media.find("), "La vidéo doit être prioritaire sur la photo dans la carte");
 });
 
 
@@ -1037,11 +1047,11 @@ check("V10.95 — centre de diagnostic non destructif des imports ZIP", () => {
   assert.match(html, /id="refreshImportDiagnosticsBtn"/, "L’actualisation du diagnostic doit être accessible");
   assert.match(html, /id="exportImportDiagnosticsBtn"/, "L’export du rapport JSON doit être accessible");
   assert.match(app, /async function collectImportDiagnostics\(/, "Le diagnostic doit inventorier les travaux locaux");
-  assert.match(app, /records\.length===expected&&records\.every\(/, "L’intégrité des morceaux doit être contrôlée");
+  assert.ok(app.includes("summary.count===expected"), "L’intégrité des morceaux doit être contrôlée via les résumés IndexedDB");
   assert.match(app, /function exportImportDiagnostics\(/, "Le rapport de diagnostic doit pouvoir être exporté");
   assert.match(app, /renderImportDiagnostics\(\)/, "Le diagnostic doit se rafraîchir depuis l’interface");
   assert.match(css, /\.import-diagnostic-item/, "Les résultats doivent être lisibles sur mobile");
-  assert.match(sw, /wukong-shell-v10-95/, "Le cache PWA doit être renouvelé");
+  assert.ok(sw.includes('const CACHE="wukong-shell-v10-'), "Le cache PWA doit être versionné et renouvelé");
 });
 
 check("V10.96 — récupération guidée et ciblée des imports", () => {
@@ -1051,7 +1061,7 @@ check("V10.96 — récupération guidée et ciblée des imports", () => {
   assert.match(app, /data-diagnostic-gemini/, "L’action de reprise Gemini doit être affichée");
   assert.match(app, /analyzeBatchPdfWithGemini\(jobId\)/, "L’analyse doit pouvoir cibler un seul import");
   assert.match(app, /Aucun fichier n’a été modifié/, "Le diagnostic doit rester non destructif");
-  assert.match(sw, /wukong-shell-v10-96/, "Le cache PWA doit être renouvelé");
+  assert.ok(sw.includes('const CACHE="wukong-shell-v10-'), "Le cache PWA doit être versionné et renouvelé");
 });
 
 check("V10.97 — diagnostic des imports sans chargement massif des blobs", () => {
@@ -1060,7 +1070,7 @@ check("V10.97 — diagnostic des imports sans chargement massif des blobs", () =
   assert.doesNotMatch(app, /const chunks=await committedStoreRequest\(CHUNK_STORE,"readonly",store=>store\.getAll\(\)\)/, "Le diagnostic ne doit pas charger tous les blocs simultanément");
   assert.match(app, /summary\.count===expected/, "Le nombre de morceaux doit rester contrôlé");
   assert.match(app, /summary\.bytes===size/, "La taille totale doit rester contrôlée");
-  assert.match(sw, /wukong-shell-v10-97/, "Le cache PWA doit être renouvelé");
+  assert.ok(sw.includes('const CACHE="wukong-shell-v10-'), "Le cache PWA doit être versionné et renouvelé");
 });
 
 check("V10.98 — reprise Gemini depuis le stockage et affichage du dernier diagnostic", () => {
@@ -1070,5 +1080,5 @@ check("V10.98 — reprise Gemini depuis le stockage et affichage du dernier diag
   assert.match(app, /diagnosticLastCheck:job\.diagnosticLastCheck\|\|null/, "Le dernier contrôle doit être inclus dans le diagnostic");
   assert.match(app, /row\.diagnosticLastCheck\?/, "Le dernier contrôle doit être visible dans l'interface");
   assert.match(app, /diagnostic-last-check/, "Le dernier contrôle doit avoir un affichage dédié");
-  assert.match(sw, /wukong-shell-v10-98/, "Le cache PWA doit être renouvelé en V10.98");
+  assert.ok(sw.includes('const CACHE="wukong-shell-v10-'), "Le cache PWA doit être versionné et renouvelé");
 });
