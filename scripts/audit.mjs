@@ -59,7 +59,13 @@ check("Manifest PWA cohérent", () => {
 check("Protection des données IndexedDB", () => {
   assert.match(app, /const DB_NAME = ["']wukong-local-v1["']/, "Nom de base IndexedDB inattendu");
   assert.match(app, /const CATEGORIES[\s\S]*?const DB_NAME = ["']wukong-local-v1["'], STORE = ["']techniques["'], DOC_STORE = ["']documents["'], JOB_STORE = ["']importJobs["']/, "Noms des magasins IndexedDB inattendus");
-  assert.match(app, /indexedDB\.open\(DB_NAME,3\)/, "Ouverture de la base IndexedDB absente");
+  assert.match(app, /indexedDB\.open\(DB_NAME,4\)/, "Ouverture de la base IndexedDB absente");
+  assert.match(app, /CHUNK_STORE = ["']importChunks["']/, "Magasin temporaire des morceaux absent");
+  assert.match(app, /createIndex\(["']byJobRole["']/, "Index des morceaux par fichier absent");
+  assert.match(app, /async function persistBlobInChunks/, "Stockage progressif des fichiers absent");
+  assert.match(app, /async function loadChunkedFile/, "Reconstitution à la demande des fichiers absente");
+  assert.match(app, /await entry\.getData\(sink\)/, "Extraction ZIP vers le stockage temporaire absente");
+  assert.match(app, /async function deleteImportChunks/, "Nettoyage des morceaux temporaires absent");
   assert.match(app, /createObjectStore\(STORE,\{keyPath:["']id["']\}\)/, "Création du magasin des techniques absente");
   assert.match(app, /createObjectStore\(DOC_STORE,\{keyPath:["']id["']\}\)/, "Création du magasin des documents absente");
   assert.match(app, /createObjectStore\(JOB_STORE,\{keyPath:["']id["']\}\)/, "Création du magasin des imports absente");
@@ -118,13 +124,13 @@ check("Validation de signature des PDF avant stockage", () => {
   assert.match(app, /const validation=await validatePdfFile\(pdf\)/, "Préparation de lot non protégée");
   assert.match(app, /const validation=await validatePdfFile\(q\.pdf\)/, "Rattachement PDF isolé non protégé");
 });
-check("Audit final V10.59 à V10.70", () => {
+check("Audit final V10.59 à V10.71", () => {
   assert.match(app, /validateRestoredPdfBlob/, "Contrôle des PDF de sauvegarde absent");
   assert.match(app, /quotaKnown/, "Repli si quota navigateur indisponible absent");
   assert.match(app, /pixelBudget=16000000/, "Limite mémoire canvas PDF absente");
   assert.match(app, /aria-live","polite"/, "Annonce accessible du rendu PDF absente");
   assert.match(app, /role","alert"/, "Alerte accessible PDF absente");
-  assert.match(sw, /wukong-shell-v10-70/, "Cache PWA non synchronisé avec la version");
+  assert.match(sw, /wukong-shell-v10-71/, "Cache PWA non synchronisé avec la version");
 });
 check("Import ZIP massif sécurisé", () => {
   assert.match(html, /id="batchZipFiles"/, "Sélecteur de fichiers ZIP absent");
@@ -146,7 +152,7 @@ check("Import ZIP massif sécurisé", () => {
   assert.ok(app.includes("if(entry.symlink)"), "Refus des liens symboliques ZIP absent");
   assert.ok(app.includes('part===".."||part==="."'), "Protection contre les chemins ZIP dangereux absente");
   assert.ok(app.includes('wukongGlobalCategory:globalCategory||""'), "Catégorie globale non transmise aux fichiers extraits absente");
-  assert.ok(app.includes("load:async()=>"), "Extraction différée des fichiers ZIP absente");
+  assert.ok(app.includes("store:async(jobId,role)=>"), "Stockage différé des fichiers ZIP absent");
   assert.match(app, /function matchingFile\(video,files\)/, "Association des fiches et vidéos absente");
   assert.match(app, /document unique du même dossier/, "Association d'une fiche commune à plusieurs vidéos absente");
   assert.match(app, /data-confirm-pdf/, "Confirmation manuelle des associations incertaines absente");
