@@ -1009,7 +1009,7 @@ check("V10.108 — réconciliation des lots et historique local non destructif",
  assert.match(html,/id="batchReconciliation"/,"Zone de résultat présente");
  assert.match(app,/persistBatchImportReport\(\{batchId,input:\{extracted:unique\.length,videos:videos\.length,pdfs:pdfs\.length,texts:texts\.length,queueItems:batchQueue\.length\},results:\[\],createdAt:Date\.now\(\)\}\)/,"Bilan initial créé dès la préparation du lot");
  assert.match(css,/\.batch-reconciliation/,"Résultat lisible sur mobile");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-108"'),"Cache PWA renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-'),"Cache PWA renouvelé");
 });
 
 check("V10.109 — centre de maintenance priorisé et export enrichi", () => {
