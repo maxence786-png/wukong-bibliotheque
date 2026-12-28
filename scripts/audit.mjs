@@ -488,6 +488,17 @@ check("Associations ZIP testées sur des noms réels", () => {
     ]
   );
   assert.equal(ambiguous.ambiguous, true, "Deux fiches de score équivalent doivent rester ambiguës");
+  const folderDisambiguated = match(
+    { name: "Projection-sacrifice-video.mp4", webkitRelativePath: "Lot/Projection-sacrifice-video.mp4" },
+    [
+      { name: "Fiche-generale.pdf", webkitRelativePath: "Lot/Fiche-generale.pdf" },
+      { name: "Projection-sacrifice-fiche.pdf", webkitRelativePath: "Lot/Projection-sacrifice-fiche.pdf" },
+      { name: "Autre-technique-fiche.pdf", webkitRelativePath: "Lot/Autre-technique-fiche.pdf" }
+    ]
+  );
+  assert.equal(folderDisambiguated.file?.name, "Projection-sacrifice-fiche.pdf", "Plusieurs PDF dans un même dossier doivent être départagés par les noms");
+  assert.equal(folderDisambiguated.needsConfirmation, true, "Une association départagée par nom doit rester à confirmer");
+  assert.match(folderDisambiguated.method, /même dossier/, "La raison du rapprochement doit être explicite");
   const archiveScoped = match(
     { name: "Tao-video.mp4", webkitRelativePath: "Lot/Tao-video.mp4", wukongArchiveId: "archive-A" },
     [
@@ -1325,7 +1336,7 @@ check("V10.121 — filtre dédié aux PDF isolés dans la file", () => {
  assert.match(app,/data-batch-filter="orphan-pdf"/,"Un filtre PDF isolés doit être visible");
  assert.match(app,/batchQueueFilter==="orphan-pdf"\?orphanPdf:/,"Le filtre doit isoler les PDF sans vidéo");
  assert.match(app,/"orphan-pdf":batchQueue\.filter\(q=>q\.kind==="orphan-pdf"\)\.length/,"Le compteur PDF isolés doit refléter la file réelle");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-127"'),"Cache PWA renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-128"'),"Cache PWA renouvelé");
 });
 
 
