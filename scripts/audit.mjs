@@ -732,6 +732,7 @@ await checkAsync("Validation atomique du remplacement de file : commit ou abando
     const context = {
       Promise,
       Error,
+      JOB_STORE: "importJobs",
       db: {
         transaction: (storeName, mode) => {
           assert.equal(storeName, "importJobs", "La transaction doit cibler le magasin des travaux");
