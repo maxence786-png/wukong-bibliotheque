@@ -354,6 +354,35 @@ await checkAsync("Détection des doublons vidéo ajoutés plus tôt dans le mêm
   assert.equal(await context.findExistingVideoByIdentity(existing, changed), null, "Une vidéo différente de même nom et taille ne doit pas être confondue");
   assert.match(app, /await commitImportedQueueItem\(q,item\);existing\.push\(item\)/, "L’import doit actualiser sa liste anti-doublons après chaque nouvelle fiche");
 });
+await checkAsync("Vidage global : conserver les éléments non nettoyés et reprendre", async () => {
+  const start = app.indexOf("async function clearBatchQueue()");
+  const end = app.indexOf("async function analyzeBatchPdfWithGemini(", start);
+  assert.ok(start >= 0 && end > start, "Fonction de vidage global introuvable");
+  const source = app.slice(start, end) + String.fromCharCode(10) + "globalThis.clearBatchQueue = clearBatchQueue;";
+  const events = [];
+  let failOn = "job-2";
+  const context = {
+    batchQueue: [{ id: "job-1" }, { id: "job-2" }, { id: "job-3" }],
+    confirm: () => true,
+    deleteImportChunks: async (id) => {
+      events.push("chunks:" + id);
+      if (id === failOn) throw new Error("simulated storage error");
+    },
+    deleteJob: async (id) => { events.push("job:" + id); },
+    renderBatchPreview: async () => {},
+    toast: () => {},
+    console: { warn() {} },
+    $: () => ({ textContent: "", hidden: false, disabled: false, innerHTML: "" })
+  };
+  vm.runInNewContext(source, context);
+  await context.clearBatchQueue();
+  assert.deepEqual(context.batchQueue.map(item => item.id), ["job-2", "job-3"], "Les éléments déjà nettoyés doivent disparaître, les autres rester visibles");
+  assert.deepEqual(events, ["chunks:job-1", "job:job-1", "chunks:job-2"], "Un travail ne doit être supprimé qu’après ses morceaux");
+  failOn = "";
+  await context.clearBatchQueue();
+  assert.deepEqual(events.slice(3), ["chunks:job-2", "job:job-2", "chunks:job-3", "job:job-3"], "La seconde tentative doit finir le nettoyage dans l’ordre sécurisé");
+  assert.equal(context.batchQueue.length, 0, "La file doit être vide après la reprise réussie");
+});
 check("Associations ZIP testées sur des noms réels", () => {
   const start = app.indexOf("function batchStem(");
   const end = app.indexOf("async function extractPdfText(", start);
