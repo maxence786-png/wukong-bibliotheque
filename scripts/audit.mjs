@@ -152,6 +152,17 @@ check("Associations ZIP testées sur des noms réels", () => {
   );
   assert.equal(sharedFolder.method, "document unique du même dossier", "La fiche commune du dossier n'est pas reconnue");
   assert.equal(sharedFolder.needsConfirmation, true, "La fiche commune doit demander confirmation");
+  const sharedFolderSecondVideo = match(
+    { name: "Tao-deuxieme-video.mp4", webkitRelativePath: "Lot/Tao-deuxieme-video.mp4" },
+    [{ name: "Fiche-generale.pdf", webkitRelativePath: "Lot/Fiche-generale.pdf" }]
+  );
+  assert.equal(sharedFolderSecondVideo.file?.name, "Fiche-generale.pdf", "Une fiche commune doit pouvoir être associée à plusieurs vidéos du même dossier");
+  assert.equal(sharedFolderSecondVideo.needsConfirmation, true, "Chaque association d'une fiche commune doit rester à confirmer");
+  const isolatedFolder = match(
+    { name: "Tao-video.mp4", webkitRelativePath: "Lot/Tao-video.mp4" },
+    [{ name: "Fiche-generale.pdf", webkitRelativePath: "Autre-lot/Fiche-generale.pdf" }]
+  );
+  assert.equal(isolatedFolder.file, null, "Une fiche d'un autre dossier ne doit pas être rattachée par simple proximité de dossier");
   const ambiguous = match(
     { name: "Projection-sacrifice-video.mp4", webkitRelativePath: "Lot/Projection-sacrifice-video.mp4" },
     [
