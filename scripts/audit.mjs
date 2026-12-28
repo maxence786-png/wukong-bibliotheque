@@ -817,9 +817,9 @@ await checkAsync("Nettoyage des morceaux importés : déduplication et poursuite
 });
 
 check("Prévisualisation ZIP lisible sur mobile", () => {
-  assert.match(css, /@media\\s*\\(max-width:\\s*600px\\)[\\s\\S]*?\\.batch-preview\\{[^}]*max-height:\\s*65vh/, "La zone de prévisualisation doit être adaptée à la hauteur d'écran mobile");
-  assert.match(css, /\\.batch-card-top\\{[^}]*flex-wrap:\\s*wrap/, "Les actions des cartes doivent pouvoir passer sur plusieurs lignes");
-  assert.match(css, /\\.batch-edit-field input,\\.batch-edit-field select,\\.batch-edit-field textarea\\{[^}]*min-height:\\s*42px/, "Les champs tactiles doivent avoir une hauteur suffisante");
+  assert.match(css, /@media\s*\(max-width:\s*600px\)[\s\S]*?\.batch-preview\{[^}]*max-height:\s*65vh/, "La zone de prévisualisation doit être adaptée à la hauteur d'écran mobile");
+  assert.match(css, /\.batch-card-top\{[^}]*flex-wrap:\s*wrap/, "Les actions des cartes doivent pouvoir passer sur plusieurs lignes");
+  assert.match(css, /\.batch-edit-field input,\.batch-edit-field select,\.batch-edit-field textarea\{[^}]*min-height:\s*42px/, "Les champs tactiles doivent avoir une hauteur suffisante");
   assert.match(html, /id="batchProgress"[^>]*class="batch-progress"/, "La zone de progression doit rester présente dans l'interface");
 });
 
