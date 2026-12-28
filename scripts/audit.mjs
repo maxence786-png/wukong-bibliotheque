@@ -255,7 +255,8 @@ check("Correction manuelle des associations PDF ambiguës", () => {
   assert.match(app, /q\.pdfs=selected;q\.pdf=selected\[0\]\|\|null/, "Les PDF sélectionnés ne sont pas conservés comme liste");
   assert.match(app, /texts\.join\("\\\\n\\\\n"\)/, "Le texte des PDF multiples n'est pas combiné pour l'analyse");
   assert.match(app, /for\(const meta of pdfMetas\)q\.pdfs\.push\(await loadChunkedFile\(meta\)\)/, "L'import ne recharge pas tous les PDF sélectionnés");
-    assert.match(app, /for\(const entry of pdfMatches\)if\(!entry\.match\|\|sharedPdfFiles\.has\(entry\.file\)\)media\.push/, "Les PDF non dupliqués et ceux dont le partage a été confirmé doivent être rattachés");
+      assert.match(app, /for\(const entry of pdfMatches\)if\(!entry\.match\)media\.push/, "L’enregistrement doit rattacher tous les PDF sans doublon");
+  assert.match(app, /sharedPdfFiles\.add\(entry\.file\);media\.push/, "Un PDF déjà présent ne doit être partagé qu’après confirmation explicite");
   assert.match(app, /delete next\.pdfs/, "Les fichiers PDF reconstitués ne doivent pas être recopiés dans la file persistée");
   assert.match(app, /q\.pdfCandidates\?\.length&&!q\.imported/, "La sélection multiple doit rester visible après le premier choix");
 });
