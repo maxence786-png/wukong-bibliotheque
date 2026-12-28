@@ -6,11 +6,11 @@ const CATEGORIES = [
   ["Souplesse","Étirements et amplitudes","〰"],["Mobilité","Hanches, épaules, chevilles","⟳"],
   ["Applications martiales","Travail à deux et mises en situation","✣"],["Armes traditionnelles","Bâton, sabre, épée","刀"]
 ];
-const DB_NAME = "wukong-local-v1", STORE = "techniques", DOC_STORE = "documents", JOB_STORE = "importJobs";
+const DB_NAME = "wukong-local-v1", STORE = "techniques", DOC_STORE = "documents", JOB_STORE = "importJobs", CHUNK_STORE = "importChunks";
 let db, currentView = "home", activeCategory = "", batchQueue = [], returnToTitleReview = false, returnToCategoryReview = false, librarySelectedIds = new Set(), libraryVisibleIds = [], qualitySuggestions = new Map();
 let pathDraft = [], pathEditingId = "", pathDraftObjectives = {}, pathDraftLevel = "debutant";
 
-function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,3);req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains(STORE))d.createObjectStore(STORE,{keyPath:"id"});if(!d.objectStoreNames.contains(DOC_STORE))d.createObjectStore(DOC_STORE,{keyPath:"id"});if(!d.objectStoreNames.contains(JOB_STORE))d.createObjectStore(JOB_STORE,{keyPath:"id"});};req.onblocked=()=>console.warn("Mise à niveau IndexedDB bloquée : ferme les autres onglets Wukong puis réessaie.");req.onsuccess=()=>{const connection=req.result;connection.onversionchange=()=>{connection.close();console.warn("La base Wukong change de version. Recharge cette page pour continuer.");};resolve(connection);};req.onerror=()=>reject(req.error||new Error("Ouverture du stockage local impossible."));});}
+function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,4);req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains(STORE))d.createObjectStore(STORE,{keyPath:"id"});if(!d.objectStoreNames.contains(DOC_STORE))d.createObjectStore(DOC_STORE,{keyPath:"id"});if(!d.objectStoreNames.contains(JOB_STORE))d.createObjectStore(JOB_STORE,{keyPath:"id"});if(!d.objectStoreNames.contains(CHUNK_STORE)){const chunks=d.createObjectStore(CHUNK_STORE,{keyPath:["jobId","role","index"]});chunks.createIndex("byJobRole",["jobId","role"],{unique:false});}};req.onblocked=()=>console.warn("Mise à niveau IndexedDB bloquée : ferme les autres onglets Wukong puis réessaie.");req.onsuccess=()=>{const connection=req.result;connection.onversionchange=()=>{connection.close();console.warn("La base Wukong change de version. Recharge cette page pour continuer.");};resolve(connection);};req.onerror=()=>reject(req.error||new Error("Ouverture du stockage local impossible."));});}
 function tx(mode="readonly"){return db.transaction(STORE,mode).objectStore(STORE);}
 function docTx(mode="readonly"){return db.transaction(DOC_STORE,mode).objectStore(DOC_STORE);}
 function jobTx(mode="readonly"){return db.transaction(JOB_STORE,mode).objectStore(JOB_STORE);}
@@ -23,6 +23,33 @@ const deleteTech=id=>committedStoreRequest(STORE,"readwrite",store=>store.delete
 const allJobs=()=>new Promise((res,rej)=>{const r=jobTx().getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
 const saveJob=j=>committedStoreRequest(JOB_STORE,"readwrite",store=>store.put(j)).then(()=>j);
 const deleteJob=id=>committedStoreRequest(JOB_STORE,"readwrite",store=>store.delete(id)).then(()=>undefined);
+function saveImportChunk(jobId,role,index,blob){return committedStoreRequest(CHUNK_STORE,"readwrite",store=>store.put({jobId,role,index,blob}));}
+async function persistBlobInChunks(blob,meta,jobId,role,onProgress){
+ const CHUNK_SIZE=1024*1024,total=Number(blob.size||0),count=Math.ceil(total/CHUNK_SIZE);
+ for(let index=0;index<count;index++){const part=blob.slice(index*CHUNK_SIZE,Math.min(total,(index+1)*CHUNK_SIZE));await saveImportChunk(jobId,role,index,part);if(onProgress)onProgress(Math.min(total,(index+1)*CHUNK_SIZE),total);}
+ return {name:meta.name,type:meta.type||blob.type||"application/octet-stream",size:total,lastModified:meta.lastModified||Date.now(),webkitRelativePath:meta.webkitRelativePath||meta.name,chunked:true,jobId,role};
+}
+async function loadChunkedFile(meta){
+ if(!meta?.chunked)return restoreFile(meta);
+ const records=await committedStoreRequest(CHUNK_STORE,"readonly",store=>store.index("byJobRole").getAll(IDBKeyRange.only([meta.jobId,meta.role])));
+ records.sort((a,b)=>a.index-b.index);
+ const total=records.reduce((sum,item)=>sum+Number(item.blob?.size||0),0);
+ if(total!==Number(meta.size))throw new Error("Fichier temporaire incomplet (« "+meta.name+" »). Relance la préparation du lot avant l’import.");
+ return new File(records.map(item=>item.blob),meta.name,{type:meta.type||"application/octet-stream",lastModified:meta.lastModified||Date.now()});
+}
+async function deleteImportChunks(jobId,role=null){
+ await new Promise((resolve,reject)=>{let settled=false;const transaction=db.transaction(CHUNK_STORE,"readwrite"),store=transaction.objectStore(CHUNK_STORE),range=role?IDBKeyRange.only([jobId,role]):IDBKeyRange.bound([jobId,""],[jobId,"\\uffff"]);const request=store.openCursor(range);request.onsuccess=()=>{const cursor=request.result;if(cursor){cursor.delete();cursor.continue();}};request.onerror=()=>{if(!settled){settled=true;reject(request.error);}};transaction.oncomplete=()=>{if(!settled){settled=true;resolve();}};transaction.onerror=()=>{if(!settled){settled=true;reject(transaction.error);}};transaction.onabort=()=>{if(!settled){settled=true;reject(transaction.error);}};});
+}
+async function storeZipEntryInChunks(entry,meta,jobId,role,maxSize){
+ const CHUNK_SIZE=1024*1024;let total=0,index=0,pending=new Uint8Array(0);
+ const writePart=async bytes=>{for(let offset=0;offset<bytes.length;offset+=CHUNK_SIZE){const part=bytes.subarray(offset,Math.min(bytes.length,offset+CHUNK_SIZE));total+=part.byteLength;if(total>maxSize)throw new Error("Le contenu réel de "+meta.name+" dépasse la limite autorisée. Extraction arrêtée.");await saveImportChunk(jobId,role,index++,new Blob([part],{type:meta.type}));}};
+ try{
+  const sink=new WritableStream({async write(chunk){const bytes=chunk instanceof Uint8Array?chunk:new Uint8Array(chunk);if(pending.length){const joined=new Uint8Array(pending.length+bytes.length);joined.set(pending);joined.set(bytes,pending.length);pending=joined;}else pending=bytes;const usable=pending.length-(pending.length%CHUNK_SIZE);if(usable){await writePart(pending.subarray(0,usable));pending=pending.slice(usable);}},async close(){if(pending.length)await writePart(pending);}});
+  await entry.getData(sink);
+  if(total!==Number(meta.size))throw new Error("Extraction incomplète ou taille incorrecte pour "+meta.name+". Le fichier n’a pas été ajouté à la file.");
+  return {...meta,chunked:true,jobId,role};
+ }catch(error){try{await deleteImportChunks(jobId,role);}catch(cleanupError){console.warn("Nettoyage des morceaux ZIP impossible",cleanupError);}throw error;}
+}
 const $=s=>document.querySelector(s);
 const escapeHTML=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function toast(msg){const el=$("#toast");el.textContent=msg;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2600);}
