@@ -1545,18 +1545,29 @@ async function cleanupImportedQueueChunks(q,extraMetas=[]){
  for(const meta of metas){try{await deleteImportChunks(meta.jobId,meta.role);}catch(error){complete=false;console.warn("Nettoyage différé des morceaux d’un import terminé impossible ; le marqueur de reprise est conservé.",error);}}
  return complete;
 }
+async function summarizeImportChunks(){
+ return await new Promise((resolve,reject)=>{
+  const grouped=new Map();let settled=false,transaction;
+  const fail=error=>{if(settled)return;settled=true;reject(error||new Error("Lecture du stockage des morceaux impossible."));};
+  try{transaction=db.transaction(CHUNK_STORE,"readonly");const request=transaction.objectStore(CHUNK_STORE).openCursor();
+   request.onsuccess=()=>{const cursor=request.result;if(!cursor)return;const chunk=cursor.value,key=String(chunk.jobId)+"|"+String(chunk.role),index=Number(chunk.index),bytes=Number(chunk.blob?.size||0);let item=grouped.get(key);if(!item){item={count:0,bytes:0,minIndex:Infinity,maxIndex:-Infinity,invalidIndex:false};grouped.set(key,item);}item.count++;item.bytes+=bytes;if(!Number.isInteger(index)||index<0)item.invalidIndex=true;else{item.minIndex=Math.min(item.minIndex,index);item.maxIndex=Math.max(item.maxIndex,index);}cursor.continue();};
+   request.onerror=()=>fail(request.error);
+   transaction.oncomplete=()=>{if(!settled){settled=true;resolve(grouped);}};
+   transaction.onerror=()=>fail(transaction.error);
+   transaction.onabort=()=>fail(transaction.error||new Error("Lecture du diagnostic annulée."));
+  }catch(error){fail(error);}
+ });
+}
 async function collectImportDiagnostics(){
  const jobs=(await allJobs()).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
- const chunks=await committedStoreRequest(CHUNK_STORE,"readonly",store=>store.getAll());
- const grouped=new Map();
- for(const chunk of chunks){const key=String(chunk.jobId)+"|"+String(chunk.role);if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(chunk);}
+ const grouped=await summarizeImportChunks();
  const describeMeta=(job,meta)=>{
   if(!meta?.chunked)return {name:meta?.name||"Fichier",role:meta?.role||"fichier",chunked:false,expected:0,actual:0,expectedBytes:Number(meta?.size||0),actualBytes:Number(meta?.size||0),integrity:"non découpé"};
   const key=String(meta.jobId||job.id)+"|"+String(meta.role||"");
-  const records=(grouped.get(key)||[]).slice().sort((a,b)=>a.index-b.index);
+  const summary=grouped.get(key)||{count:0,bytes:0,minIndex:Infinity,maxIndex:-Infinity,invalidIndex:false};
   const size=Number(meta.size||0),expected=Math.ceil(size/(1024*1024));
-  const valid=records.length===expected&&records.every((item,index)=>item.index===index&&Number(item.blob?.size||0)===Math.min(1024*1024,size-index*1024*1024));
-  return {name:meta.name||"Fichier",role:meta.role||"fichier",chunked:true,expected,actual:records.length,expectedBytes:size,actualBytes:records.reduce((sum,item)=>sum+Number(item.blob?.size||0),0),integrity:valid?"intègre":"incomplet ou désordonné"};
+  const valid=summary.count===expected&&!summary.invalidIndex&&(expected===0||summary.minIndex===0&&summary.maxIndex===expected-1)&&summary.bytes===size;
+  return {name:meta.name||"Fichier",role:meta.role||"fichier",chunked:true,expected,actual:summary.count,expectedBytes:size,actualBytes:summary.bytes,integrity:valid?"intègre":"incomplet ou désordonné"};
  };
  return jobs.map(job=>{
   const metas=[job.video,job.pdf,job.descriptor,...(job.pdfs||[]),...(job.pdfCandidates||[]).map(item=>item.meta),...(job.cleanupMetas||[])].filter(Boolean);
