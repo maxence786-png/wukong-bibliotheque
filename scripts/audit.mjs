@@ -143,7 +143,7 @@ check("Import ZIP massif sécurisé", () => {
   assert.ok(app.includes("reader.getEntriesGenerator({filenameValidation:\"strict\"})"), "Lecture bornée des entrées ZIP absente");
   assert.ok(app.includes("await entry.getData(sink)"), "Extraction par flux d’une entrée ZIP absente");
   assert.ok(app.includes("total>maxSize"), "Limite de taille réelle pendant la décompression absente");
-  assert.ok(app.includes("const CHUNK_STORE = \"importChunks\""), "Magasin IndexedDB des morceaux absent");
+  assert.ok(/CHUNK_STORE = "importChunks"/.test(app), "Magasin IndexedDB des morceaux absent");
   assert.ok(app.includes("indexedDB.open(DB_NAME,4)"), "Migration IndexedDB vers le stockage par morceaux absente");
   assert.ok(app.includes("async function persistBlobInChunks"), "Stockage progressif des fichiers locaux absent");
   assert.ok(app.includes("async function storeZipEntryInChunks"), "Stockage direct du flux ZIP en morceaux absent");
