@@ -292,7 +292,15 @@ await checkAsync("Comparaison réelle des octets pour le rattachement de médias
   const duplicate = await context.appendNewMediaByContent(target, [{ name: "copie.pdf", type: "application/pdf", blob: fakeBlob(bytesA) }]);
   assert.equal(duplicate, 0, "Un média de contenu strictement identique ne doit pas être dupliqué");
  });
-check("Suppression individuelle de la file sans perte en cas d’échec", () => {\n  const start = app.indexOf("async function removeBatchQueueItem(");\n  const end = app.indexOf("function restoreFile(", start);\n  assert.ok(start >= 0 && end > start, "Suppression individuelle introuvable");\n  const fn = app.slice(start, end);\n  assert.match(fn, /await deleteImportChunks\(id\);await deleteJob\(id\)/, "Les morceaux doivent être supprimés avant l’enregistrement de file");\n  assert.match(fn, /catch\(error\)[\\s\\S]*l’élément reste dans la file/, "En cas d’échec, l’élément doit rester récupérable et afficher un message");\n});\ncheck("Associations ZIP testées sur des noms réels", () => {
+check("Suppression individuelle de la file sans perte en cas d’échec", () => {
+  const start = app.indexOf("async function removeBatchQueueItem(");
+  const end = app.indexOf("function restoreFile(", start);
+  assert.ok(start >= 0 && end > start, "Suppression individuelle introuvable");
+  const fn = app.slice(start, end);
+  assert.match(fn, /await deleteImportChunks\(id\);await deleteJob\(id\)/, "Les morceaux doivent être supprimés avant l’enregistrement de file");
+  assert.match(fn, /catch\(error\)[\s\S]*l’élément reste dans la file/, "En cas d’échec, l’élément doit rester récupérable et afficher un message");
+});
+check("Associations ZIP testées sur des noms réels", () => {
   const start = app.indexOf("function batchStem(");
   const end = app.indexOf("async function extractPdfText(", start);
   assert.ok(start >= 0 && end > start, "Fonctions d'association ZIP introuvables");
