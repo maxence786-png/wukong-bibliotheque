@@ -723,5 +723,51 @@ await checkAsync("Reprise au redémarrage : travaux interrompus, importés et fi
   assert.ok(calls.includes("render"), "La file récupérée doit être affichée");
 });
 
+await checkAsync("Validation atomique du remplacement de file : commit ou abandon complet", async () => {
+  const start = app.indexOf("async function commitPreparedBatch(");
+  const end = app.indexOf("\nasync function cleanupRetiredImportJobs(", start);
+  assert.ok(start >= 0 && end > start, "Fonction de validation atomique du lot introuvable");
+  const execute = async shouldAbort => {
+    const writes = [];
+    const context = {
+      Promise,
+      Error,
+      db: {
+        transaction: (storeName, mode) => {
+          assert.equal(storeName, "importJobs", "La transaction doit cibler le magasin des travaux");
+          assert.equal(mode, "readwrite", "La validation doit être transactionnelle en écriture");
+          const tx = {
+            error: new Error("simulated transaction abort"),
+            objectStore: () => ({ put: value => writes.push({ ...value }) }),
+            oncomplete: null,
+            onerror: null,
+            onabort: null
+          };
+          queueMicrotask(() => {
+            if (shouldAbort) tx.onabort?.();
+            else tx.oncomplete?.();
+          });
+          return tx;
+        }
+      },
+      queueMicrotask
+    };
+    vm.runInNewContext(app.slice(start, end) + String.fromCharCode(10) + "globalThis.commitPreparedBatch = commitPreparedBatch;", context);
+    return { context, writes };
+  };
+  const successful = await execute(false);
+  const incoming = [{ id: "new-1", state: "staged" }, { id: "new-2", state: "staged" }];
+  const previous = [{ id: "old-1", state: "ready" }];
+  await successful.context.commitPreparedBatch(incoming, previous);
+  assert.equal(successful.writes.length, 3, "Le nouveau lot et l'ancienne file doivent être traités dans la même transaction");
+  assert.equal(successful.writes.filter(item => item.state === "ready").length, 2, "Tous les nouveaux travaux doivent passer à ready au commit");
+  assert.equal(successful.writes.filter(item => item.state === "retired").length, 1, "Les anciens travaux doivent être marqués retired au même commit");
+  assert.equal(incoming.every(item => item.state === "ready"), true, "L'état mémoire ne doit être actualisé qu'après commit réussi");
+  const failed = await execute(true);
+  const pending = [{ id: "new-failed", state: "staged" }];
+  await assert.rejects(() => failed.context.commitPreparedBatch(pending, [{ id: "old-keep", state: "ready" }]), /simulated transaction abort/, "Un abandon IndexedDB doit faire échouer le remplacement du lot");
+  assert.equal(pending[0].state, "staged", "Un lot non validé ne doit pas être marqué prêt en mémoire");
+});
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log("\nAudit Wukong terminé.");
