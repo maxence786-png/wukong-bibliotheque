@@ -1283,6 +1283,14 @@ check("V10.117 — validation détaillée avant export des morceaux orphelins", 
  assert.ok(sw.includes('const CACHE="wukong-shell-v10-117"'),"Cache PWA renouvelé");
 });
 
+check("V10.118 — conserver les éléments en erreur et à vérifier dans la file", () => {
+ const resultHandler=app.slice(app.indexOf("const recordImportResult=async"),app.indexOf("for(let i=0;i<chosen.length;i++)"));
+ assert.match(resultHandler,/const terminalStatus=status==="saved"\|\|status==="duplicate"/,"Seuls les résultats terminaux peuvent déclencher le nettoyage");
+ assert.match(resultHandler,/if\(!terminalStatus\).*conservé dans la file/s,"Les erreurs et éléments à vérifier doivent rester dans la file");
+ assert.match(resultHandler,/if\(reportSaved&&terminalStatus&&!item\.cleanupPending\)/,"Le nettoyage doit attendre un résultat terminal et un bilan sauvegardé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-118"'),"Cache PWA renouvelé");
+});
+
 check("V10.107 — inventaire non destructif des morceaux orphelins", () => {
   assert.match(app, /const orphanedChunks=\[\.\.\.grouped\.entries\(\)\]\.filter\(\(\[key\]\)=>!referencedChunkKeys\.has\(key\)\)/, "Les groupes IndexedDB sans travail référent doivent être identifiés");
   assert.match(app, /Object\.defineProperty\(rows,"orphanedChunks"/, "Le diagnostic doit transporter le rapport des morceaux orphelins");
