@@ -1269,7 +1269,7 @@ check("V10.116 — manifeste de récupération des morceaux orphelins", () => {
  assert.match(app,/completeness:"unknown"/,"La complétude inconnue doit être explicite");
  assert.match(app,/manifest\.json/,"Le manifeste doit être exporté en fichier compagnon");
  assert.match(app,/ne permet pas à lui seul de restaurer/,"Le manifeste ne doit pas promettre une restauration automatique");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-116"'),"Cache PWA renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-'),"Cache PWA renouvelé");
 });
 
 check("V10.117 — validation détaillée avant export des morceaux orphelins", () => {
@@ -1279,7 +1279,7 @@ check("V10.117 — validation détaillée avant export des morceaux orphelins", 
  assert.match(app,/morceau intermédiaire n’a pas la taille attendue/,"Les morceaux intermédiaires incomplets doivent être signalés");
  assert.match(app,/le groupe a changé depuis le dernier diagnostic/,"Un diagnostic périmé doit bloquer l’export");
  assert.match(app,/Aucune donnée n’a été modifiée/,"Le refus doit garantir la non-modification des données");
- assert.match(app,/try\{fingerprint=await fingerprintBlobInChunks\(blob\)\}/,"L’absence d’empreinte ne doit pas bloquer l’export du manifeste");
+ assert.match(app,/try\{fingerprint=await fingerprintBlobInChunks\(blob\);\}/,"L’absence d’empreinte ne doit pas bloquer l’export du manifeste");
  assert.ok(sw.includes('const CACHE="wukong-shell-v10-117"'),"Cache PWA renouvelé");
 });
 
