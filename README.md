@@ -1,3 +1,11 @@
+## V10.131 — rapprochement assisté par identifiants et dossiers
+
+- Le rapprochement PDF/vidéo exploite désormais les numéros présents dans les noms et chemins de fichiers.
+- Les termes significatifs communs et les dossiers parents partagés renforcent le score, sans suffire seuls à déclencher une association.
+- Un identifiant numérique différent n'est pas considéré comme une correspondance.
+- Toute correspondance non exacte reste à confirmer par l'instructeur.
+- Les associations entre ZIP différents restent strictement isolées.
+
 ## V10.130 — bilan et export CSV des associations partagées
 
 - Le bilan du lot distingue désormais les PDF réellement isolés des PDF proposés comme candidats à confirmer.
