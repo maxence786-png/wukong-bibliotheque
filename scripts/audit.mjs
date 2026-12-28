@@ -1088,6 +1088,15 @@ check("V10.115 — export non destructif des groupes orphelins", () => {
  assert.ok(sw.includes('const CACHE="wukong-shell-v10-115"'),"Cache PWA renouvelé");
 });
 
+check("V10.116 — manifeste et empreinte de récupération", () => {
+ assert.match(app,/fingerprint=await fingerprintBlobInChunks\(blob\)/,"L’empreinte de la copie doit être calculée sans charger tout le fichier");
+ assert.match(app,/kind:"orphan-chunk-recovery"/,"Le manifeste doit identifier le type de récupération");
+ assert.match(app,/completeness:"unknown"/,"Le manifeste ne doit pas prétendre connaître la complétude");
+ assert.match(app,/fingerprintAlgorithm:fingerprint\?"sha256-chunked-v1":null/,"L’algorithme d’empreinte doit être explicite");
+ assert.match(app,/\.manifest\.json/,"Le manifeste doit être exporté séparément");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-116"'),"Cache PWA renouvelé");
+});
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log("\nAudit Wukong terminé.");
 
