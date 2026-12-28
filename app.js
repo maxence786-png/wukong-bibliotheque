@@ -1615,18 +1615,18 @@ async function renderImportDiagnostics(){
 }
 
 async function repairImportDiagnosticSource(jobId,role,file,target=role){
- if(!file)return;
+ if(!file)return false;
  const jobs=await allJobs(),job=jobs.find(item=>String(item.id)===String(jobId));
- if(!job||job.imported){toast("Travail introuvable ou déjà intégré ; aucune modification effectuée.");return;}
+ if(!job||job.imported){toast("Travail introuvable ou déjà intégré ; aucune modification effectuée.");return false;}
  let current=null,repairType=null,index=-1;
  if(target==="video"||target==="pdf"||target==="descriptor"){current=job[target];repairType=target;}
  else if(/^pdfs:\d+$/.test(target)){index=Number(target.split(":")[1]);current=job.pdfs?.[index]||null;repairType="pdf";}
  else if(/^pdfCandidates:\d+$/.test(target)){index=Number(target.split(":")[1]);current=job.pdfCandidates?.[index]?.meta||null;repairType="pdf";}
- if(!current||!repairType){toast("La source à réparer n’existe plus dans ce travail.");return;}
- if(Number(file.size)!==Number(current.size)){toast("Taille différente : le fichier n’a pas été associé. Sélectionne la source de même taille.");return;}
+ if(!current||!repairType){toast("La source à réparer n’existe plus dans ce travail.");return false;}
+ if(Number(file.size)!==Number(current.size)){toast("Taille différente : le fichier n’a pas été associé. Sélectionne la source de même taille.");return false;}
  const oldName=String(current.name||"").trim().toLowerCase(),newName=String(file.name||"").trim().toLowerCase();
  const expected=repairType==="video"?"video/":repairType==="pdf"?"application/pdf":"";
- if(expected&&file.type&&!file.type.startsWith(expected)){toast("Le type du fichier ne correspond pas au média attendu.");return;}
+ if(expected&&file.type&&!file.type.startsWith(expected)){toast("Le type du fichier ne correspond pas au média attendu.");return false;}
  let oldFingerprint=current.fingerprint||null,newFingerprint=null;
  try{newFingerprint=await fingerprintBlobInChunks(file);}catch(error){console.warn("Empreinte du fichier de remplacement impossible.",error);}
  if(!oldFingerprint){
@@ -1657,9 +1657,11 @@ async function repairImportDiagnosticSource(jobId,role,file,target=role){
   toast("Fichier réassocié et vérifié. L’ancienne source est conservée pour éviter toute perte.");
   await renderImportDiagnostics();
   if(currentView==="bulk")await renderBatchPreview();
+  return true;
  }catch(error){
   if(staged&&!committed){try{await deleteImportChunks(stagingId,storageRole);}catch(cleanupError){console.warn("Nettoyage du fichier de réparation impossible ; les morceaux restent conservés.",cleanupError);}}
   toast("Réassociation impossible : "+(error.message||String(error))+". La source précédente est conservée.");
+  return false;
  }
 }
 
@@ -1682,8 +1684,7 @@ async function repairImportDiagnosticSources(jobId,files){
  if(!confirm("Associations proposées :\n\n"+preview+skipped+"\n\nAucune autre source ne sera modifiée. Continuer ?"))return;
  let repaired=0;
  for(const item of matches){
-  await repairImportDiagnosticSource(jobId,item.role,item.file,item.target);
-  repaired++;
+  if(await repairImportDiagnosticSource(jobId,item.role,item.file,item.target))repaired++;
  }
  toast(repaired+" fichier(s) traité(s). Consulte le diagnostic pour vérifier les résultats.");
  await renderImportDiagnostics();
