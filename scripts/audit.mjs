@@ -1009,7 +1009,18 @@ check("V10.108 — réconciliation des lots et historique local non destructif",
  assert.match(html,/id="batchReconciliation"/,"Zone de résultat présente");
  assert.match(app,/persistBatchImportReport\(\{batchId,input:\{extracted:unique\.length,videos:videos\.length,pdfs:pdfs\.length,texts:texts\.length,queueItems:batchQueue\.length\},results:\[\],createdAt:Date\.now\(\)\}\)/,"Bilan initial créé dès la préparation du lot");
  assert.match(css,/\.batch-reconciliation/,"Résultat lisible sur mobile");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-108"'),"Cache PWA renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-'),"Cache PWA renouvelé");
+});
+
+check("V10.109 — centre de maintenance priorisé et export enrichi", () => {
+ assert.match(app,/const recommendations=\[\]/,"Les recommandations de maintenance doivent être calculées");
+ assert.match(app,/Intégrité de fichiers à contrôler/,"Les anomalies d’intégrité doivent être prioritaires");
+ assert.match(app,/Analyses Gemini en erreur/,"Les erreurs Gemini doivent être distinguées des fichiers corrompus");
+ assert.match(app,/Aucun nettoyage automatique n’est effectué/,"Les morceaux orphelins ne doivent jamais être supprimés automatiquement");
+ assert.match(app,/class="import-maintenance /,"Le centre de maintenance doit être visible dans le diagnostic");
+ assert.match(app,/maintenance:JSON\.parse\(host\.dataset\.maintenance\|\|"null"\)/,"L’export diagnostic doit inclure les recommandations et les compteurs");
+ assert.match(css,/\.import-maintenance/,"Le centre de maintenance doit rester lisible sur mobile");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-109"'),"Cache PWA renouvelé");
 });
 
 if (process.exitCode) process.exit(process.exitCode);
