@@ -485,3 +485,8 @@
 .import-diagnostic-item small,.diagnostic-error{display:block;color:var(--muted,#aab0bb);margin-top:8px}
 .diagnostic-error{color:#e5a0a0}
 @media(max-width:600px){.import-diagnostics-card{padding:14px}.import-diagnostic-actions>*{flex:1 1 100%}.import-diagnostic-summary{display:grid;grid-template-columns:1fr 1fr}}
+
+/* V10.96 — actions de vérification et reprise ciblée */
+.import-diagnostic-item .import-diagnostic-actions{margin-top:12px}
+.import-diagnostic-item .import-diagnostic-actions button{min-height:40px}
+@media(max-width:600px){.import-diagnostic-item .import-diagnostic-actions{display:grid;grid-template-columns:1fr}.import-diagnostic-item .import-diagnostic-actions button{width:100%}}
