@@ -858,27 +858,26 @@ function matchingFile(video,files){
  hits=candidates.filter(f=>batchStem(f.name)===nameKey);
  if(hits.length===1)return {file:hits[0],method:"nom exact",score:1};
  if(hits.length>1)return {file:null,ambiguous:true,count:hits.length,candidates:hits,method:"plusieurs noms identiques"};
- // Un seul document dans le même dossier peut servir de fiche commune à plusieurs vidéos d'une même technique.
+ // Un PDF unique dans le dossier peut être une fiche commune à plusieurs vidéos.
+ // Si plusieurs PDF cohabitent, on les départage d'abord par leurs noms au lieu de
+ // déclarer immédiatement tout le dossier ambigu.
  const sameFolderKey=batchFolderKey(video);
+ let scoringCandidates=candidates;
  if(sameFolderKey){
   const folderHits=candidates.filter(file=>batchFolderKey(file)===sameFolderKey);
   if(folderHits.length===1)return {file:folderHits[0],method:"document unique du même dossier",score:.96,needsConfirmation:true};
-  if(folderHits.length>1)return {file:null,ambiguous:true,count:folderHits.length,candidates:folderHits,method:"plusieurs documents dans le même dossier"};
+  if(folderHits.length>1)scoringCandidates=folderHits;
  }
  const sourceTokens=batchNameTokens(video);
  if(!sourceTokens.size)return {file:null,method:"aucune correspondance"};
  const sourceFolder=batchFolderKey(video);
- const ranked=candidates.map(file=>{
+ const ranked=scoringCandidates.map(file=>{
   const tokens=batchNameTokens(file),common=[...sourceTokens].filter(token=>tokens.has(token)).length;
   const dice=2*common/Math.max(1,sourceTokens.size+tokens.size);
   const folder=sourceFolder&&sourceFolder===batchFolderKey(file);
-  return {file,score:Math.min(1,dice+(folder ? 0.12 : 0)),dice,folder};
- }).filter(x=>x.dice>=.72).sort((a,b)=>b.score-a.score);
- if(!ranked.length)return {file:null,method:"aucune correspondance fiable"};
- const best=ranked[0],second=ranked[1];
- if(second&&best.score-second.score<.12){const close=ranked.filter(x=>best.score-x.score<.12);return {file:null,ambiguous:true,count:close.length,candidates:close.map(x=>x.file),method:"plusieurs noms proches"};}
- if(best.dice<.78)return {file:null,method:"correspondance trop incertaine"};
- return {file:best.file,method:"nom proche à confirmer",score:best.score,needsConfirmation:true};
+  return {file,score:Math.min(1,dice+(folder ? 0.12 : 0)),dice,common,folder};
+ }).filter(x=>x.dice>=.72).sort((a,b)=>b.score-a.score||b.common-a.common);
+ return {file:best.file,method:best.folder?"nom proche dans le même dossier à confirmer":"nom proche à confirmer",score:best.score,needsConfirmation:true};
 }
 async function extractPdfText(file,onProgress){
  if(!window.pdfjsLib)throw Error("Le lecteur PDF n’est pas chargé. Vérifie la connexion Internet puis recharge l’application.");
@@ -1468,7 +1467,7 @@ async function renderBatchPreview(){
   }
   if(!q.video){return '<article class="batch-item" data-batch-row="'+q.id+'" data-batch-duplicate="0" data-batch-no-title="0" data-batch-failed="'+(batchHasFailedImport(q)?'1':'0')+'"><div class="batch-card-top"><b>Élément incomplet</b><button type="button" class="secondary-btn batch-remove-item" data-batch-remove="'+q.id+'">Retirer</button></div><div class="batch-item-main"><p class="batch-file-name">Référence vidéo manquante ou illisible.</p><small class="batch-row-status" data-batch-status="'+q.id+'">'+escapeHTML(q.lastError||"Fichier temporaire à restaurer ou élément à retirer.")+'</small></div></article>';}
   const title=cleanTechniqueTitle(q.parsed.name),needsTitle=!title;
-  const warning=q.pdfAmbiguous||q.textAmbiguous?"Association ambiguë : vérifie les fichiers.":q.pdfError?"PDF associé mais lecture impossible : "+q.pdfError:q.pdf?"PDF associé ("+(q.pdfMatchMethod||"correspondance exacte")+") et "+(q.pdfText?"lu":"en attente de lecture"):"Aucun PDF associé";
+  const warning=q.pdfAmbiguous||q.textAmbiguous?"Association ambiguë : vérifie les fichiers.":q.pdfError?"PDF associé mais lecture impossible : "+q.pdfError:q.pdf?"PDF associé ("+(q.pdfMatchMethod||"correspondance exacte")+(q.pdfMatchScore>0?" · "+Math.round(q.pdfMatchScore*100)+" %":"")+") et "+(q.pdfText?"lu":"en attente de lecture"):"Aucun PDF associé";
   const duplicateLabel=!q.duplicateReviewed?"Doublons non vérifiés":(q.duplicateReview?.matches?.length?"Doublon(s) potentiel(s) à examiner":"Contrôle doublons effectué · aucun doublon évident");const status=q.imported?"Fiche enregistrée":needsTitle?"Titre à identifier / vérifier":q.parsed.hasMartial?"Informations extraites — à vérifier":"Informations incomplètes";
   const cats=CATEGORIES.map(c=>'<option value="'+escapeHTML(c[0])+'" '+(q.parsed.category===c[0]?"selected":"")+'>'+escapeHTML(c[0])+'</option>').join("");
   const field=(label,key,value,rows=2)=>'<label class="batch-edit-field">'+label+(rows===1?'<input data-edit-'+key+'="'+q.id+'" value="'+escapeHTML(value||"")+'">':'<textarea rows="'+rows+'" data-edit-'+key+'="'+q.id+'">'+escapeHTML(value||"")+'</textarea>')+'</label>';
