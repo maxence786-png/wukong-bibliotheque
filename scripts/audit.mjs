@@ -1431,7 +1431,7 @@ check("V10.134 — recherche et filtres du manifeste", () => {
  assert.match(app,/data-manifest-search/,"Recherche locale du manifeste présente");
  assert.match(app,/data-manifest-status/,"Filtre par état présent");
  assert.match(app,/title:job\?\.parsed\?\.name/,"Titres des fiches associées visibles");
- assert.match(app,/version:"10\.134",reconciliation:data/,"Export JSON à la version courante");
+ assert.match(app,/version:"10\.135",reconciliation:data/,"Export JSON à la version courante");
  assert.ok(sw.includes('const CACHE="wukong-shell-v10-135"'),"Cache PWA renouvelé");
 });
 
