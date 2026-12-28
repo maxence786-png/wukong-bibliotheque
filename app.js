@@ -1670,7 +1670,7 @@ async function repairImportDiagnosticSources(jobId,files){
  const rows=await collectImportDiagnostics(),row=rows.find(item=>String(item.id)===String(jobId));
  if(!row||row.imported){toast("Travail introuvable ou déjà intégré ; aucune modification effectuée.");return;}
  const candidates=row.files.filter(item=>item.integrity!=="intègre"&&item.repairType),used=new Set(),matches=[],unmatched=[];
- const classify=file=>file.type?.startsWith("video/")?"video":file.type==="application/pdf"||/\.pdf$/i.test(file.name)?"pdf":"descriptor";
+ const classify=file=>file.type?.startsWith("video/")||/\.(mp4|mov|m4v|webm|mkv|avi|3gp)$/i.test(file.name)?"video":file.type==="application/pdf"||/\.pdf$/i.test(file.name)?"pdf":"descriptor";
  for(const file of files){
   const kind=classify(file),sameName=candidates.filter(item=>item.repairType===kind&&Number(item.expectedBytes)===Number(file.size)&&String(item.name).trim().toLowerCase()===String(file.name).trim().toLowerCase()&&!used.has(item.target));
   const sameSize=candidates.filter(item=>item.repairType===kind&&Number(item.expectedBytes)===Number(file.size)&&!used.has(item.target));
