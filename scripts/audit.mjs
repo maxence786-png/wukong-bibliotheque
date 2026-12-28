@@ -195,7 +195,7 @@ check("Correction manuelle des associations PDF ambiguës", () => {
   assert.match(app, /candidates:close\.map\(x=>x\.file\)/, "Les candidats de noms proches ne sont pas conservés");
   assert.match(app, /pdfCandidates\.push\(\{name:candidate\.name,size:candidate\.size,role,meta:stored\}\)/, "Les PDF candidats ne sont pas stockés en morceaux");
   assert.match(app, /data-pdf-candidate=/, "Le sélecteur manuel de PDF est absent");
-  assert.match(app, /q\.pdfAmbiguous=false;q\.pdfNeedsConfirmation=true;q\.pdfMatchMethod="choix manuel"/, "Le choix manuel ne lève pas l'ambiguïté avec confirmation obligatoire");
+  assert.match(app, /q\.pdfAmbiguous=selected\.length===0;q\.pdfNeedsConfirmation=selected\.length>0;q\.pdfMatchMethod=selected\.length>1\?"sélection manuelle de plusieurs PDF":"choix manuel"/, "La sélection d'un ou plusieurs PDF doit lever l'ambiguïté avec confirmation obligatoire");
   assert.match(app, /Nettoyage des PDF candidats impossible/, "Le nettoyage des PDF candidats après import est absent");
   assert.match(app, /type="checkbox" data-pdf-candidate=/, "La sélection multiple de PDF par cases à cocher est absente");
   assert.match(app, /querySelectorAll\('\[data-pdf-candidate=/, "La lecture des PDF cochés est absente");
