@@ -213,6 +213,27 @@ check("Ajout de médias sans faux doublons de même nom et taille", () => {
   assert.match(app, /await appendNewMediaByContent\\(similar\\.item,media\\)/, "Le rattachement à une fiche similaire doit comparer le contenu exact");
   assert.match(app, /await blobsHaveSameContent\\(current\\.blob,entry\\.blob\\)/, "Deux fichiers de même nom mais de contenu différent ne doivent pas être confondus");
 });
+await checkAsync("Comparaison réelle des octets pour le rattachement de médias", async () => {
+  const start = app.indexOf("async function blobsHaveSameContent(");
+  const end = app.indexOf("function appendNewMedia(target,media)", start);
+  assert.ok(start >= 0 && end > start, "Comparateur ou ajout de médias introuvable");
+  const context = {};
+  vm.runInNewContext(app.slice(start, end) + String.fromCharCode(10) + "globalThis.appendNewMediaByContent = appendNewMediaByContent;", context);
+  const bytesA = Uint8Array.from([1, 2, 3, 4]);
+  const bytesB = Uint8Array.from([1, 2, 3, 5]);
+  const fakeBlob = (bytes) => ({
+   size: bytes.length,
+   slice(from, to) {
+    const part = bytes.slice(from, to);
+    return { arrayBuffer: async () => part.buffer.slice(part.byteOffset, part.byteOffset + part.byteLength) };
+   }
+  });
+  const target = { media: [{ name: "même-nom.pdf", type: "application/pdf", blob: fakeBlob(bytesA) }] };
+  const added = await context.appendNewMediaByContent(target, [{ name: "même-nom.pdf", type: "application/pdf", blob: fakeBlob(bytesB) }]);
+  assert.equal(added, 1, "Deux fichiers de même nom et taille mais de contenu différent doivent être conservés");
+  const duplicate = await context.appendNewMediaByContent(target, [{ name: "copie.pdf", type: "application/pdf", blob: fakeBlob(bytesA) }]);
+  assert.equal(duplicate, 0, "Un média de contenu strictement identique ne doit pas être dupliqué");
+ });
 check("Associations ZIP testées sur des noms réels", () => {
   const start = app.indexOf("function batchStem(");
   const end = app.indexOf("async function extractPdfText(", start);
