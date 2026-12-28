@@ -1109,3 +1109,15 @@ check("V10.101 — réparation des PDF supplémentaires et candidats", () => {
   assert.ok(app.includes("input.dataset.diagnosticRepairTarget||role"), "Le gestionnaire doit transmettre la cible sélectionnée");
   assert.ok(sw.includes('const CACHE="wukong-shell-v10-'), "Le cache PWA doit être renouvelé à chaque version");
 });
+
+
+check("V10.102 — réparation multiple guidée d’un import", () => {
+  assert.match(app, /async function repairImportDiagnosticSources\(jobId,files\)/, "Une action de réparation multiple doit exister");
+  assert.match(app, /data-diagnostic-repair-multiple=/, "Le diagnostic doit permettre de sélectionner plusieurs fichiers");
+  assert.match(app, /multiple accept="video\/\*,\.pdf,application\/pdf,\.txt,\.md,\.json"/, "La sélection multiple doit accepter les vidéos et documents courants");
+  assert.match(app, /sameName\.length===1\?sameName\[0\]:sameName\.length===0&&sameSize\.length===1\?sameSize\[0\]:null/, "Les associations doivent être uniques par nom ou taille et type");
+  assert.match(app, /Associations proposées/, "Un aperçu doit précéder les réparations multiples");
+  assert.match(app, /if\(await repairImportDiagnosticSource\(jobId,item\.role,item\.file,item\.target\)\)repaired\+\+/, "Le bilan ne doit compter que les réparations validées");
+  assert.match(app, /Fichiers ignorés/, "Les fichiers ambigus ou sans correspondance doivent être signalés");
+  assert.ok(sw.includes('const CACHE="wukong-shell-v10-102"'), "Le cache PWA doit être renouvelé en V10.102");
+});
