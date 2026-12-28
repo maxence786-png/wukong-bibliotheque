@@ -1620,8 +1620,8 @@ async function repairImportDiagnosticSource(jobId,role,file,target=role){
  if(!job||job.imported){toast("Travail introuvable ou déjà intégré ; aucune modification effectuée.");return;}
  let current=null,repairType=null,index=-1;
  if(target==="video"||target==="pdf"||target==="descriptor"){current=job[target];repairType=target;}
- else if(/^pdfs:\\d+$/.test(target)){index=Number(target.split(":")[1]);current=job.pdfs?.[index]||null;repairType="pdf";}
- else if(/^pdfCandidates:\\d+$/.test(target)){index=Number(target.split(":")[1]);current=job.pdfCandidates?.[index]?.meta||null;repairType="pdf";}
+ else if(/^pdfs:\d+$/.test(target)){index=Number(target.split(":")[1]);current=job.pdfs?.[index]||null;repairType="pdf";}
+ else if(/^pdfCandidates:\d+$/.test(target)){index=Number(target.split(":")[1]);current=job.pdfCandidates?.[index]?.meta||null;repairType="pdf";}
  if(!current||!repairType){toast("La source à réparer n’existe plus dans ce travail.");return;}
  if(Number(file.size)!==Number(current.size)){toast("Taille différente : le fichier n’a pas été associé. Sélectionne la source de même taille.");return;}
  const oldName=String(current.name||"").trim().toLowerCase(),newName=String(file.name||"").trim().toLowerCase();
@@ -1822,8 +1822,8 @@ init().catch(err=>{console.error("Initialisation Wukong impossible",err);showSta
 document.addEventListener("change",async event=>{
  const input=event.target.closest("[data-diagnostic-repair]");
  if(!input||!input.files?.[0])return;
- const file=input.files[0],jobId=input.dataset.diagnosticRepair,role=input.dataset.diagnosticRepairRole;
+ const file=input.files[0],jobId=input.dataset.diagnosticRepair,role=input.dataset.diagnosticRepairRole,target=input.dataset.diagnosticRepairTarget||role;
  input.disabled=true;
- try{await repairImportDiagnosticSource(jobId,role,file);}
+ try{await repairImportDiagnosticSource(jobId,role,file,target);}
  finally{input.value="";input.disabled=false;}
 });
