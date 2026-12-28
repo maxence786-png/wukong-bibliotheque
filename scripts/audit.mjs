@@ -130,7 +130,7 @@ check("Validation de signature des PDF avant stockage", () => {
   assert.match(app, /validation=await validatePdfFile\(pdfFile\)/, "Préparation de lot non protégée");
   assert.match(app, /const pdfFile=await loadChunkedFile\(q\.pdf\),validation=await validatePdfFile\(pdfFile\)/, "Rattachement PDF isolé non protégé");
 });
-check("Audit final V10.59 à V10.77", () => {
+check("Audit final V10.59 à V10.78", () => {
   assert.match(app, /validateRestoredPdfBlob/, "Contrôle des PDF de sauvegarde absent");
   assert.match(app, /quotaKnown/, "Repli si quota navigateur indisponible absent");
   assert.match(app, /pixelBudget=16000000/, "Limite mémoire canvas PDF absente");
@@ -815,6 +815,8 @@ await checkAsync("Nettoyage des morceaux importés : déduplication et poursuite
   assert.equal(calls.length, 4, "Chaque rôle de morceaux doit être nettoyé une seule fois malgré les références répétées");
   assert.equal(new Set(calls).size, 4, "Aucun rôle ne doit être nettoyé deux fois");
   assert.ok(calls.includes("job-1|pdf") && calls.includes("job-1|descriptor") && calls.includes("job-1|pdf-candidate-0"), "Les PDF, descriptifs et candidats doivent tous être nettoyés");
+  assert.match(app, /cleanupMetas:extraPdfMetas/, "Les métadonnées des PDF supplémentaires doivent être persistées atomiquement avec la fiche importée pour permettre le nettoyage après arrêt brutal");
+  assert.match(app, /\.\.\.\(q\.cleanupMetas\|\|\[\]\)/, "La reprise doit retrouver les morceaux des PDF supplémentaires après redémarrage");
   assert.equal(warnings.length, 1, "Une erreur de nettoyage doit être journalisée sans interrompre les autres suppressions");
 });
 
