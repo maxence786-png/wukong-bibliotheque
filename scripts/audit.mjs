@@ -1132,3 +1132,16 @@ check("V10.103 — réparation multiple préparée puis enregistrée atomiquemen
   assert.match(app, /updated\.diagnosticLastCheck=\{at:Date\.now\(\),passed:stagedItems\.length,failed:0/, "Le diagnostic doit enregistrer le résultat global de la réparation");
   assert.ok(sw.includes('const CACHE="wukong-shell-v10-'), "Le cache PWA doit être renouvelé à chaque version");
 });
+
+
+check("V10.104 — historique et annulation non destructive des réparations", () => {
+  assert.match(app, /repairHistory=\[\.\.\.\(job\.repairHistory\|\|\[\]\),\{id:crypto\.randomUUID\(\),at:Date\.now\(\),kind:"single"/, "Une réparation individuelle doit être historisée");
+  assert.match(app, /kind:"batch",status:"active",changes:stagedItems\.map/, "Une réparation groupée doit être historisée comme une seule opération");
+  assert.match(app, /async function rollbackImportDiagnosticRepair\(jobId\)/, "L’annulation contrôlée doit être disponible");
+  assert.match(app, /await loadChunkedFile\(change\.oldMeta\)/, "Les anciennes sources doivent être relues avant restauration");
+  assert.match(app, /status:"rolled-back",rolledBackAt:Date\.now\(\)/, "L’historique doit conserver la trace des annulations");
+  assert.match(app, /data-diagnostic-rollback=/, "L’interface doit proposer l’annulation de la dernière réparation");
+  assert.match(app, /updated\.cleanupMetas\.push\(current\)/, "La source remplacée doit rester conservée après annulation");
+  assert.match(app, /if\(committed\)toast|toast\(committed\?/, "Le retour utilisateur doit distinguer sauvegarde et actualisation");
+  assert.ok(sw.includes('const CACHE="wukong-shell-v10-104"'), "Le cache PWA doit être renouvelé en V10.104");
+});
