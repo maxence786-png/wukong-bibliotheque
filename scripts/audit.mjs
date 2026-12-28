@@ -1106,6 +1106,6 @@ check("V10.101 — réparation des PDF supplémentaires et candidats", () => {
   assert.match(app, /repairImportDiagnosticSource\(jobId,role,file,target=role\)/, "La réparation doit accepter une cible précise");
   assert.match(app, /job\.pdfs\[index\]=staged/, "Un PDF supplémentaire doit pouvoir être remplacé sans toucher aux autres");
   assert.match(app, /job\.pdfCandidates\[index\]=\{\.\.\.job\.pdfCandidates\[index\],name:staged\.name,size:staged\.size,meta:staged\}/, "Un PDF candidat doit être réassocié dans son entrée d’origine");
-  assert.match(app, /data\.diagnosticRepairTarget\|\|role/, "Le gestionnaire doit transmettre la cible sélectionnée");
+  assert.ok(app.includes("input.dataset.diagnosticRepairTarget||role"), "Le gestionnaire doit transmettre la cible sélectionnée");
   assert.ok(sw.includes('const CACHE="wukong-shell-v10-101"'), "Le cache PWA doit être renouvelé en V10.101");
 });
