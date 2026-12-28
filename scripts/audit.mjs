@@ -136,7 +136,7 @@ check("Audit final V10.59 à V10.77", () => {
   assert.match(app, /pixelBudget=16000000/, "Limite mémoire canvas PDF absente");
   assert.match(app, /aria-live","polite"/, "Annonce accessible du rendu PDF absente");
   assert.match(app, /role","alert"/, "Alerte accessible PDF absente");
-  assert.match(sw, /wukong-shell-v10-75/, "Cache PWA non synchronisé avec la version");
+  assert.match(sw, /wukong-shell-v10-77/, "Cache PWA non synchronisé avec la version");
 });
 await checkAsync("Comparaison des PDF sans chargement intégral en mémoire", async () => {
   const start = app.indexOf("async function blobsHaveSameContent(");
