@@ -514,3 +514,5 @@
 .batch-reconciliation .batch-report-grid{grid-template-columns:repeat(auto-fit,minmax(115px,1fr))}.batch-reconciliation .batch-report-grid span{min-width:0}
 
 .reconciliation-export-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.reconciliation-export-actions button{flex:1 1 190px}
+
+.reconciliation-warning{padding:9px 11px;border-left:3px solid #b7791f;background:#fff7e8;color:#704b15;border-radius:4px;margin:10px 0;font-weight:600}
