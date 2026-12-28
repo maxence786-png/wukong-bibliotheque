@@ -174,6 +174,12 @@ check("Partage volontaire des PDF entre plusieurs fiches", () => {
   assert.match(app, /sans créer un doublon dans la fiche cible/, "La confirmation de partage ne précise pas la prévention du doublon local");
   assert.match(app, /function appendNewMedia\(target,media\)/, "Le mécanisme de rattachement sans écrasement est absent");
 });
+check("Nettoyage de tous les PDF sélectionnés après validation", () => {
+  assert.match(app, /async function cleanupImportedQueueChunks\\(q,extraMetas=\\[\\]\\)/, "Le nettoyage doit accepter tous les PDF sélectionnés");
+  assert.match(app, /extraPdfMetas=Array\\.isArray\\(q\\.pdfs\\)\\?q\\.pdfs\\.slice\\(\\):\\[\\]/, "Les métadonnées des PDF multiples doivent être conservées avant commit");
+  assert.match(app, /await cleanupImportedQueueChunks\\(q,extraPdfMetas\\)/, "Tous les PDF doivent être nettoyés après validation atomique");
+  assert.match(app, /\\.\\.\\.\\(q\\.pdfs\\|\\|\\[\\]\\)/, "Le nettoyage au redémarrage doit inclure tous les PDF sélectionnés");
+});
 check("Nettoyage différé des morceaux après import validé", () => {
   assert.match(app, /async function cleanupImportedQueueChunks\(q\)/, "Le nettoyage différé des fichiers temporaires importés est absent");
   assert.match(app, /const completed=jobs\.filter\(q=>q\.imported\);for\(const q of completed\)await cleanupImportedQueueChunks\(q\)/, "La reprise ne nettoie pas les morceaux des imports déjà validés");
