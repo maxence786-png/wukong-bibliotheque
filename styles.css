@@ -548,3 +548,9 @@
 .selection-workspace .bulk-tools-section>small{display:block;margin-top:7px;color:var(--muted,#687080);font-size:11px;line-height:1.5}
 .selection-workspace .bulk-tools-actions button{min-height:40px}
 @media(max-width:600px){.library-tool-actions{display:grid;grid-template-columns:1fr}.library-tool-actions>*{width:100%;justify-content:flex-start}.library-tools-disclosure>summary small{width:auto;margin-left:auto;text-align:right}.selection-workspace .bulk-tools-actions{grid-template-columns:1fr}}
+
+/* V10.137 — accès aux tâches depuis le manifeste */
+.manifest-task-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.manifest-open-task{font-size:.82rem;text-align:left;padding:5px 8px;border-radius:8px;background:var(--surface-2,rgba(127,127,127,.1))}
+.batch-item.manifest-task-focus{outline:3px solid var(--accent,#8b6b32);outline-offset:3px;transition:outline-color .25s ease}
+@media(max-width:600px){.manifest-task-actions{display:grid;grid-template-columns:1fr}.manifest-open-task{width:100%;text-align:left}}
