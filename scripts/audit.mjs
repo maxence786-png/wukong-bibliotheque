@@ -197,6 +197,14 @@ check("Correction manuelle des associations PDF ambiguës", () => {
   assert.match(app, /data-pdf-candidate=/, "Le sélecteur manuel de PDF est absent");
   assert.match(app, /q\.pdfAmbiguous=false;q\.pdfNeedsConfirmation=true;q\.pdfMatchMethod="choix manuel"/, "Le choix manuel ne lève pas l'ambiguïté avec confirmation obligatoire");
   assert.match(app, /Nettoyage des PDF candidats impossible/, "Le nettoyage des PDF candidats après import est absent");
+  assert.match(app, /type="checkbox" data-pdf-candidate=/, "La sélection multiple de PDF par cases à cocher est absente");
+  assert.match(app, /querySelectorAll\('\[data-pdf-candidate=/, "La lecture des PDF cochés est absente");
+  assert.match(app, /q\.pdfs=selected;q\.pdf=selected\[0\]\|\|null/, "Les PDF sélectionnés ne sont pas conservés comme liste");
+  assert.match(app, /texts\.join\("\\\\n\\\\n"\)/, "Le texte des PDF multiples n'est pas combiné pour l'analyse");
+  assert.match(app, /for\(const meta of pdfMetas\)q\.pdfs\.push\(await loadChunkedFile\(meta\)\)/, "L'import ne recharge pas tous les PDF sélectionnés");
+  assert.match(app, /for\(const entry of pdfMatches\)if\(!entry\.match\)media\.push/, "L'enregistrement ne rattache pas tous les PDF non dupliqués");
+  assert.match(app, /delete next\.pdfs/, "Les fichiers PDF reconstitués ne doivent pas être recopiés dans la file persistée");
+  assert.match(app, /q\.pdfCandidates\?\.length&&!q\.imported/, "La sélection multiple doit rester visible après le premier choix");
 });
 check("Associations ZIP testées sur des noms réels", () => {
   const start = app.indexOf("function batchStem(");
