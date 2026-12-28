@@ -130,7 +130,7 @@ check("Validation de signature des PDF avant stockage", () => {
   assert.match(app, /validation=await validatePdfFile\(pdfFile\)/, "Préparation de lot non protégée");
   assert.match(app, /const pdfFile=await loadChunkedFile\(q\.pdf\),validation=await validatePdfFile\(pdfFile\)/, "Rattachement PDF isolé non protégé");
 });
-check("Audit final V10.59 à V10.79", () => {
+check("Audit final V10.59 à V10.80", () => {
   assert.match(app, /validateRestoredPdfBlob/, "Contrôle des PDF de sauvegarde absent");
   assert.match(app, /quotaKnown/, "Repli si quota navigateur indisponible absent");
   assert.match(app, /pixelBudget=16000000/, "Limite mémoire canvas PDF absente");
@@ -831,6 +831,9 @@ checkAsync("Association manuelle : ne pas confondre deux médias homonymes de m�
   assert.equal(result.length,1,"Un média homonyme différent doit être conservé, un contenu identique doit être écarté");
   assert.equal(result[0].blob.bytes,"BBBB","Le fichier distinct de même nom et taille a été perdu");
   assert.match(app,/await findNewMediaByContent\(similar\.item,record\.media\)/,"L'association depuis le formulaire doit comparer les octets réels");
+  assert.match(app,/await appendNewMediaByContent\(target,\[item\.media\]\)/,"La copie de médias entre fiches doit comparer les octets réels");
+  assert.match(app,/await findNewMediaByContent\(target,\[m\]\)/,"La prévisualisation de fusion doit conserver les médias homonymes différents");
+  assert.match(app,/const mediaAdded=await appendNewMediaByContent\(target,media\)/,"La fusion doit ajouter les médias après comparaison réelle de leur contenu");
 });
   assert.match(app, /cleanupMetas:extraPdfMetas/, "Les métadonnées des PDF supplémentaires doivent être persistées atomiquement avec la fiche importée pour permettre le nettoyage après arrêt brutal");
   assert.match(app, /\.\.\.\(q\.cleanupMetas\|\|\[\]\)/, "La reprise doit retrouver les morceaux des PDF supplémentaires après redémarrage");
