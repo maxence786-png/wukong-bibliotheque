@@ -330,6 +330,30 @@ await checkAsync("Suppression individuelle : échec puis reprise sans perte", as
   assert.deepEqual(events, ["chunks:job-remove", "chunks:job-remove", "job:job-remove"], "La reprise doit nettoyer les morceaux avant l’enregistrement");
   assert.equal(context.batchQueue.length, 0, "Le travail doit disparaître après le nettoyage réussi");
 });
+await checkAsync("Détection des doublons vidéo ajoutés plus tôt dans le même lot", async () => {
+  const blobStart = app.indexOf("async function blobsHaveSameContent(");
+  const blobEnd = app.indexOf("async function findExistingPdfByContent(", blobStart);
+  const videoStart = app.indexOf("async function findExistingVideoByIdentity(", blobEnd);
+  const videoEnd = app.indexOf("async function commitImportedQueueItem(", videoStart);
+  assert.ok(blobStart >= 0 && blobEnd > blobStart && videoStart > blobEnd && videoEnd > videoStart, "Comparateur ou détection vidéo introuvable");
+  const source = app.slice(blobStart, blobEnd) + String.fromCharCode(10) + app.slice(videoStart, videoEnd) + String.fromCharCode(10) + "globalThis.findExistingVideoByIdentity = findExistingVideoByIdentity;";
+  const context = { normalizeSearchText: value => String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() };
+  vm.runInNewContext(source, context);
+  const bytes = Uint8Array.from([9, 8, 7, 6]);
+  const fakeBlob = data => ({ size: data.length, slice(from, to) {
+    const part = data.slice(from, to);
+    return { arrayBuffer: async () => part.buffer.slice(part.byteOffset, part.byteOffset + part.byteLength) };
+  }});
+  const file = { name: "same-video.mp4", size: 4, type: "video/mp4", blob: fakeBlob(bytes) };
+  const existing = [];
+  assert.equal(await context.findExistingVideoByIdentity(existing, file), null, "Une bibliothèque vide ne doit pas produire de doublon");
+  const justImported = { id: "created-earlier", name: "Première fiche", media: [{ name: file.name, role: "video-original", type: file.type, blob: fakeBlob(bytes) }] };
+  existing.push(justImported);
+  assert.equal(await context.findExistingVideoByIdentity(existing, file), justImported, "Une fiche importée plus tôt dans le même lot doit être reconnue");
+  const changed = { ...file, blob: fakeBlob(Uint8Array.from([9, 8, 7, 5])) };
+  assert.equal(await context.findExistingVideoByIdentity(existing, changed), null, "Une vidéo différente de même nom et taille ne doit pas être confondue");
+  assert.match(app, /await commitImportedQueueItem\(q,item\);existing\.push\(item\)/, "L’import doit actualiser sa liste anti-doublons après chaque nouvelle fiche");
+});
 check("Associations ZIP testées sur des noms réels", () => {
   const start = app.indexOf("function batchStem(");
   const end = app.indexOf("async function extractPdfText(", start);
