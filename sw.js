@@ -9,7 +9,7 @@ const SHELL=new Set(["/","/index.html","/styles.css","/app.js","/manifest.webman
 self.addEventListener("install",event=>event.waitUntil((async()=>{
  const cache=await caches.open(CACHE);
  await cache.addAll(ASSETS);
- // Les dépendances PDF sont facultatives pour l'installation : leur indisponibilité
+ // Les dépendances PDF et ZIP sont facultatives pour l'installation : leur indisponibilité
  // ne doit jamais empêcher l'ouverture de l'application ou la mise à jour du shell.
  await Promise.allSettled(OPTIONAL_ASSETS.map(asset=>cache.add(asset)));
  await self.skipWaiting();
