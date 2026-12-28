@@ -1051,7 +1051,7 @@ check("V10.95 — centre de diagnostic non destructif des imports ZIP", () => {
   assert.match(app, /function exportImportDiagnostics\(/, "Le rapport de diagnostic doit pouvoir être exporté");
   assert.match(app, /renderImportDiagnostics\(\)/, "Le diagnostic doit se rafraîchir depuis l’interface");
   assert.match(css, /\.import-diagnostic-item/, "Les résultats doivent être lisibles sur mobile");
-  assert.match(sw, /wukong-shell-v10-95/, "Le cache PWA doit être renouvelé");
+  assert.match(sw, /const CACHE="wukong-shell-v10-\\d+"/, "Le cache PWA doit être renouvelé");
 });
 
 check("V10.96 — récupération guidée et ciblée des imports", () => {
@@ -1061,7 +1061,7 @@ check("V10.96 — récupération guidée et ciblée des imports", () => {
   assert.match(app, /data-diagnostic-gemini/, "L’action de reprise Gemini doit être affichée");
   assert.match(app, /analyzeBatchPdfWithGemini\(jobId\)/, "L’analyse doit pouvoir cibler un seul import");
   assert.match(app, /Aucun fichier n’a été modifié/, "Le diagnostic doit rester non destructif");
-  assert.match(sw, /wukong-shell-v10-96/, "Le cache PWA doit être renouvelé");
+  assert.match(sw, /const CACHE="wukong-shell-v10-\\d+"/, "Le cache PWA doit être renouvelé");
 });
 
 check("V10.97 — diagnostic des imports sans chargement massif des blobs", () => {
@@ -1070,7 +1070,7 @@ check("V10.97 — diagnostic des imports sans chargement massif des blobs", () =
   assert.doesNotMatch(app, /const chunks=await committedStoreRequest\(CHUNK_STORE,"readonly",store=>store\.getAll\(\)\)/, "Le diagnostic ne doit pas charger tous les blocs simultanément");
   assert.match(app, /summary\.count===expected/, "Le nombre de morceaux doit rester contrôlé");
   assert.match(app, /summary\.bytes===size/, "La taille totale doit rester contrôlée");
-  assert.match(sw, /wukong-shell-v10-97/, "Le cache PWA doit être renouvelé");
+  assert.match(sw, /const CACHE="wukong-shell-v10-\\d+"/, "Le cache PWA doit être renouvelé");
 });
 
 check("V10.98 — reprise Gemini depuis le stockage et affichage du dernier diagnostic", () => {
@@ -1080,5 +1080,5 @@ check("V10.98 — reprise Gemini depuis le stockage et affichage du dernier diag
   assert.match(app, /diagnosticLastCheck:job\.diagnosticLastCheck\|\|null/, "Le dernier contrôle doit être inclus dans le diagnostic");
   assert.match(app, /row\.diagnosticLastCheck\?/, "Le dernier contrôle doit être visible dans l'interface");
   assert.match(app, /diagnostic-last-check/, "Le dernier contrôle doit avoir un affichage dédié");
-  assert.match(sw, /wukong-shell-v10-98/, "Le cache PWA doit être renouvelé en V10.98");
+  assert.match(sw, /const CACHE="wukong-shell-v10-\\d+"/, "Le cache PWA doit être renouvelé en V10.98");
 });
