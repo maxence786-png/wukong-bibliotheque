@@ -36,11 +36,31 @@ const allJobs=()=>new Promise((res,rej)=>{const r=jobTx().getAll();r.onsuccess=(
 const saveJob=j=>committedStoreRequest(JOB_STORE,"readwrite",store=>store.put(j)).then(()=>j);
 const deleteJob=id=>committedStoreRequest(JOB_STORE,"readwrite",store=>store.delete(id)).then(()=>undefined);
 function saveImportChunk(jobId,role,index,blob){return committedStoreRequest(CHUNK_STORE,"readwrite",store=>store.put({jobId,role,index,blob}));}
+async function fingerprintBlobInChunks(blob){
+ if(!globalThis.crypto?.subtle||typeof TextEncoder==="undefined")return null;
+ const CHUNK_SIZE=1024*1024,total=Number(blob.size||0),count=Math.ceil(total/CHUNK_SIZE),parts=[];
+ for(let index=0;index<count;index++){
+  const bytes=await blob.slice(index*CHUNK_SIZE,Math.min(total,(index+1)*CHUNK_SIZE)).arrayBuffer();
+  const digest=await crypto.subtle.digest("SHA-256",bytes);
+  parts.push(Array.from(new Uint8Array(digest),value=>value.toString(16).padStart(2,"0")).join(""));
+ }
+ const manifest="wukong-sha256-chunks-v1|"+total+"|"+parts.join("|");
+ const finalDigest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(manifest));
+ return "sha256-chunked-v1:"+Array.from(new Uint8Array(finalDigest),value=>value.toString(16).padStart(2,"0")).join("");
+}
 async function persistBlobInChunks(blob,meta,jobId,role,onProgress){
  const CHUNK_SIZE=1024*1024,total=Number(blob.size||0),count=Math.ceil(total/CHUNK_SIZE);
- try{for(let index=0;index<count;index++){const part=blob.slice(index*CHUNK_SIZE,Math.min(total,(index+1)*CHUNK_SIZE));await saveImportChunk(jobId,role,index,part);if(onProgress)onProgress(Math.min(total,(index+1)*CHUNK_SIZE),total);}}
- catch(error){try{await deleteImportChunks(jobId,role);}catch(cleanupError){console.warn("Nettoyage des morceaux incomplets impossible",cleanupError);}throw error;}
- return {name:meta.name,type:meta.type||blob.type||"application/octet-stream",size:total,lastModified:meta.lastModified||Date.now(),webkitRelativePath:meta.webkitRelativePath||meta.name,chunked:true,jobId,role};
+ let fingerprint=null;
+ try{
+  for(let index=0;index<count;index++){
+   const part=blob.slice(index*CHUNK_SIZE,Math.min(total,(index+1)*CHUNK_SIZE));
+   if(!fingerprint&&index===0){try{fingerprint=await fingerprintBlobInChunks(blob);}catch(error){console.warn("Empreinte SHA-256 indisponible ; le fichier reste importable mais son identité ne pourra pas être certifiée.",error);}}
+   await saveImportChunk(jobId,role,index,part);
+   if(onProgress)onProgress(Math.min(total,(index+1)*CHUNK_SIZE),total);
+  }
+  if(count===0){try{fingerprint=await fingerprintBlobInChunks(blob);}catch(error){console.warn("Empreinte SHA-256 indisponible.",error);}}
+ }catch(error){try{await deleteImportChunks(jobId,role);}catch(cleanupError){console.warn("Nettoyage des morceaux incomplets impossible",cleanupError);}throw error;}
+ return {name:meta.name,type:meta.type||blob.type||"application/octet-stream",size:total,lastModified:meta.lastModified||Date.now(),webkitRelativePath:meta.webkitRelativePath||meta.name,chunked:true,jobId,role,fingerprint,fingerprintAlgorithm:fingerprint?"sha256-chunked-v1":null};
 }
 async function loadChunkedFile(meta){
  if(!meta?.chunked)return restoreFile(meta);
@@ -1597,13 +1617,23 @@ async function repairImportDiagnosticSource(jobId,role,file){
  if(!current){toast("Aucun fichier source de ce type n’est référencé pour ce travail.");return;}
  if(Number(file.size)!==Number(current.size)){toast("Taille différente : le fichier n’a pas été associé. Sélectionne la source de même taille.");return;}
  const oldName=String(current.name||"").trim().toLowerCase(),newName=String(file.name||"").trim().toLowerCase();
- if(oldName!==newName&&!confirm("Le nom du fichier est différent. Sa taille correspond ("+file.size+" octets), mais cela ne garantit pas que son contenu soit identique. Confirmer l’association de « "+file.name+" » à la place de « "+current.name+" » ?"))return;
  const expected=role==="video"?"video/":role==="pdf"?"application/pdf":"";
  if(expected&&file.type&&!file.type.startsWith(expected)){toast("Le type du fichier ne correspond pas au média attendu.");return;}
+ let oldFingerprint=current.fingerprint||null,newFingerprint=null;
+ try{newFingerprint=await fingerprintBlobInChunks(file);}catch(error){console.warn("Empreinte du fichier de remplacement impossible.",error);}
+ if(!oldFingerprint){
+  try{const previous=await loadChunkedFile(current);oldFingerprint=await fingerprintBlobInChunks(previous);}catch(error){console.warn("L’ancienne source ne peut pas être empreintée ; une validation manuelle sera nécessaire.",error);}
+ }
+ const sameContent=!!oldFingerprint&&!!newFingerprint&&oldFingerprint===newFingerprint;
+ if(!sameContent){
+  const reason=!oldFingerprint||!newFingerprint?"L’identité du contenu ne peut pas être certifiée (empreinte indisponible ou ancien fichier illisible).":"Le contenu du fichier est différent de l’original.";
+  if(!confirm(reason+" La taille correspond ("+file.size+" octets), mais cela ne garantit pas une identité. Confirmer explicitement le remplacement de « "+current.name+" » par « "+file.name+" » ?"))return;
+ }else if(oldName!==newName&&!confirm("Le contenu est identique (empreinte SHA-256 vérifiée), mais le nom diffère. Confirmer cette réassociation ?"))return;
  const stagingId=String(job.id)+"-repair-"+role+"-"+Date.now();
  let staged=null,committed=false;
  try{
   staged=await persistBlobInChunks(file,file,stagingId,role);
+  if(newFingerprint&&staged.fingerprint!==newFingerprint)throw new Error("L’empreinte du fichier a changé pendant sa préparation ; l’ancienne source est conservée.");
   await loadChunkedFile(staged);
   const oldMeta=current;
   job[role]=staged;
