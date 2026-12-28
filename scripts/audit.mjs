@@ -188,6 +188,7 @@ check("Comptage exact des PDF ambigus et manifest du ZIP", () => {
   assert.match(prep, /if\(pm\.ambiguous&&Array\.isArray\(pm\.candidates\)\)[\s\S]*?usedPdfs\.add\(candidate\)/, "Les PDF ambigus doivent rester attachés à leur vidéo et ne pas devenir des éléments isolés supplémentaires");
   assert.match(prep, /const orphanPdfs=pdfs\.filter\(file=>!usedPdfs\.has\(file\)\)/, "Seuls les PDF réellement non associés doivent devenir des éléments isolés");
   assert.match(prep, /batchInputCounts:\{extracted:unique\.length,videos:videos\.length,pdfs:pdfs\.length,texts:texts\.length\}/, "Le nombre de fichiers extraits doit être conservé dans chaque tâche");
+  assert.equal((prep.match(/batchInputCounts:\{extracted:unique\.length/g)||[]).length, 3, "Les métadonnées de comptage doivent être présentes pour les vidéos et les deux cas de PDF isolés");
 });
 check("Fiche importée et état de file enregistrés ensemble", () => {
   assert.match(app, /async function commitImportedQueueItem\(q,technique=null\)/, "Commit fiche + file absent");
