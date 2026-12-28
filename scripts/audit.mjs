@@ -173,6 +173,13 @@ check("Partage volontaire des PDF entre plusieurs fiches", () => {
   assert.match(app, /sans créer un doublon dans la fiche cible/, "La confirmation de partage ne précise pas la prévention du doublon local");
   assert.match(app, /function appendNewMedia\(target,media\)/, "Le mécanisme de rattachement sans écrasement est absent");
 });
+check("Validation asynchrone de l’import et reprise", () => {
+  assert.match(app, /async function commitImportedQueueItem\(q,technique=null\)\s*\{/, "La validation de la file doit être asynchrone pour attendre la transaction IndexedDB");
+  assert.match(app, /transaction\.oncomplete=\(\)=>\{if\(settled\)return;settled=true;resolve\(\);\}/, "La file doit être marquée importée après validation de la transaction");
+  assert.match(app, /q\.state==="preparing"\|\|q\.state==="staged"/, "Les éléments provisoires interrompus doivent être nettoyés au redémarrage");
+  assert.match(app, /state:"ready"/, "Les éléments prêts doivent être persistés avant de remplacer l’ancienne file");
+  assert.match(app, /findExistingVideoByIdentity\(existing,q\.video\)/, "La détection des vidéos déjà présentes doit rester active à la reprise");
+});
 check("Correction manuelle des associations PDF ambiguës", () => {
   assert.match(app, /candidates:hits/, "Les candidats de correspondances exactes ambiguës ne sont pas conservés");
   assert.match(app, /candidates:folderHits/, "Les candidats du même dossier ne sont pas conservés");
