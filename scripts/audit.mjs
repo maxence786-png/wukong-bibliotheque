@@ -111,7 +111,7 @@ check("Audit de lecture des PDF et vidéos", () => {
   assert.match(app, /data-pdf-zoom-in/, "Zoom PDF absent");
   assert.match(app, /pdfjsLib\.getDocument\(\{data\}\)/, "Chargement PDF.js absent");
   assert.match(app, /controls playsinline preload="metadata"/, "Lecture vidéo adaptée au mobile absente");
-  assert.match(app, /URL\.createObjectURL\(primaryVideo\.blob\)/, "Lecture de la vidéo locale absente");
+  assert.match(app, /createViewObjectURL\(primaryVideo\.blob\)/, "Lecture de la vidéo locale absente");
   assert.match(app, /Lecture intégrée indisponible/, "Solution de repli PDF absente");
 });
 check("Libération des URL médias lors des changements de vue", () => {
