@@ -728,24 +728,26 @@ function batchFolderKey(file){
  return raw.includes("/")?batchPathKey({name:raw.slice(0,raw.lastIndexOf("/"))}):"";
 }
 function matchingFile(video,files){
+ // Les rapprochements automatiques restent dans la même source : deux ZIP différents ne partagent jamais leurs candidats, même si leurs noms de fichiers sont identiques.
+ const candidates=video.wukongArchiveId?files.filter(file=>file.wukongArchiveId===video.wukongArchiveId):files.filter(file=>!file.wukongArchiveId);
  const pathKey=batchPathKey(video),nameKey=batchStem(video.name);
- let hits=files.filter(f=>batchPathKey(f)===pathKey);
+ let hits=candidates.filter(f=>batchPathKey(f)===pathKey);
  if(hits.length===1)return {file:hits[0],method:"chemin exact",score:1};
  if(hits.length>1)return {file:null,ambiguous:true,count:hits.length,candidates:hits,method:"plusieurs chemins identiques"};
- hits=files.filter(f=>batchStem(f.name)===nameKey);
+ hits=candidates.filter(f=>batchStem(f.name)===nameKey);
  if(hits.length===1)return {file:hits[0],method:"nom exact",score:1};
  if(hits.length>1)return {file:null,ambiguous:true,count:hits.length,candidates:hits,method:"plusieurs noms identiques"};
  // Un seul document dans le même dossier peut servir de fiche commune à plusieurs vidéos d'une même technique.
  const sameFolderKey=batchFolderKey(video);
  if(sameFolderKey){
-  const folderHits=files.filter(file=>batchFolderKey(file)===sameFolderKey);
+  const folderHits=candidates.filter(file=>batchFolderKey(file)===sameFolderKey);
   if(folderHits.length===1)return {file:folderHits[0],method:"document unique du même dossier",score:.96,needsConfirmation:true};
   if(folderHits.length>1)return {file:null,ambiguous:true,count:folderHits.length,candidates:folderHits,method:"plusieurs documents dans le même dossier"};
  }
  const sourceTokens=batchNameTokens(video);
  if(!sourceTokens.size)return {file:null,method:"aucune correspondance"};
  const sourceFolder=batchFolderKey(video);
- const ranked=files.map(file=>{
+ const ranked=candidates.map(file=>{
   const tokens=batchNameTokens(file),common=[...sourceTokens].filter(token=>tokens.has(token)).length;
   const dice=2*common/Math.max(1,sourceTokens.size+tokens.size);
   const folder=sourceFolder&&sourceFolder===batchFolderKey(file);
@@ -1321,7 +1323,7 @@ async function expandZipArchives(selectedFiles,globalCategory){
  let totalExpanded=0,totalEntries=0;
  try{
   for(let a=0;a<archives.length;a++){
-   const archive=archives[a];
+   const archive=archives[a],archiveId=crypto.randomUUID();
    $("#batchProgress").textContent="Lecture de l’index ZIP "+(a+1)+"/"+archives.length+" : "+archive.name;
    const reader=new zipApi.ZipReader(new zipApi.BlobReader(archive),{strictness:"balanced"});
    readers.push(reader);
@@ -1346,7 +1348,7 @@ async function expandZipArchives(selectedFiles,globalCategory){
     totalExpanded+=size;
     if(totalExpanded>MAX_TOTAL)throw new Error("Taille totale décompressée supérieure à la limite de "+(MAX_TOTAL/1073741824).toFixed(0)+" Go pour cet appareil. Prépare plusieurs lots.");
     const name=path.split("/").pop(),type=batchZipMime(path),relativePath=archive.name+"/"+path;
-    sources.push({name,type,size,lastModified:archive.lastModified||Date.now(),webkitRelativePath:relativePath,wukongArchiveName:archive.name,wukongGlobalCategory:globalCategory||"",store:async(jobId,role)=>{
+    sources.push({name,type,size,lastModified:archive.lastModified||Date.now(),webkitRelativePath:relativePath,wukongArchiveName:archive.name,wukongArchiveId:archiveId,wukongGlobalCategory:globalCategory||"",store:async(jobId,role)=>{
      $("#batchProgress").textContent="Extraction et sauvegarde par morceaux · "+name;
      return storeZipEntryInChunks(entry,{name,type,size,lastModified:archive.lastModified||Date.now(),webkitRelativePath:relativePath},jobId,role,MAX_SINGLE);
     }});
