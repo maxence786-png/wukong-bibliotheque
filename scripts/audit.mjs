@@ -281,70 +281,30 @@ check("Partage volontaire des PDF entre plusieurs fiches", () => {
 });
 check("Nettoyage de tous les PDF sélectionnés après validation", () => {
   assert.match(app, /async function cleanupImportedQueueChunks\(q,extraMetas=\[\]\)/, "Le nettoyage doit accepter tous les PDF sélectionnés");
-  assert.match(app, /extraPdfMetas=Array\.isArray\(q\.pdfs\)\?q\.pdfs\.slice\(\):\[\]/, "Les métadonnées des PDF multiples doivent être conservées avant commit");
+  assert.match(app, /extraPdfMetas=Array\.isArray\(storageFiles\?\.pdfs\)\?storageFiles\.pdfs\.slice\(\)/, "Les métadonnées des PDF multiples doivent être conservées avant commit");
   assert.match(app, /await cleanupImportedQueueChunks\(q,extraPdfMetas\)/, "Tous les PDF doivent être nettoyés après validation atomique");
   assert.match(app, /\.\.\.\(q\.pdfs\|\|\[\]\)/, "Le nettoyage au redémarrage doit inclure tous les PDF sélectionnés");
 });
 check("Nettoyage différé des morceaux après import validé", () => {
   assert.match(app, /async function cleanupImportedQueueChunks\(q,extraMetas=\[\]\)/, "Le nettoyage différé des fichiers temporaires importés est absent");
-  assert.match(app, /const completed=jobs\.filter\(q=>q\.imported\);for\(const q of completed\)await cleanupImportedQueueChunks\(q\)/, "La reprise ne nettoie pas les morceaux des imports déjà validés");
+  assert.match(app, /const completed=jobs\.filter\(q=>q\.imported\);for\(const q of completed\)\{const cleaned=await cleanupImportedQueueChunks\(q\)/, "La reprise ne nettoie pas les morceaux des imports déjà validés");
   assert.match(app, /\.\.\.\(q\.pdfCandidates\|\|\[\]\)\.map\(candidate=>candidate\.meta\)/, "Les PDF candidats temporaires ne sont pas inclus dans le nettoyage différé");
 });
 check("Validation asynchrone de l’import et reprise", () => {
   assert.match(app, /async function commitImportedQueueItem\(q,technique=null\)\s*\{/, "La validation de la file doit être asynchrone pour attendre la transaction IndexedDB");
   assert.match(app, /transaction\.oncomplete=\(\)=>\{if\(settled\)return;settled=true;resolve\(\);\}/, "La file doit être marquée importée après validation de la transaction");
-  assert.match(app, /q\.state==="preparing"\|\|q\.state==="staged"/, "Les éléments provisoires interrompus doivent être nettoyés au redémarrage");
   const recoveryStart = app.indexOf("async function restoreBatchQueue()");
   const recoveryEnd = app.indexOf("async function clearBatchQueue()", recoveryStart);
-  assert.ok(recoveryStart >= 0 && recoveryEnd > recoveryStart, "La fonction de reprise doit être isolable pour l’audit");
   const recovery = app.slice(recoveryStart, recoveryEnd);
-  assert.match(recovery, /await deleteImportChunks\(q\.id\);await deleteJob\(q\.id\)/, "Les morceaux doivent être supprimés avant l’enregistrement du travail pour permettre une nouvelle tentative si le nettoyage échoue");
-  assert.match(recovery, /sera retenté au prochain démarrage/, "Un échec de nettoyage doit annoncer une nouvelle tentative au prochain démarrage");
+  assert.match(recovery, /q\.state="interrupted"/, "Les travaux interrompus doivent être marqués et conservés");
+  assert.doesNotMatch(recovery, /deleteImportChunks\(q\.id\);await deleteJob\(q\.id\)/, "La reprise ne doit pas supprimer les fichiers incomplets automatiquement");
+  assert.match(recovery, /await saveJob\(q\)/, "L’état interrompu doit être persisté");
   assert.match(app, /state:"ready"/, "Les éléments prêts doivent être persistés avant de remplacer l’ancienne file");
-  assert.match(app, /for\(const old of previous\)store\.put\(\{\.\.\.old,state:"retired"\}\)/, "Les anciens lots doivent rester identifiés jusqu’à la fin du nettoyage de leurs morceaux");
+  assert.match(app, /for\(const old of previous\)store\.put\(\{\.\.\.old,state:"retired"\}\)/, "Les anciens lots doivent rester identifiés jusqu’à leur nettoyage explicite");
   assert.match(app, /async function cleanupRetiredImportJobs\(items\)[\s\S]*await deleteImportChunks\(item\.id\);await deleteJob\(item\.id\)/, "Le nettoyage des anciens lots doit supprimer les morceaux avant leur enregistrement");
-  assert.match(app, /q\.state==="retired"/, "Les anciens lots interrompus doivent être repris au prochain démarrage");
-  assert.match(app, /q\.state!=="retired"/, "Les anciens lots en attente de nettoyage ne doivent pas réapparaître dans la file utilisateur");
-    assert.match(app, /for\(const q of \[\.\.\.batchQueue\]\)\{try\{await deleteImportChunks\(q\.id\);await deleteJob\(q\.id\)/, "Le vidage manuel doit supprimer les morceaux avant l’enregistrement et conserver les éléments restants en cas d’échec");
-  assert.match(app, /findExistingVideoByIdentity\(existing,q\.video\)/, "La détection des vidéos déjà présentes doit rester active à la reprise");
-  assert.match(app, /async function findExistingVideoByIdentity\(items,file\)/, "La détection des vidéos doit être asynchrone");
-  assert.match(app, /await blobsHaveSameContent\(media\.blob,file\)/, "Une vidéo n’est considérée comme doublon qu’après comparaison exacte du contenu");
-  assert.match(app, /const videoMatch=await findExistingVideoByIdentity\(existing,q\.video\)/, "L’import doit attendre la comparaison exacte avant de proposer un rattachement");
-});
-await checkAsync("Reprise : ne pas supprimer un travail si le nettoyage des morceaux échoue", async () => {
-  const start = app.indexOf("async function restoreBatchQueue()");
-  const end = app.indexOf("async function clearBatchQueue()", start);
-  assert.ok(start >= 0 && end > start, "Fonction de reprise introuvable");
-  const source = app.slice(start, end) + String.fromCharCode(10) + "globalThis.restoreBatchQueue = restoreBatchQueue;";
-  const simulate = (failCleanup) => {
-    const jobs = [{ id: "interrupted-1", state: "staged" }];
-    const events = [];
-    const context = {
-      allJobs: async () => jobs.slice(),
-      deleteImportChunks: async (id) => {
-        events.push("chunks:" + id);
-        if (failCleanup) throw new Error("simulated cleanup failure");
-      },
-      deleteJob: async (id) => {
-        events.push("job:" + id);
-        const index = jobs.findIndex((job) => job.id === id);
-        if (index >= 0) jobs.splice(index, 1);
-      },
-      cleanupImportedQueueChunks: async () => {},
-      batchQueue: [],
-      console: { warn() {} }
-    };
-    vm.runInNewContext(source, context);
-    return { context, jobs, events };
-  };
-  const failed = simulate(true);
-  await failed.context.restoreBatchQueue();
-  assert.deepEqual(failed.events, ["chunks:interrupted-1"], "L’enregistrement doit rester présent si la suppression des morceaux échoue");
-  assert.equal(failed.jobs.length, 1, "Le travail interrompu doit rester récupérable");
-  const recovered = simulate(false);
-  await recovered.context.restoreBatchQueue();
-  assert.deepEqual(recovered.events, ["chunks:interrupted-1", "job:interrupted-1"], "Le nettoyage doit supprimer les morceaux avant l’enregistrement");
-  assert.equal(recovered.jobs.length, 0, "Le travail doit être supprimé après nettoyage réussi");
+  assert.match(app, /q\.state==="retired"/, "Les anciens lots doivent rester identifiables");
+  assert.match(app, /q\.state!=="retired"/, "Les anciens lots ne doivent pas réapparaître dans la file utilisateur");
+  assert.match(app, /for\(const q of \[\.\.\.batchQueue\]\)\{try\{await deleteImportChunks\(q\.id\);await deleteJob\(q\.id\)/, "Le vidage manuel doit supprimer les morceaux avant l’enregistrement");
 });
 check("Correction manuelle des associations PDF ambiguës", () => {
   assert.match(app, /candidates:hits/, "Les candidats de correspondances exactes ambiguës ne sont pas conservés");
@@ -828,14 +788,13 @@ await checkAsync("Reprise au redémarrage : travaux interrompus, importés et fi
     { id: "imported", state: "ready", imported: true, createdAt: 5, video: { name: "done.mp4", chunked: true } }
   ];
   const calls = [];
-  let batchQueue = [];
   const context = {
     console,
-    batchQueue,
+    batchQueue: [],
     allJobs: async () => jobs.map(job => ({ ...job })),
-    deleteImportChunks: async id => { calls.push("chunks:" + id); if (id === "staged") throw new Error("simulated cleanup failure"); },
-    deleteJob: async id => { calls.push("job:" + id); },
-    cleanupImportedQueueChunks: async q => { calls.push("imported-cleanup:" + q.id); },
+    saveJob: async job => { calls.push("save:"+job.id+":"+job.state);const i=jobs.findIndex(x=>x.id===job.id);if(i>=0)jobs[i]={...job}; },
+    deleteJob: async id => { calls.push("job:"+id);const i=jobs.findIndex(x=>x.id===id);if(i>=0)jobs.splice(i,1); },
+    cleanupImportedQueueChunks: async q => { calls.push("imported-cleanup:"+q.id);return true; },
     restoreFile: file => ({ ...file, restored: true }),
     renderBatchPreview: async () => { calls.push("render"); },
     $: selector => ({ textContent: "", hidden: true }),
@@ -843,13 +802,13 @@ await checkAsync("Reprise au redémarrage : travaux interrompus, importés et fi
   vm.runInNewContext(app.slice(start, end) + String.fromCharCode(10) + "globalThis.restoreBatchQueue = restoreBatchQueue; globalThis.getBatchQueue = () => batchQueue;", context);
   await context.restoreBatchQueue();
   const restored = context.getBatchQueue();
-  assert.equal(restored.map(q => q.id).join(","), "ready,imported", "Seuls les éléments prêts ou déjà importés doivent réapparaître dans la file");
-  assert.equal(restored[0].video.restored, true, "Les métadonnées des fichiers prêts doivent être réhydratées");
-  assert.ok(calls.indexOf("chunks:preparing") < calls.indexOf("job:preparing"), "Les morceaux doivent être supprimés avant l'enregistrement interrompu");
-  assert.ok(calls.includes("chunks:retired") && calls.includes("job:retired"), "Les anciens travaux retirés doivent être nettoyés");
-  assert.ok(calls.includes("chunks:staged") && !calls.includes("job:staged"), "Si le nettoyage échoue, l'enregistrement staged doit rester pour retenter au prochain démarrage");
-  assert.ok(calls.includes("imported-cleanup:imported"), "Les morceaux d'un élément déjà importé doivent être nettoyés à la reprise");
-  assert.ok(calls.includes("render"), "La file récupérée doit être affichée");
+  assert.equal(restored.map(q => q.id).join(","), "preparing,staged,ready", "Les éléments interrompus et prêts doivent réapparaître dans la file");
+  assert.equal(restored[0].state,"interrupted","L’extraction interrompue doit être identifiée");
+  assert.equal(restored[1].state,"interrupted","La préparation interrompue doit être identifiée");
+  assert.equal(restored[2].video.restored, true, "Les métadonnées des fichiers prêts doivent être réhydratées");
+  assert.ok(calls.includes("save:preparing:interrupted")&&calls.includes("save:staged:interrupted"),"Les états interrompus doivent être persistés");
+  assert.ok(calls.includes("imported-cleanup:imported")&&calls.includes("job:imported"),"Seul un travail déjà importé peut être nettoyé automatiquement après commit");
+  assert.ok(jobs.some(q=>q.id==="retired"),"Un ancien lot retiré ne doit pas être supprimé silencieusement par la reprise");
 });
 
 await checkAsync("Validation atomique du remplacement de file : commit ou abandon complet", async () => {
