@@ -1325,7 +1325,7 @@ check("V10.121 — filtre dédié aux PDF isolés dans la file", () => {
  assert.match(app,/data-batch-filter="orphan-pdf"/,"Un filtre PDF isolés doit être visible");
  assert.match(app,/batchQueueFilter==="orphan-pdf"\?orphanPdf:/,"Le filtre doit isoler les PDF sans vidéo");
  assert.match(app,/"orphan-pdf":batchQueue\.filter\(q=>q\.kind==="orphan-pdf"\)\.length/,"Le compteur PDF isolés doit refléter la file réelle");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-122"'),"Cache PWA renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-123"'),"Cache PWA renouvelé");
 });
 
 
@@ -1334,7 +1334,7 @@ check("V10.122 — validation de chaque PDF avant enregistrement", () => {
  assert.match(body,/for\(const pdfFile of q\.pdfs\)\{const pdfValidation=await validatePdfFile\(pdfFile\);if\(!pdfValidation\.ok\)throw new Error\("PDF invalide/, "Chaque PDF associé doit être vérifié avant l’enregistrement");
  assert.ok(body.indexOf("validatePdfFile(pdfFile)")<body.indexOf("commitImportedQueueItem(q,item"), "La validation PDF doit précéder toute sauvegarde de la fiche");
  assert.match(app,/async function validatePdfFile\(file\)/,"Le contrôle de signature PDF doit être centralisé");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-122"'),"Cache PWA renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-123"'),"Cache PWA renouvelé");
 });
 
 
