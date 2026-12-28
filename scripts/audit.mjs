@@ -134,7 +134,7 @@ check("Import ZIP massif sécurisé", () => {
   assert.doesNotMatch(html+sw, /jszip/i, "Ancienne dépendance JSZip encore présente");
   assert.ok(app.includes("async function expandZipArchives(selectedFiles,globalCategory)"), "Lecture ZIP locale absente");
   assert.ok(app.includes("new zipApi.ZipReader(new zipApi.BlobReader(archive)"), "Lecture ZIP par accès aléatoire BlobReader absente");
-  assert.ok(app.includes("reader.getEntriesGenerator({filenameValidation:\"balanced\"})"), "Lecture bornée des entrées ZIP absente");
+  assert.ok(app.includes("reader.getEntriesGenerator({filenameValidation:\"strict\"})"), "Lecture bornée des entrées ZIP absente");
   assert.ok(app.includes("entry.getData(new zipApi.BlobWriter(type))"), "Extraction d’une entrée ZIP absente");
   assert.ok(app.includes("const MAX_ENTRIES=1200"), "Limite du nombre d’entrées ZIP absente");
   assert.ok(app.includes("const MAX_TOTAL=(isAndroid?2:5)"), "Limite de taille décompressée absente");
