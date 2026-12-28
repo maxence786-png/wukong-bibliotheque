@@ -188,6 +188,8 @@ check("Comptage exact des PDF ambigus et manifest du ZIP", () => {
   assert.match(prep, /if\(pm\.ambiguous&&Array\.isArray\(pm\.candidates\)\)[\s\S]*?usedPdfs\.add\(candidate\)/, "Les PDF ambigus doivent rester attachés à leur vidéo et ne pas devenir des éléments isolés supplémentaires");
   assert.match(prep, /const orphanPdfs=pdfs\.filter\(file=>!usedPdfs\.has\(file\)\)/, "Seuls les PDF réellement non associés doivent devenir des éléments isolés");
   assert.equal((prep.match(/if\(batchQueue\.length>unique\.length\)throw new Error\("Anomalie de comptage/g)||[]).length, 2, "Les deux parcours de préparation doivent vérifier le total après ajout de tous les éléments du lot");
+  assert.match(prep, /queueItems:batchQueue\.length/, "Le nombre final d’éléments de file doit être mémorisé pour comparaison avec les fichiers extraits");
+  assert.match(app, /report\.input\?\.queueItems/, "Le bilan doit afficher le nombre d’éléments réellement créés dans la file");
   assert.match(prep, /batchInputCounts:\{extracted:unique\.length,videos:videos\.length,pdfs:pdfs\.length,texts:texts\.length\}/, "Le nombre de fichiers extraits doit être conservé dans chaque tâche");
   assert.equal((prep.match(/batchInputCounts:\{extracted:unique\.length/g)||[]).length, 3, "Les métadonnées de comptage doivent être présentes pour les vidéos et les deux cas de PDF isolés");
 });
