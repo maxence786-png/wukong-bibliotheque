@@ -142,7 +142,15 @@ check("Import ZIP massif sécurisé", () => {
   assert.ok(app.includes("new zipApi.ZipReader(new zipApi.BlobReader(archive)"), "Lecture ZIP par accès aléatoire BlobReader absente");
   assert.ok(app.includes("reader.getEntriesGenerator({filenameValidation:\"strict\"})"), "Lecture bornée des entrées ZIP absente");
   assert.ok(app.includes("await entry.getData(sink)"), "Extraction par flux d’une entrée ZIP absente");
-  assert.ok(app.includes("actualSize>MAX_SINGLE"), "Limite de taille réelle pendant la décompression absente");
+  assert.ok(app.includes("total>maxSize"), "Limite de taille réelle pendant la décompression absente");
+  assert.ok(app.includes("const CHUNK_STORE = \"importChunks\""), "Magasin IndexedDB des morceaux absent");
+  assert.ok(app.includes("indexedDB.open(DB_NAME,4)"), "Migration IndexedDB vers le stockage par morceaux absente");
+  assert.ok(app.includes("async function persistBlobInChunks"), "Stockage progressif des fichiers locaux absent");
+  assert.ok(app.includes("async function storeZipEntryInChunks"), "Stockage direct du flux ZIP en morceaux absent");
+  assert.ok(app.includes("async function loadChunkedFile"), "Reconstitution à la demande des fichiers absente");
+  assert.ok(app.includes("state:\"preparing\""), "Marqueur des préparations interrompues absent");
+  assert.ok(app.includes("const interrupted=jobs.filter(q=>q.state===\"preparing\")"), "Nettoyage des préparations interrompues au redémarrage absent");
+  assert.ok(app.includes("let total=0,index=0,carry=new Uint8Array(0)"), "Gestion de morceaux bornés en mémoire absente");
   assert.ok(app.includes("const MAX_ENTRIES=1200"), "Limite du nombre d’entrées ZIP absente");
   assert.ok(app.includes("const MAX_TOTAL=(isAndroid?2:5)"), "Limite de taille décompressée absente");
   assert.ok(app.includes("MAX_ARCHIVE_INPUT=isAndroid?"), "Limite de taille des ZIP sur mobile absente");
