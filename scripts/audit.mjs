@@ -1060,7 +1060,7 @@ check("V10.96 — récupération guidée et ciblée des imports", () => {
   assert.match(app, /data-diagnostic-verify/, "L’action de vérification doit être affichée");
   assert.match(app, /data-diagnostic-gemini/, "L’action de reprise Gemini doit être affichée");
   assert.match(app, /analyzeBatchPdfWithGemini\(jobId\)/, "L’analyse doit pouvoir cibler un seul import");
-  assert.match(app, /Aucun fichier n’a été modifié/, "Le diagnostic doit rester non destructif");
+  assert.match(app, /Aucun média source n’a été modifié/, "Le diagnostic doit rester non destructif");
   assert.ok(sw.includes('const CACHE="wukong-shell-v10-'), "Le cache PWA doit être versionné et renouvelé");
 });
 
@@ -1157,4 +1157,15 @@ check("V10.105 — reprise contrôlée des imports interrompus", () => {
   assert.match(app, /aucune analyse n’a été relancée automatiquement/, "La reprise ne doit pas retraiter les analyses déjà terminées");
   assert.match(app, /job\.state="staged";job\.recoveredAt=Date\.now\(\)/, "Un travail complet doit être remis à l’état prêt");
   assert.ok(sw.includes('const CACHE="wukong-shell-v10-'), "Le cache PWA doit être renouvelé à chaque version");
+});
+
+
+check("V10.106 — vérification de l’intégrité SHA-256 des fichiers stockés", () => {
+  assert.match(app, /let passed=0,failed=0,fingerprintsVerified=0/, "Le contrôle doit distinguer lecture et empreintes vérifiées");
+  assert.match(app, /const file=await loadChunkedFile\(meta\),actualFingerprint=await fingerprintBlobInChunks\(file\)/, "Le contenu stocké doit être reconstitué puis empreinté");
+  assert.match(app, /actualFingerprint!==meta\.fingerprint/, "Une empreinte différente doit être signalée comme corruption");
+  assert.match(app, /meta\.fingerprint=actualFingerprint;meta\.fingerprintAlgorithm="sha256-chunked-v1"/, "Les anciens imports lisibles doivent pouvoir recevoir une empreinte");
+  assert.match(app, /fingerprintsVerified,messages/, "Le diagnostic doit conserver le nombre d’empreintes vérifiées");
+  assert.match(app, /fingerprintsVerified\|\|0\).*empreinte\(s\) SHA-256 vérifiée\(s\)/, "Le nombre d’empreintes vérifiées doit être visible");
+  assert.ok(sw.includes('const CACHE="wukong-shell-v10-106"'), "Le cache PWA doit être renouvelé en V10.106");
 });
