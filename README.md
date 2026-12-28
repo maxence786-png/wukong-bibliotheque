@@ -1,3 +1,11 @@
+## V10.133 — affichage intégral du manifeste ZIP
+
+- La réconciliation propose désormais une rubrique repliable listant chaque fichier source du ZIP.
+- Chaque entrée affiche son nom, son type, son état, les tâches associées et les candidats à confirmer.
+- Les sources correctement intégrées sont visibles au même titre que les anomalies, pour contrôler le lot sans devoir exporter le CSV.
+- Les détails restent repliés par défaut pour préserver la lisibilité sur téléphone.
+- Aucun média, PDF, fiche ou historique local n’est supprimé.
+
 ## V10.132 — fiabilisation du bilan de réconciliation
 
 - Le compteur des sources intégrées est désormais calculé à partir des statuts réconciliés, y compris les associations multiples.
