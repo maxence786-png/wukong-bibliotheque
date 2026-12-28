@@ -1336,3 +1336,12 @@ check("V10.122 — validation de chaque PDF avant enregistrement", () => {
  assert.match(app,/async function validatePdfFile\(file\)/,"Le contrôle de signature PDF doit être centralisé");
  assert.ok(sw.includes('const CACHE="wukong-shell-v10-122"'),"Cache PWA renouvelé");
 });
+
+
+check("V10.123 — bilan distinct des vidéos et PDF isolés", () => {
+ assert.ok(app.includes("report.input?.videoQueueItems"), "Le bilan doit distinguer les vidéos à intégrer");
+ assert.ok(app.includes("report.input?.orphanPdfItems"), "Le bilan doit distinguer les PDF isolés");
+ assert.ok(app.includes("orphanPdfRemaining=batchQueue.filter"), "Le bilan final doit compter les PDF isolés séparément");
+ assert.ok(app.includes('btn.disabled=!batchQueue.some(q=>!q.imported&&q.kind!=="orphan-pdf")'), "L’action d’import vidéo doit être désactivée lorsqu’il ne reste que des PDF à rattacher");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-123"'), "Cache PWA renouvelé");
+});
