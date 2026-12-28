@@ -1586,7 +1586,12 @@ async function summarizeImportChunks(){
 }
 async function collectImportDiagnostics(){
  const jobs=(await allJobs()).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
- const grouped=await summarizeImportChunks();
+ const grouped=await summarizeImportChunks(),referencedChunkKeys=new Set();
+ for(const job of jobs){
+  const metas=[job.video,job.pdf,job.descriptor,...(job.pdfs||[]),...(job.pdfCandidates||[]).map(item=>item.meta),...(job.cleanupMetas||[]),...(job.repairHistory||[]).flatMap(entry=>(entry.changes||[]).flatMap(change=>[change.oldMeta,change.newMeta]))];
+  for(const meta of metas)if(meta?.chunked)referencedChunkKeys.add(String(meta.jobId||job.id)+"|"+String(meta.role||""));
+ }
+ const orphanedChunks=[...grouped.entries()].filter(([key])=>!referencedChunkKeys.has(key)).map(([key,summary])=>({key,jobId:key.split("|")[0],role:key.split("|").slice(1).join("|"),chunks:summary.count,bytes:summary.bytes}));
  const describeMeta=(job,meta)=>{
   if(!meta?.chunked)return {name:meta?.name||"Fichier",role:meta?.role||"fichier",chunked:false,expected:0,actual:0,expectedBytes:Number(meta?.size||0),actualBytes:Number(meta?.size||0),integrity:"non découpé",hasFingerprint:!!meta?.fingerprint};
   const key=String(meta.jobId||job.id)+"|"+String(meta.role||"");
@@ -1595,13 +1600,15 @@ async function collectImportDiagnostics(){
   const valid=summary.count===expected&&!summary.invalidIndex&&summary.sizes.size===expected&&(expected===0||summary.minIndex===0&&summary.maxIndex===expected-1)&&summary.bytes===size&&Array.from(summary.sizes).every(([index,bytes])=>bytes===Math.min(1024*1024,size-index*1024*1024));
   return {name:meta.name||"Fichier",role:meta.role||"fichier",chunked:true,expected,actual:summary.count,expectedBytes:size,actualBytes:summary.bytes,integrity:valid?"intègre":"incomplet ou désordonné",hasFingerprint:!!meta.fingerprint};
  };
- return jobs.map(job=>{
+ const rows=jobs.map(job=>{
   const entries=[{meta:job.video,target:"video"},{meta:job.pdf,target:"pdf"},{meta:job.descriptor,target:"descriptor"},...(job.pdfs||[]).map((meta,index)=>({meta,target:"pdfs:"+index})),...(job.pdfCandidates||[]).map((item,index)=>({meta:item.meta,target:"pdfCandidates:"+index})),...(job.cleanupMetas||[]).map((meta,index)=>({meta,target:"cleanupMetas:"+index}))].filter(item=>item.meta);
   const unique=new Map();for(const entry of entries){const meta=entry.meta,key=meta.chunked?String(meta.jobId||job.id)+"|"+String(meta.role):String(meta.name)+"|"+String(meta.size);if(!unique.has(key)){const file=describeMeta(job,meta);file.target=entry.target;file.repairType=entry.target==="video"?"video":entry.target==="descriptor"?"descriptor":entry.target==="pdf"||entry.target.startsWith("pdfs:")||entry.target.startsWith("pdfCandidates:")?"pdf":null;unique.set(key,file);}}
   const files=[...unique.values()],bad=files.filter(file=>file.integrity!=="intègre"&&file.integrity!=="non découpé");
   const state=job.imported?"fiche déjà intégrée":job.state==="interrupted"?"préparation interrompue":job.geminiAnalysisStatus==="error"?"erreur Gemini":job.geminiAnalysisStatus==="pending"?"analyse Gemini en attente":job.geminiAnalysisStatus==="running"?"analyse à reprendre":job.geminiAnalysisStatus==="done"?"analyse Gemini terminée":job.state||"état non précisé";
   return {id:job.id,name:job.video?.name||job.pdf?.name||job.descriptor?.name||"Élément sans nom",state,gemini:job.geminiAnalysisStatus||"non lancée",lastError:job.lastError||job.pdfError||job.geminiAnalysisError||"",files,integrity:bad.length?"à vérifier":files.length?"contrôlé":"aucun média référencé",diagnosticLastCheck:job.diagnosticLastCheck||null,repairHistory:(job.repairHistory||[]).map(entry=>({id:entry.id,at:entry.at,kind:entry.kind,status:entry.status,files:(entry.changes||[]).map(change=>change.newMeta?.name||change.oldMeta?.name||"Fichier")})),createdAt:job.createdAt||null,imported:!!job.imported};
  });
+ Object.defineProperty(rows,"orphanedChunks",{value:orphanedChunks,enumerable:false});
+ return rows;
 }
 async function renderImportDiagnostics(){
  const host=$("#importDiagnostics");if(!host)return;
