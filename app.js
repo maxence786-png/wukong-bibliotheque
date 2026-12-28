@@ -1669,6 +1669,8 @@ async function repairImportDiagnosticSources(jobId,files){
  if(!files?.length)return;
  const rows=await collectImportDiagnostics(),row=rows.find(item=>String(item.id)===String(jobId));
  if(!row||row.imported){toast("Travail introuvable ou déjà intégré ; aucune modification effectuée.");return;}
+ const jobs=await allJobs(),job=jobs.find(item=>String(item.id)===String(jobId));
+ if(!job||job.imported){toast("Travail introuvable ou déjà intégré ; aucune modification effectuée.");return;}
  const candidates=row.files.filter(item=>item.integrity!=="intègre"&&item.repairType),used=new Set(),matches=[],unmatched=[];
  const classify=file=>file.type?.startsWith("video/")||/\.(mp4|mov|m4v|webm|mkv|avi|3gp)$/i.test(file.name)?"video":file.type==="application/pdf"||/\.pdf$/i.test(file.name)?"pdf":"descriptor";
  for(const file of files){
@@ -1681,13 +1683,51 @@ async function repairImportDiagnosticSources(jobId,files){
  if(!matches.length){toast("Aucune association unique trouvée. Vérifie les noms, tailles et types des fichiers.");return;}
  const preview=matches.map(item=>item.file.name+" → "+item.name+" ("+item.repairType+")").join("\n");
  const skipped=unmatched.length?"\n\nFichiers ignorés :\n"+unmatched.join("\n"):"";
- if(!confirm("Associations proposées :\n\n"+preview+skipped+"\n\nAucune autre source ne sera modifiée. Continuer ?"))return;
- let repaired=0;
- for(const item of matches){
-  if(await repairImportDiagnosticSource(jobId,item.role,item.file,item.target))repaired++;
+ if(!confirm("Associations proposées :\n\n"+preview+skipped+"\n\nLes fichiers seront tous préparés et vérifiés avant de modifier le travail. Continuer ?"))return;
+ const stagedItems=[],confirmation=[],updated={...job,pdfs:Array.isArray(job.pdfs)?job.pdfs.slice():job.pdfs,pdfCandidates:Array.isArray(job.pdfCandidates)?job.pdfCandidates.map(item=>({...item})):job.pdfCandidates,cleanupMetas:[...(job.cleanupMetas||[])]};
+ let committed=false;
+ try{
+  for(let index=0;index<matches.length;index++){
+   const item=matches[index],file=item.file;
+   let current=null,targetIndex=-1;
+   if(item.target==="video"||item.target==="pdf"||item.target==="descriptor")current=job[item.target];
+   else if(/^pdfs:\d+$/.test(item.target)){targetIndex=Number(item.target.split(":")[1]);current=job.pdfs?.[targetIndex]||null;}
+   else if(/^pdfCandidates:\d+$/.test(item.target)){targetIndex=Number(item.target.split(":")[1]);current=job.pdfCandidates?.[targetIndex]?.meta||null;}
+   if(!current||Number(current.size)!==Number(file.size))throw new Error("La source « "+item.name+" » a changé depuis le diagnostic. Actualise le diagnostic avant de recommencer.");
+   const expected=item.repairType==="video"?"video/":item.repairType==="pdf"?"application/pdf":"";
+   if(expected&&file.type&&!file.type.startsWith(expected)&&!(item.repairType==="pdf"&&/\.pdf$/i.test(file.name)))throw new Error("Type de fichier incompatible pour "+file.name+".");
+   let oldFingerprint=current.fingerprint||null,newFingerprint=null;
+   try{newFingerprint=await fingerprintBlobInChunks(file);}catch(error){console.warn("Empreinte du fichier de remplacement impossible.",error);}
+   if(!oldFingerprint){try{oldFingerprint=await fingerprintBlobInChunks(await loadChunkedFile(current));}catch(error){console.warn("Ancienne source non empreintable ; validation manuelle requise.",error);}}
+   const sameContent=!!oldFingerprint&&!!newFingerprint&&oldFingerprint===newFingerprint;
+   if(!sameContent)confirmation.push(file.name+" : contenu différent ou identité non vérifiable");
+   else if(String(current.name||"").trim().toLowerCase()!==String(file.name||"").trim().toLowerCase())confirmation.push(file.name+" : contenu identique, nom différent");
+   const storageRole=current.role||item.repairType,stagingId=String(job.id)+"-repair-multi-"+Date.now()+"-"+index;
+   const staged=await persistBlobInChunks(file,file,stagingId,storageRole,null,newFingerprint);
+   stagedItems.push({item,current,staged,targetIndex,storageRole});
+   if(newFingerprint&&staged.fingerprint!==newFingerprint)throw new Error("L’empreinte de "+file.name+" a changé pendant sa préparation.");
+   await loadChunkedFile(staged);
+  }
+  if(confirmation.length&&!confirm("Vérification des contenus :\n\n"+confirmation.join("\n")+"\n\nConfirmer explicitement ces remplacements ?"))throw new Error("Réparation annulée : aucune référence n’a été modifiée.");
+  for(const entry of stagedItems){
+   const {item,current,staged,targetIndex}=entry,oldMeta=current;
+   if(item.target==="video"||item.target==="pdf"||item.target==="descriptor")updated[item.target]=staged;
+   else if(item.target.startsWith("pdfs:")){updated.pdfs[targetIndex]=staged;if(updated.pdf===oldMeta)updated.pdf=staged;}
+   else if(item.target.startsWith("pdfCandidates:"))updated.pdfCandidates[targetIndex]={...updated.pdfCandidates[targetIndex],name:staged.name,size:staged.size,meta:staged};
+   if(Array.isArray(updated.pdfs))updated.pdfs=updated.pdfs.map(meta=>meta===oldMeta?staged:meta);
+   if(Array.isArray(updated.pdfCandidates))updated.pdfCandidates=updated.pdfCandidates.map(candidate=>candidate?.meta===oldMeta?{...candidate,name:staged.name,size:staged.size,meta:staged}:candidate);
+   updated.cleanupMetas.push(oldMeta);
+  }
+  updated.cleanupMetas=updated.cleanupMetas.filter((meta,index,array)=>meta?.chunked&&array.findIndex(other=>other.jobId===meta.jobId&&other.role===meta.role)===index);
+  updated.diagnosticLastCheck={at:Date.now(),passed:stagedItems.length,failed:0,messages:stagedItems.map(entry=>"Source réassociée et relue : "+entry.staged.name+" ("+entry.staged.size+" octets).")};
+  await saveJob(updated);committed=true;
+  const active=batchQueue.find(item=>String(item.id)===String(job.id));if(active)Object.assign(active,updated);
+  toast(stagedItems.length+" fichier(s) réparé(s) et vérifié(s). Les anciennes sources sont conservées.");
+  await renderImportDiagnostics();if(currentView==="bulk")await renderBatchPreview();
+ }catch(error){
+  if(!committed){for(const entry of stagedItems){try{await deleteImportChunks(entry.staged.jobId,entry.storageRole);}catch(cleanupError){console.warn("Nettoyage d’un fichier préparé impossible ; ses morceaux restent conservés.",cleanupError);}}}
+  toast("Réparation multiple non appliquée : "+(error.message||String(error))+". Les références précédentes sont conservées.");
  }
- toast(repaired+" fichier(s) traité(s). Consulte le diagnostic pour vérifier les résultats.");
- await renderImportDiagnostics();
 }
 async function verifyImportDiagnosticJob(jobId){
  const job=batchQueue.find(item=>item.id===jobId)||(await allJobs()).find(item=>item.id===jobId);

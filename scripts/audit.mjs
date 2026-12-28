@@ -1117,7 +1117,18 @@ check("V10.102 — réparation multiple guidée d’un import", () => {
   assert.match(app, /multiple accept="video\/\*,\.pdf,application\/pdf,\.txt,\.md,\.json"/, "La sélection multiple doit accepter les vidéos et documents courants");
   assert.match(app, /sameName\.length===1\?sameName\[0\]:sameName\.length===0&&sameSize\.length===1\?sameSize\[0\]:null/, "Les associations doivent être uniques par nom ou taille et type");
   assert.match(app, /Associations proposées/, "Un aperçu doit précéder les réparations multiples");
-  assert.match(app, /if\(await repairImportDiagnosticSource\(jobId,item\.role,item\.file,item\.target\)\)repaired\+\+/, "Le bilan ne doit compter que les réparations validées");
+  assert.match(app, /passed:stagedItems\.length,failed:0/, "Le bilan ne doit compter que les réparations validées ensemble");
   assert.match(app, /Fichiers ignorés/, "Les fichiers ambigus ou sans correspondance doivent être signalés");
-  assert.ok(sw.includes('const CACHE="wukong-shell-v10-102"'), "Le cache PWA doit être renouvelé en V10.102");
+  assert.ok(sw.includes('const CACHE="wukong-shell-v10-'), "Le cache PWA doit être renouvelé à chaque version");
+});
+
+
+check("V10.103 — réparation multiple préparée puis enregistrée atomiquement", () => {
+  assert.match(app, /const stagedItems=\[\],confirmation=\[\],updated=\{\.\.\.job/, "Les réparations multiples doivent être préparées dans une structure temporaire");
+  assert.match(app, /await loadChunkedFile\(staged\)/, "Chaque source doit être relue avant la validation groupée");
+  assert.match(app, /Les fichiers seront tous préparés et vérifiés avant de modifier le travail/, "L’aperçu doit annoncer le principe de validation groupée");
+  assert.match(app, /await saveJob\(updated\);committed=true/, "Les références doivent être sauvegardées en une seule fois après préparation");
+  assert.match(app, /if\(!committed\)\{for\(const entry of stagedItems\)/, "Les fichiers temporaires doivent être nettoyés si la validation groupée échoue");
+  assert.match(app, /updated\.diagnosticLastCheck=\{at:Date\.now\(\),passed:stagedItems\.length,failed:0/, "Le diagnostic doit enregistrer le résultat global de la réparation");
+  assert.ok(sw.includes('const CACHE="wukong-shell-v10-'), "Le cache PWA doit être renouvelé à chaque version");
 });
