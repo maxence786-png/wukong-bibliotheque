@@ -1731,6 +1731,54 @@ async function repairImportDiagnosticSources(jobId,files){
   toast("Réparation multiple non appliquée : "+(error.message||String(error))+". Les références précédentes sont conservées.");
  }
 }
+function sameImportRepairMeta(left,right){
+ if(!left||!right)return false;
+ if(left.chunked&&right.chunked)return String(left.jobId)===String(right.jobId)&&String(left.role)===String(right.role);
+ return String(left.name||"")===String(right.name||"")&&Number(left.size||0)===Number(right.size||0);
+}
+function getImportRepairTargetMeta(job,target){
+ if(target==="video"||target==="pdf"||target==="descriptor")return job[target]||null;
+ if(/^pdfs:\d+$/.test(target))return job.pdfs?.[Number(target.split(":")[1])]||null;
+ if(/^pdfCandidates:\d+$/.test(target))return job.pdfCandidates?.[Number(target.split(":")[1])]?.meta||null;
+ return null;
+}
+function setImportRepairTargetMeta(job,target,expected,next){
+ const current=getImportRepairTargetMeta(job,target);
+ if(!sameImportRepairMeta(current,expected))throw new Error("Une référence a changé depuis la dernière réparation. Actualise le diagnostic.");
+ if(target==="video"||target==="pdf"||target==="descriptor")job[target]=next;
+ else if(target.startsWith("pdfs:"))job.pdfs[Number(target.split(":")[1])]=next;
+ else if(target.startsWith("pdfCandidates:")){const index=Number(target.split(":")[1]);job.pdfCandidates[index]={...job.pdfCandidates[index],name:next.name,size:next.size,meta:next};}
+ if(job.pdf===expected)job.pdf=next;
+ if(Array.isArray(job.pdfs))job.pdfs=job.pdfs.map(meta=>sameImportRepairMeta(meta,expected)?next:meta);
+ if(Array.isArray(job.pdfCandidates))job.pdfCandidates=job.pdfCandidates.map(candidate=>sameImportRepairMeta(candidate?.meta,expected)?{...candidate,name:next.name,size:next.size,meta:next}:candidate);
+}
+async function rollbackImportDiagnosticRepair(jobId){
+ const jobs=await allJobs(),job=jobs.find(item=>String(item.id)===String(jobId));
+ if(!job||job.imported){toast("Travail introuvable ou déjà intégré ; aucune annulation effectuée.");return;}
+ const history=job.repairHistory||[],entry=[...history].reverse().find(item=>item.status==="active");
+ if(!entry||!entry.changes?.length){toast("Aucune réparation active à annuler.");return;}
+ if(!confirm("Annuler la dernière opération de réparation ("+entry.changes.length+" fichier(s)) ? Les anciennes sources seront restaurées et les fichiers remplacés resteront conservés."))return;
+ const updated={...job,pdfs:Array.isArray(job.pdfs)?job.pdfs.slice():job.pdfs,pdfCandidates:Array.isArray(job.pdfCandidates)?job.pdfCandidates.map(item=>({...item})):job.pdfCandidates,cleanupMetas:[...(job.cleanupMetas||[])],repairHistory:history.map(item=>item.id===entry.id?{...item,status:"rolled-back",rolledBackAt:Date.now()}:item)};
+ try{
+  for(const change of entry.changes){
+   const current=getImportRepairTargetMeta(updated,change.target);
+   if(!sameImportRepairMeta(current,change.newMeta))throw new Error("La source actuelle ne correspond plus à l’historique ; aucune annulation n’a été appliquée.");
+   await loadChunkedFile(change.oldMeta);
+  }
+  for(const change of entry.changes){
+   const current=getImportRepairTargetMeta(updated,change.target);
+   setImportRepairTargetMeta(updated,change.target,current,change.oldMeta);
+   updated.cleanupMetas=updated.cleanupMetas.filter(meta=>!sameImportRepairMeta(meta,change.oldMeta));
+   updated.cleanupMetas.push(current);
+  }
+  updated.cleanupMetas=updated.cleanupMetas.filter((meta,index,array)=>meta?.chunked&&array.findIndex(other=>other.jobId===meta.jobId&&other.role===meta.role)===index);
+  updated.diagnosticLastCheck={at:Date.now(),passed:entry.changes.length,failed:0,messages:entry.changes.map(change=>"Ancienne source restaurée : "+(change.oldMeta?.name||"Fichier")+".")};
+  await saveJob(updated);
+  const active=batchQueue.find(item=>String(item.id)===String(job.id));if(active)Object.assign(active,updated);
+  toast("Réparation annulée. Les anciennes sources sont de nouveau référencées ; aucun fichier n’a été supprimé.");
+  await renderImportDiagnostics();if(currentView==="bulk")await renderBatchPreview();
+ }catch(error){toast("Annulation impossible : "+(error.message||String(error))+". Les références enregistrées sont conservées.");}
+}
 async function verifyImportDiagnosticJob(jobId){
  const job=batchQueue.find(item=>item.id===jobId)||(await allJobs()).find(item=>item.id===jobId);
  if(!job){toast("Cet import n’est plus présent dans la file locale.");await renderImportDiagnostics();return;}
@@ -1895,6 +1943,13 @@ document.addEventListener("change",async event=>{
  input.disabled=true;
  try{await repairImportDiagnosticSource(jobId,role,file,target);}
  finally{input.value="";input.disabled=false;}
+});
+document.addEventListener("click",async event=>{
+ const button=event.target.closest("[data-diagnostic-rollback]");
+ if(!button)return;
+ button.disabled=true;
+ try{await rollbackImportDiagnosticRepair(button.dataset.diagnosticRollback);}
+ finally{button.disabled=false;}
 });
 document.addEventListener("change",async event=>{
  const input=event.target.closest("[data-diagnostic-repair-multiple]");
