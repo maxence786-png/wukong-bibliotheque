@@ -89,7 +89,7 @@ check("Sauvegarde et restauration en deux phases", () => {
 });
 check("File d'import remplacée uniquement après préparation réussie", () => {
   const prep = app.slice(app.indexOf("async function prepareBatch()"), app.indexOf("async function restoreBatchQueue()"));
-  assert.ok(prep.indexOf("await saveJob(q)") < prep.lastIndexOf("await deleteJobsAtomically(previous.map(old=>old.id))"), "L'ancienne file est supprimée avant la sauvegarde du nouveau lot");
+  assert.ok(prep.includes("await commitPreparedBatch(batchQueue,previous)"), "Le nouveau lot et l'ancienne file ne sont pas validés atomiquement");
   assert.match(prep, /catch\(e\).*ancienne file a été conservée/s, "La restauration de l'ancienne file après erreur est absente");
   assert.match(app, /async function deleteJobsAtomically\(ids\)/, "Remplacement atomique de l'ancienne file absent");
 });
