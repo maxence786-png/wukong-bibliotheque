@@ -305,7 +305,7 @@ async function applyAssociationMedia(targetId){
  const candidates=window.__wukongAssociationCandidates||[],chosen=[...$("#libraryQualityResults").querySelectorAll("[data-association-media]:checked")].map(x=>candidates[Number(x.dataset.associationMedia)]).filter(Boolean);
  if(!chosen.length){toast("Sélectionne au moins un média.");return;}
  if(!confirm("Copier "+chosen.length+" média(s) vers « "+target.name+" » ? Les originaux resteront dans les fiches sources."))return;
- let added=0;for(const item of chosen)added+=appendNewMedia(target,[item.media]);if(added){target.updatedAt=Date.now();await saveTech(target);}toast(added+" média(s) copié(s). Les originaux sont conservés.");await runLibraryQualityScan();
+ let added=0;for(const item of chosen)added+=await appendNewMediaByContent(target,[item.media]);if(added){target.updatedAt=Date.now();await saveTech(target);}toast(added+" média(s) copié(s). Les originaux sont conservés.");await runLibraryQualityScan();
 }
 
 const MERGEABLE_FIELDS=[
@@ -319,7 +319,7 @@ async function openMergeReview(targetId,sourceId){
  if(!target||!source){toast("Une des fiches n'existe plus.");return;}
  const fields=MERGEABLE_FIELDS.filter(([key])=>String(source[key]||"").trim()&&!String(target[key]||"").trim());
  const categories=techniqueCategories(source).filter(c=>!techniqueCategories(target).includes(c));
- const media=(source.media||[]).map((m,index)=>({m,index})).filter(({m})=>!(target.media||[]).some(x=>mediaIdentity(x)===mediaIdentity(m)));
+ const media=[];for(let index=0;index<(source.media||[]).length;index++){const m=source.media[index];if((await findNewMediaByContent(target,[m])).length)media.push({m,index});}
  const host=$("#libraryQualityResults");
  host.innerHTML='<div class="merge-review"><div class="merge-review-head"><b>Comparaison avant rapprochement</b><button type="button" class="text-btn" data-merge-close>Retour au contrôle qualité</button></div><div class="merge-review-columns"><section><h4>Fiche conservée et complétée</h4><b>'+escapeHTML(target.name||"Sans titre")+'</b><p>'+escapeHTML(target.description||"Aucune description")+'</p><small>'+escapeHTML(techniqueCategories(target).join(" · ")||"Sans catégorie")+' · '+(target.media||[]).length+' média(s)</small></section><section><h4>Informations proposées</h4><b>'+escapeHTML(source.name||"Sans titre")+'</b><p>'+escapeHTML(source.description||"Aucune description")+'</p><small>'+escapeHTML(techniqueCategories(source).join(" · ")||"Sans catégorie")+' · '+(source.media||[]).length+' média(s)</small></section></div><p class="merge-review-note">Seules les informations manquantes de la première fiche pourront être complétées. La seconde fiche restera intacte. Aucun titre ni contenu existant ne sera remplacé.</p>'+
  (fields.length?'<h4>Informations à transférer</h4>'+fields.map(([key,label])=>'<label class="merge-choice"><input type="checkbox" data-merge-field="'+key+'" checked><span><b>'+label+'</b><small>'+escapeHTML(String(source[key]).slice(0,320))+'</small></span></label>').join(""):'<p>Aucun champ textuel manquant à compléter.</p>')+
@@ -340,7 +340,7 @@ async function applyReviewedMerge(targetId,sourceId){
  const allowed=new Set(MERGEABLE_FIELDS.map(x=>x[0]));let copied=0;
  for(const key of chosen){if(!allowed.has(key)||String(target[key]||"").trim()||!String(source[key]||"").trim())continue;target[key]=source[key];copied++;}
  if(chosenCats.length){target.categories=[...new Set([...techniqueCategories(target),...chosenCats])];target.category=target.categories[0]||target.category;copied+=chosenCats.length;}
- const mediaAdded=appendNewMedia(target,media);
+ const mediaAdded=await appendNewMediaByContent(target,media);
  if(!copied&&!mediaAdded){toast("Aucun élément sélectionné à transférer.");return;}
  target.updatedAt=Date.now();
  if(chosen.some(k=>["description","steps","objectives","technicalCues","commonMistakes","equipment","chinese","pinyin"].includes(k))||chosenCats.length){target.titleReviewFingerprint="";target.categoryReviewFingerprint="";}
