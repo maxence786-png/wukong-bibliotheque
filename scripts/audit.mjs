@@ -207,6 +207,12 @@ check("Correction manuelle des associations PDF ambiguës", () => {
   assert.match(app, /delete next\.pdfs/, "Les fichiers PDF reconstitués ne doivent pas être recopiés dans la file persistée");
   assert.match(app, /q\.pdfCandidates\?\.length&&!q\.imported/, "La sélection multiple doit rester visible après le premier choix");
 });
+check("Ajout de médias sans faux doublons de même nom et taille", () => {
+  assert.match(app, /async function appendNewMediaByContent\\(target,media\\)/, "Comparaison exacte des médias importés absente");
+  assert.match(app, /await appendNewMediaByContent\\(videoMatch,additions\\)/, "Le complément d'une fiche existante doit comparer le contenu exact");
+  assert.match(app, /await appendNewMediaByContent\\(similar\\.item,media\\)/, "Le rattachement à une fiche similaire doit comparer le contenu exact");
+  assert.match(app, /await blobsHaveSameContent\\(current\\.blob,entry\\.blob\\)/, "Deux fichiers de même nom mais de contenu différent ne doivent pas être confondus");
+});
 check("Associations ZIP testées sur des noms réels", () => {
   const start = app.indexOf("function batchStem(");
   const end = app.indexOf("async function extractPdfText(", start);
