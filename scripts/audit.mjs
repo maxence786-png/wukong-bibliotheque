@@ -1121,3 +1121,14 @@ check("V10.102 — réparation multiple guidée d’un import", () => {
   assert.match(app, /Fichiers ignorés/, "Les fichiers ambigus ou sans correspondance doivent être signalés");
   assert.ok(sw.includes('const CACHE="wukong-shell-v10-102"'), "Le cache PWA doit être renouvelé en V10.102");
 });
+
+
+check("V10.103 — réparation multiple préparée puis enregistrée atomiquement", () => {
+  assert.match(app, /const stagedItems=\[\],confirmation=\[\],updated=\{\.\.\.job/, "Les réparations multiples doivent être préparées dans une structure temporaire");
+  assert.match(app, /await loadChunkedFile\(staged\)/, "Chaque source doit être relue avant la validation groupée");
+  assert.match(app, /Les fichiers seront tous préparés et vérifiés avant de modifier le travail/, "L’aperçu doit annoncer le principe de validation groupée");
+  assert.match(app, /await saveJob\(updated\);committed=true/, "Les références doivent être sauvegardées en une seule fois après préparation");
+  assert.match(app, /if\(!committed\)\{for\(const entry of stagedItems\)/, "Les fichiers temporaires doivent être nettoyés si la validation groupée échoue");
+  assert.match(app, /updated\.diagnosticLastCheck=\{at:Date\.now\(\),passed:stagedItems\.length,failed:0/, "Le diagnostic doit enregistrer le résultat global de la réparation");
+  assert.ok(sw.includes('const CACHE="wukong-shell-v10-103"'), "Le cache PWA doit être renouvelé en V10.103");
+});
