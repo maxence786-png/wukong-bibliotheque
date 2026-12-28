@@ -1596,8 +1596,8 @@ async function collectImportDiagnostics(){
   return {name:meta.name||"Fichier",role:meta.role||"fichier",chunked:true,expected,actual:summary.count,expectedBytes:size,actualBytes:summary.bytes,integrity:valid?"intègre":"incomplet ou désordonné",hasFingerprint:!!meta.fingerprint};
  };
  return jobs.map(job=>{
-  const metas=[job.video,job.pdf,job.descriptor,...(job.pdfs||[]),...(job.pdfCandidates||[]).map(item=>item.meta),...(job.cleanupMetas||[])].filter(Boolean);
-  const unique=new Map();for(const meta of metas){const key=meta.chunked?String(meta.jobId||job.id)+"|"+String(meta.role):String(meta.name)+"|"+String(meta.size);if(!unique.has(key))unique.set(key,describeMeta(job,meta));}
+  const entries=[{meta:job.video,target:"video"},{meta:job.pdf,target:"pdf"},{meta:job.descriptor,target:"descriptor"},...(job.pdfs||[]).map((meta,index)=>({meta,target:"pdfs:"+index})),...(job.pdfCandidates||[]).map((item,index)=>({meta:item.meta,target:"pdfCandidates:"+index})),...(job.cleanupMetas||[]).map((meta,index)=>({meta,target:"cleanupMetas:"+index}))].filter(item=>item.meta);
+  const unique=new Map();for(const entry of entries){const meta=entry.meta,key=meta.chunked?String(meta.jobId||job.id)+"|"+String(meta.role):String(meta.name)+"|"+String(meta.size);if(!unique.has(key)){const file=describeMeta(job,meta);file.target=entry.target;file.repairType=entry.target==="video"?"video":entry.target==="descriptor"?"descriptor":entry.target==="pdf"||entry.target.startsWith("pdfs:")||entry.target.startsWith("pdfCandidates:")?"pdf":null;unique.set(key,file);}}
   const files=[...unique.values()],bad=files.filter(file=>file.integrity!=="intègre"&&file.integrity!=="non découpé");
   const state=job.imported?"fiche déjà intégrée":job.state==="interrupted"?"préparation interrompue":job.geminiAnalysisStatus==="error"?"erreur Gemini":job.geminiAnalysisStatus==="pending"?"analyse Gemini en attente":job.geminiAnalysisStatus==="running"?"analyse à reprendre":job.geminiAnalysisStatus==="done"?"analyse Gemini terminée":job.state||"état non précisé";
   return {id:job.id,name:job.video?.name||job.pdf?.name||job.descriptor?.name||"Élément sans nom",state,gemini:job.geminiAnalysisStatus||"non lancée",lastError:job.lastError||job.pdfError||job.geminiAnalysisError||"",files,integrity:bad.length?"à vérifier":files.length?"contrôlé":"aucun média référencé",diagnosticLastCheck:job.diagnosticLastCheck||null,createdAt:job.createdAt||null,imported:!!job.imported};
@@ -1608,22 +1608,24 @@ async function renderImportDiagnostics(){
  host.innerHTML='<p>Vérification des fichiers temporaires…</p>';
  try{
   const rows=await collectImportDiagnostics(),bad=rows.filter(row=>row.integrity==="à vérifier").length,interrupted=rows.filter(row=>row.state==="préparation interrompue").length,pending=rows.filter(row=>row.gemini==="pending"||row.gemini==="running").length;
-  const details=rows.map(row=>'<article class="import-diagnostic-item"><div><b>'+escapeHTML(row.name)+'</b><span class="batch-status '+(row.integrity==="à vérifier"?"is-warning":row.imported?"is-done":"")+'">'+escapeHTML(row.state)+'</span></div><p>'+escapeHTML(row.integrity)+' · '+row.files.length+' fichier(s) suivi(s) · Gemini : '+escapeHTML(row.gemini)+'</p>'+(row.files.length?'<ul>'+row.files.map(file=>'<li>'+escapeHTML(file.name)+' — '+escapeHTML(file.role)+' : '+escapeHTML(file.integrity)+(file.chunked?' ('+file.actual+'/'+file.expected+' morceaux · '+file.actualBytes+'/'+file.expectedBytes+' octets)':'')+' · '+(file.hasFingerprint?'empreinte SHA-256 disponible':'empreinte à établir lors d’une réparation')+'</li>').join("")+'</ul>':'')+(row.files.filter(file=>file.integrity!=="intègre"&&["video","pdf","descriptor"].includes(file.role)).map(file=>'<label class="diagnostic-repair-source">Réassocier '+escapeHTML(file.role)+' · '+escapeHTML(file.name)+'<input type="file" accept="'+(file.role==="video"?"video/*":file.role==="pdf"?".pdf,application/pdf":"*/*")+'" data-diagnostic-repair="'+escapeHTML(row.id)+'" data-diagnostic-repair-role="'+escapeHTML(file.role)+'"></label>').join(""))+(row.lastError?'<small>'+escapeHTML(row.lastError)+'</small>':'')+(row.diagnosticLastCheck?'<div class="diagnostic-last-check"><b>Dernier test : </b>'+new Date(row.diagnosticLastCheck.at||0).toLocaleString('fr-FR')+' · '+Number(row.diagnosticLastCheck.passed||0)+' lisible(s) · '+Number(row.diagnosticLastCheck.failed||0)+' problème(s)<ul>'+(row.diagnosticLastCheck.messages||[]).map(message=>'<li>'+escapeHTML(message)+'</li>').join('')+'</ul></div>':'')+(row.imported?'':'<div class="import-diagnostic-actions"><button type="button" class="secondary-btn" data-diagnostic-verify="'+escapeHTML(row.id)+'">Tester la lecture des fichiers</button>'+(row.gemini!=="done"&&row.files.some(file=>file.role==="pdf")?'<button type="button" class="secondary-btn" data-diagnostic-gemini="'+escapeHTML(row.id)+'">Réessayer Gemini pour ce PDF</button>':'')+'</div>')+'</article>').join("");
+  const details=rows.map(row=>'<article class="import-diagnostic-item"><div><b>'+escapeHTML(row.name)+'</b><span class="batch-status '+(row.integrity==="à vérifier"?"is-warning":row.imported?"is-done":"")+'">'+escapeHTML(row.state)+'</span></div><p>'+escapeHTML(row.integrity)+' · '+row.files.length+' fichier(s) suivi(s) · Gemini : '+escapeHTML(row.gemini)+'</p>'+(row.files.length?'<ul>'+row.files.map(file=>'<li>'+escapeHTML(file.name)+' — '+escapeHTML(file.role)+' : '+escapeHTML(file.integrity)+(file.chunked?' ('+file.actual+'/'+file.expected+' morceaux · '+file.actualBytes+'/'+file.expectedBytes+' octets)':'')+' · '+(file.hasFingerprint?'empreinte SHA-256 disponible':'empreinte à établir lors d’une réparation')+'</li>').join("")+'</ul>':'')+(row.files.filter(file=>!row.imported&&file.integrity!=="intègre"&&file.repairType).map(file=>'<label class="diagnostic-repair-source">Réassocier '+escapeHTML(file.repairType)+' · '+escapeHTML(file.name)+'<input type="file" accept="'+(file.repairType==="video"?"video/*":file.repairType==="pdf"?".pdf,application/pdf":"*/*")+'" data-diagnostic-repair="'+escapeHTML(row.id)+'" data-diagnostic-repair-role="'+escapeHTML(file.role)+'" data-diagnostic-repair-target="'+escapeHTML(file.target)+'"></label>').join(""))+(row.lastError?'<small>'+escapeHTML(row.lastError)+'</small>':'')+(row.diagnosticLastCheck?'<div class="diagnostic-last-check"><b>Dernier test : </b>'+new Date(row.diagnosticLastCheck.at||0).toLocaleString('fr-FR')+' · '+Number(row.diagnosticLastCheck.passed||0)+' lisible(s) · '+Number(row.diagnosticLastCheck.failed||0)+' problème(s)<ul>'+(row.diagnosticLastCheck.messages||[]).map(message=>'<li>'+escapeHTML(message)+'</li>').join('')+'</ul></div>':'')+(row.imported?'':'<div class="import-diagnostic-actions"><button type="button" class="secondary-btn" data-diagnostic-verify="'+escapeHTML(row.id)+'">Tester la lecture des fichiers</button>'+(row.gemini!=="done"&&row.files.some(file=>file.role==="pdf")?'<button type="button" class="secondary-btn" data-diagnostic-gemini="'+escapeHTML(row.id)+'">Réessayer Gemini pour ce PDF</button>':'')+'</div>')+'</article>').join("");
   host.innerHTML='<div class="import-diagnostic-summary"><b>'+rows.length+' travail(aux) local(aux)</b><span>'+bad+' intégrité(s) à vérifier</span><span>'+interrupted+' préparation(s) interrompue(s)</span><span>'+pending+' analyse(s) Gemini à reprendre</span></div>'+(rows.length?details:'<p>Aucun travail temporaire enregistré.</p>');
   host.dataset.diagnostics=JSON.stringify(rows);
  }catch(error){host.innerHTML='<p class="diagnostic-error">Diagnostic impossible : '+escapeHTML(error.message||String(error))+'</p>';}
 }
 
-async function repairImportDiagnosticSource(jobId,role,file){
+async function repairImportDiagnosticSource(jobId,role,file,target=role){
  if(!file)return;
- if(!["video","pdf","descriptor"].includes(role)){toast("Ce type de fichier ne peut pas être réparé depuis cet écran.");return;}
  const jobs=await allJobs(),job=jobs.find(item=>String(item.id)===String(jobId));
  if(!job||job.imported){toast("Travail introuvable ou déjà intégré ; aucune modification effectuée.");return;}
- const current=job[role];
- if(!current){toast("Aucun fichier source de ce type n’est référencé pour ce travail.");return;}
+ let current=null,repairType=null,index=-1;
+ if(target==="video"||target==="pdf"||target==="descriptor"){current=job[target];repairType=target;}
+ else if(/^pdfs:\d+$/.test(target)){index=Number(target.split(":")[1]);current=job.pdfs?.[index]||null;repairType="pdf";}
+ else if(/^pdfCandidates:\d+$/.test(target)){index=Number(target.split(":")[1]);current=job.pdfCandidates?.[index]?.meta||null;repairType="pdf";}
+ if(!current||!repairType){toast("La source à réparer n’existe plus dans ce travail.");return;}
  if(Number(file.size)!==Number(current.size)){toast("Taille différente : le fichier n’a pas été associé. Sélectionne la source de même taille.");return;}
  const oldName=String(current.name||"").trim().toLowerCase(),newName=String(file.name||"").trim().toLowerCase();
- const expected=role==="video"?"video/":role==="pdf"?"application/pdf":"";
+ const expected=repairType==="video"?"video/":repairType==="pdf"?"application/pdf":"";
  if(expected&&file.type&&!file.type.startsWith(expected)){toast("Le type du fichier ne correspond pas au média attendu.");return;}
  let oldFingerprint=current.fingerprint||null,newFingerprint=null;
  try{newFingerprint=await fingerprintBlobInChunks(file);}catch(error){console.warn("Empreinte du fichier de remplacement impossible.",error);}
@@ -1635,14 +1637,18 @@ async function repairImportDiagnosticSource(jobId,role,file){
   const reason=!oldFingerprint||!newFingerprint?"L’identité du contenu ne peut pas être certifiée (empreinte indisponible ou ancien fichier illisible).":"Le contenu du fichier est différent de l’original.";
   if(!confirm(reason+" La taille correspond ("+file.size+" octets), mais cela ne garantit pas une identité. Confirmer explicitement le remplacement de « "+current.name+" » par « "+file.name+" » ?"))return;
  }else if(oldName!==newName&&!confirm("Le contenu est identique (empreinte SHA-256 vérifiée), mais le nom diffère. Confirmer cette réassociation ?"))return;
- const stagingId=String(job.id)+"-repair-"+role+"-"+Date.now();
+ const storageRole=current.role||repairType,stagingId=String(job.id)+"-repair-"+storageRole+"-"+Date.now();
  let staged=null,committed=false;
  try{
-  staged=await persistBlobInChunks(file,file,stagingId,role,null,newFingerprint);
+  staged=await persistBlobInChunks(file,file,stagingId,storageRole,null,newFingerprint);
   if(newFingerprint&&staged.fingerprint!==newFingerprint)throw new Error("L’empreinte du fichier a changé pendant sa préparation ; l’ancienne source est conservée.");
   await loadChunkedFile(staged);
   const oldMeta=current;
-  job[role]=staged;
+  if(target==="video"||target==="pdf"||target==="descriptor")job[target]=staged;
+  else if(target.startsWith("pdfs:")){job.pdfs[index]=staged;if(job.pdf===oldMeta)job.pdf=staged;}
+  else if(target.startsWith("pdfCandidates:")){job.pdfCandidates[index]={...job.pdfCandidates[index],name:staged.name,size:staged.size,meta:staged};}
+  if(Array.isArray(job.pdfs))job.pdfs=job.pdfs.map(meta=>meta===oldMeta?staged:meta);
+  if(Array.isArray(job.pdfCandidates))job.pdfCandidates=job.pdfCandidates.map(candidate=>candidate?.meta===oldMeta?{...candidate,name:staged.name,size:staged.size,meta:staged}:candidate);
   job.cleanupMetas=[...(job.cleanupMetas||[]),oldMeta].filter((meta,index,array)=>meta?.chunked&&array.findIndex(other=>other.jobId===meta.jobId&&other.role===meta.role)===index);
   job.diagnosticLastCheck={at:Date.now(),passed:1,failed:0,messages:["Source réassociée et relue : "+file.name+" ("+file.size+" octets). Ancienne source conservée jusqu’au nettoyage normal après intégration."]};
   await saveJob(job);committed=true;
@@ -1652,7 +1658,7 @@ async function repairImportDiagnosticSource(jobId,role,file){
   await renderImportDiagnostics();
   if(currentView==="bulk")await renderBatchPreview();
  }catch(error){
-  if(staged&&!committed){try{await deleteImportChunks(stagingId,role);}catch(cleanupError){console.warn("Nettoyage du fichier de réparation impossible ; les morceaux restent conservés.",cleanupError);}}
+  if(staged&&!committed){try{await deleteImportChunks(stagingId,storageRole);}catch(cleanupError){console.warn("Nettoyage du fichier de réparation impossible ; les morceaux restent conservés.",cleanupError);}}
   toast("Réassociation impossible : "+(error.message||String(error))+". La source précédente est conservée.");
  }
 }
@@ -1817,8 +1823,8 @@ init().catch(err=>{console.error("Initialisation Wukong impossible",err);showSta
 document.addEventListener("change",async event=>{
  const input=event.target.closest("[data-diagnostic-repair]");
  if(!input||!input.files?.[0])return;
- const file=input.files[0],jobId=input.dataset.diagnosticRepair,role=input.dataset.diagnosticRepairRole;
+ const file=input.files[0],jobId=input.dataset.diagnosticRepair,role=input.dataset.diagnosticRepairRole,target=input.dataset.diagnosticRepairTarget||role;
  input.disabled=true;
- try{await repairImportDiagnosticSource(jobId,role,file);}
+ try{await repairImportDiagnosticSource(jobId,role,file,target);}
  finally{input.value="";input.disabled=false;}
 });

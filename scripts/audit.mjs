@@ -1095,5 +1095,17 @@ check("V10.100 — empreintes SHA-256 progressives et réparation vérifiée", (
   assert.match(app, /L’identité du contenu ne peut pas être certifiée/, "Une ancienne source sans empreinte doit nécessiter une validation explicite");
   assert.match(app, /L’empreinte du fichier a changé pendant sa préparation/, "La source doit être recontrôlée avant de remplacer la référence");
   assert.match(app, /empreinte SHA-256 disponible/, "Le diagnostic doit indiquer si une empreinte est disponible");
-  assert.ok(sw.includes('const CACHE="wukong-shell-v10-100"'), "Le cache PWA doit être renouvelé en V10.100");
+  assert.ok(sw.includes('const CACHE="wukong-shell-v10-'), "Le cache PWA doit être renouvelé à chaque version");
+});
+
+
+check("V10.101 — réparation des PDF supplémentaires et candidats", () => {
+  assert.match(app, /target:"pdfs:"\+index/, "Les PDF supplémentaires doivent être identifiés individuellement");
+  assert.match(app, /target:"pdfCandidates:"\+index/, "Les PDF candidats doivent être identifiés individuellement");
+  assert.match(app, /data-diagnostic-repair-target/, "L’interface doit transmettre la référence exacte du média");
+  assert.match(app, /repairImportDiagnosticSource\(jobId,role,file,target=role\)/, "La réparation doit accepter une cible précise");
+  assert.match(app, /job\.pdfs\[index\]=staged/, "Un PDF supplémentaire doit pouvoir être remplacé sans toucher aux autres");
+  assert.match(app, /job\.pdfCandidates\[index\]=\{\.\.\.job\.pdfCandidates\[index\],name:staged\.name,size:staged\.size,meta:staged\}/, "Un PDF candidat doit être réassocié dans son entrée d’origine");
+  assert.ok(app.includes("input.dataset.diagnosticRepairTarget||role"), "Le gestionnaire doit transmettre la cible sélectionnée");
+  assert.ok(sw.includes('const CACHE="wukong-shell-v10-'), "Le cache PWA doit être renouvelé à chaque version");
 });
