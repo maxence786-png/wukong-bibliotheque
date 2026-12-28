@@ -1071,6 +1071,14 @@ check("V10.113 — réconciliation détaillée de chaque fichier source", () => 
  assert.ok(sw.includes('const CACHE="wukong-shell-v10-113"'),"Cache PWA renouvelé");
 });
 
+check("V10.114 — diagnostic précis des morceaux orphelins", () => {
+ assert.match(app,/indexes:\[\.\.\.summary\.sizes\.keys\(\)\]/,"Les index des morceaux doivent être exportés");
+ assert.match(app,/duplicateIndexes:Math\.max/,"Les index dupliqués doivent être détectés");
+ assert.match(app,/invalidIndex:summary\.invalidIndex/,"Les index invalides doivent être signalés");
+ assert.match(app,/item\.indexes\.join/,"Les index doivent être visibles dans le centre de maintenance");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-114"'),"Cache PWA renouvelé");
+});
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log("\nAudit Wukong terminé.");
 
