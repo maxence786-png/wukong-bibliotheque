@@ -1325,7 +1325,7 @@ check("V10.121 — filtre dédié aux PDF isolés dans la file", () => {
  assert.match(app,/data-batch-filter="orphan-pdf"/,"Un filtre PDF isolés doit être visible");
  assert.match(app,/batchQueueFilter==="orphan-pdf"\?orphanPdf:/,"Le filtre doit isoler les PDF sans vidéo");
  assert.match(app,/"orphan-pdf":batchQueue\.filter\(q=>q\.kind==="orphan-pdf"\)\.length/,"Le compteur PDF isolés doit refléter la file réelle");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-121"'),"Cache PWA renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-122"'),"Cache PWA renouvelé");
 });
 
 
