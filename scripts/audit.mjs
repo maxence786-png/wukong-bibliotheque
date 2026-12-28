@@ -114,10 +114,10 @@ check("Audit de lecture des PDF et vidéos", () => {
   assert.match(app, /pdfjsLib\.getDocument\(\{data\}\)/, "Chargement PDF.js absent");
   assert.match(app, /controls playsinline preload="metadata"/, "Lecture vidéo adaptée au mobile absente");
   assert.match(app, /createViewObjectURL\(primaryVideo\.blob\)/, "Lecture de la vidéo locale absente");
-  assert.match(app, /const activePdfDocuments=new Set\\(\\),activePdfLoadingTasks=new Set\\(\\)/, "Suivi des documents et chargements PDF absent");
-  assert.match(app, /function cleanupPdfViewers\\(\\)/, "Fermeture des lecteurs PDF absente");
-  assert.match(app, /activePdfLoadingTasks\\.add\\(loadingTask\\)/, "Chargement PDF non annulable absent");
-  assert.match(app, /if\\(!host\\.isConnected\\|\\|currentView!=="detail"\\)return/, "Les chargements PDF ne vérifient pas si leur vue est encore active");
+  assert.match(app, /const activePdfDocuments=new Set\(\),activePdfLoadingTasks=new Set\(\)/, "Suivi des documents et chargements PDF absent");
+  assert.match(app, /function cleanupPdfViewers\(\)/, "Fermeture des lecteurs PDF absente");
+  assert.match(app, /activePdfLoadingTasks\.add\(loadingTask\)/, "Chargement PDF non annulable absent");
+  assert.match(app, /if\(!host\.isConnected\|\|currentView!=="detail"\)return/, "Les chargements PDF ne vérifient pas si leur vue est encore active");
   assert.match(app, /Lecture intégrée indisponible/, "Solution de repli PDF absente");
 });
 check("Libération des URL médias lors des changements de vue", () => {
