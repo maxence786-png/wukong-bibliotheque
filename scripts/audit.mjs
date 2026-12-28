@@ -541,7 +541,7 @@ check("Import ZIP massif sécurisé", () => {
   assert.ok(app.includes("wukongArchiveId:archiveId"), "Identité de l'archive absente des métadonnées des fichiers");
   assert.ok(app.includes("files.filter(file=>file.wukongArchiveId===video.wukongArchiveId)"), "Filtrage des candidats par archive absent");
 
-  assert.ok(app.includes("const unique=sourceSet.files;"), "Les fichiers ZIP distincts doivent rester distincts même si nom, chemin, taille et date coïncident");
+  assert.ok(app.includes("const unique=sourceSet.files;")||app.includes("const unique=sourceSet.files,sourceIds="), "Les fichiers ZIP distincts doivent rester distincts même si nom, chemin, taille et date coïncident");
   assert.doesNotMatch(app, /new Map\(sourceSet\.files\.map\(file=>\[\(file\.webkitRelativePath\|\|file\.name\)\+"\|"\+file\.size\+"\|"\+file\.lastModified/, "Déduplication risquée de sources ZIP sur des métadonnées non uniques");
   assert.ok(app.includes("new zipApi.ZipReader(new zipApi.BlobReader(archive)"), "Lecture ZIP par accès aléatoire BlobReader absente");
   assert.ok(app.includes("reader.getEntriesGenerator({filenameValidation:\"strict\"})"), "Lecture bornée des entrées ZIP absente");
