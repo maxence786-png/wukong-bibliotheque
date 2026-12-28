@@ -215,10 +215,12 @@ check("Ajout de médias sans faux doublons de même nom et taille", () => {
 });
 await checkAsync("Comparaison réelle des octets pour le rattachement de médias", async () => {
   const start = app.indexOf("async function blobsHaveSameContent(");
-  const end = app.indexOf("function appendNewMedia(target,media)", start);
-  assert.ok(start >= 0 && end > start, "Comparateur ou ajout de médias introuvable");
+  const blobEnd = app.indexOf("async function findExistingPdfByContent(", start);
+  const appendStart = app.indexOf("async function appendNewMediaByContent(");
+  const appendEnd = app.indexOf("function appendNewMedia(target,media)", appendStart);
+  assert.ok(start >= 0 && blobEnd > start && appendStart >= 0 && appendEnd > appendStart, "Comparateur ou ajout de médias introuvable");
   const context = {};
-  vm.runInNewContext(app.slice(start, end) + String.fromCharCode(10) + "globalThis.appendNewMediaByContent = appendNewMediaByContent;", context);
+  vm.runInNewContext(app.slice(start, blobEnd) + String.fromCharCode(10) + app.slice(appendStart, appendEnd) + String.fromCharCode(10) + "globalThis.appendNewMediaByContent = appendNewMediaByContent;", context);
   const bytesA = Uint8Array.from([1, 2, 3, 4]);
   const bytesB = Uint8Array.from([1, 2, 3, 5]);
   const fakeBlob = (bytes) => ({
