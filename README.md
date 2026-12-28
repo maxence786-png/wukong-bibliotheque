@@ -482,3 +482,7 @@ Cette version améliore le cache des dépendances PDF.js. Elle ne prétend pas a
 
 ### V10.125 — création d’une fiche depuis un PDF isolé
 Un PDF isolé peut directement créer une nouvelle fiche technique, avec un titre prérempli depuis le nom du fichier et une catégorie à choisir. Le document est validé et les doublons sont contrôlés avant l’enregistrement. La fiche conserve le PDF original ; son contenu technique reste à compléter. En cas d’échec, le PDF reste dans la file.
+
+
+### V10.126 — analyse IA des PDF isolés
+Les PDF isolés peuvent être analysés individuellement avec Gemini avant la création d’une fiche. Les propositions de titre, catégorie, description, étapes, objectifs, points techniques, erreurs, matériel, nom chinois et pinyin sont modifiables. Le texte extrait localement et le résultat IA sont conservés dans la fiche ; l’instructeur doit relire et valider les informations. Seul le PDF est envoyé à Gemini, jamais la vidéo. En cas d’échec, le document reste dans la file.
