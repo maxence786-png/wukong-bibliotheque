@@ -138,7 +138,7 @@ check("Associations ZIP testées sur des noms réels", () => {
   const end = app.indexOf("async function extractPdfText(", start);
   assert.ok(start >= 0 && end > start, "Fonctions d'association ZIP introuvables");
   const context = {};
-  vm.runInNewContext(app.slice(start, end) + "\\nglobalThis.matchingFile = matchingFile;", context);
+  vm.runInNewContext(app.slice(start, end) + String.fromCharCode(10) + "globalThis.matchingFile = matchingFile;", context);
   const match = context.matchingFile;
   const exact = match(
     { name: "Projection-sacrifice-video.mp4", webkitRelativePath: "Lot/Projection-sacrifice-video.mp4" },
