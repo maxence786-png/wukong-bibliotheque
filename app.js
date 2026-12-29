@@ -1575,7 +1575,7 @@ async function prepareBatch(){
  const selected=[...($("#batchFiles").files||[]),...($("#batchFolder").files||[]),...($("#batchZipFiles").files||[])],globalCategory=$("#batchGlobalCategory")?.value||"";const reportHost=$("#batchImportReport");if(reportHost)reportHost.hidden=true;
  const hasZip=selected.some(file=>/\.zip$/i.test(file.name||"")||/application\/(?:zip|x-zip-compressed)/i.test(file.type||""));
  if(hasZip&&!globalCategory){toast("Choisis une catégorie globale avant de préparer les ZIP.");return;}
- let sourceSet=null;
+ let sourceSet=null,previousReport=null,previousHistory=[];
  try{sourceSet=await expandZipArchives(selected,globalCategory);}
  catch(error){console.error("Lecture ZIP impossible",error);$("#batchProgress").textContent="Préparation interrompue : "+(error.message||"erreur inconnue")+". La file existante est conservée.";toast("ZIP non préparé : "+(error.message||"erreur de lecture"));return;}
  try{
@@ -1585,7 +1585,7 @@ async function prepareBatch(){
   const pdfs=unique.filter(file=>file.type==="application/pdf"||/\.pdf$/i.test(file.name));
   const texts=unique.filter(file=>/\.(txt|md|json|csv|srt|vtt)$/i.test(file.name));
   if(!videos.length&&!pdfs.length){toast("Aucune vidéo ni aucun PDF trouvé dans la sélection");return;}
-  const previous=await allJobs();
+  const previous=await allJobs();previousReport=loadLastBatchImportReport();previousHistory=loadBatchImportHistory();
   if(previous.length&&!confirm("Une ancienne file d’import contient "+previous.length+" élément(s). La remplacer ? Elle restera intacte si la préparation est annulée ou échoue."))return;
   const total=unique.reduce((n,f)=>n+Number(f.size||0),0);
   let estimate=null,free=null,quotaKnown=false;
@@ -1614,7 +1614,8 @@ async function prepareBatch(){
     if(batchQueue.length>unique.length)throw new Error("Anomalie de comptage : "+batchQueue.length+" éléments préparés pour "+unique.length+" fichiers extraits. L’ancienne file est conservée.");
     for(const item of batchQueue){item.batchInputCounts={...(item.batchInputCounts||{}),queueItems:batchQueue.length};await saveJob(item);}
    const preparedManifest=validatePreparedBatchManifest(unique,batchQueue,sourceIds);
-   persistBatchImportReport({batchId,input:{extracted:unique.length,videos:videos.length,pdfs:pdfs.length,texts:texts.length,queueItems:batchQueue.length,videoQueueItems:batchQueue.filter(item=>item.kind!=="orphan-pdf").length,orphanPdfItems:batchQueue.filter(item=>item.kind==="orphan-pdf").length},manifest:preparedManifest,results:[],createdAt:Date.now()});
+   const initialReport={batchId,input:{extracted:unique.length,videos:videos.length,pdfs:pdfs.length,texts:texts.length,queueItems:batchQueue.length,videoQueueItems:batchQueue.filter(item=>item.kind!=="orphan-pdf").length,orphanPdfItems:batchQueue.filter(item=>item.kind==="orphan-pdf").length},manifest:preparedManifest,results:[],createdAt:Date.now()};
+   if(!persistBatchImportReport(initialReport))throw new Error("Impossible de sauvegarder le bilan initial du ZIP. L’ancienne file reste conservée ; vérifie l’espace de stockage local.");
    await commitPreparedBatch(batchQueue,previous);await cleanupRetiredImportJobs(previous);oldQueueReplaced=true;
     await renderBatchPreview();$("#batchProgress").textContent=batchQueue.length+" PDF isolé(s) ajoutés à la file. Choisis une fiche existante pour rattacher chaque document.";
     $("#resumeBatchBtn").hidden=false;$("#clearBatchBtn").hidden=false;return;
@@ -1649,13 +1650,14 @@ async function prepareBatch(){
    if(batchQueue.length>unique.length)throw new Error("Anomalie de comptage : "+batchQueue.length+" éléments préparés pour "+unique.length+" fichiers extraits. Le nouveau lot n’a pas remplacé l’ancienne file.");
    for(const item of batchQueue){item.batchInputCounts={...(item.batchInputCounts||{}),queueItems:batchQueue.length};await saveJob(item);}
    const preparedManifest=validatePreparedBatchManifest(unique,batchQueue,sourceIds);
-   persistBatchImportReport({batchId,input:{extracted:unique.length,videos:videos.length,pdfs:pdfs.length,texts:texts.length,queueItems:batchQueue.length,videoQueueItems:batchQueue.filter(item=>item.kind!=="orphan-pdf").length,orphanPdfItems:batchQueue.filter(item=>item.kind==="orphan-pdf").length},manifest:preparedManifest,results:[],createdAt:Date.now()});
+   const initialReport={batchId,input:{extracted:unique.length,videos:videos.length,pdfs:pdfs.length,texts:texts.length,queueItems:batchQueue.length,videoQueueItems:batchQueue.filter(item=>item.kind!=="orphan-pdf").length,orphanPdfItems:batchQueue.filter(item=>item.kind==="orphan-pdf").length},manifest:preparedManifest,results:[],createdAt:Date.now()};
+   if(!persistBatchImportReport(initialReport))throw new Error("Impossible de sauvegarder le bilan initial du ZIP. L’ancienne file reste conservée ; vérifie l’espace de stockage local.");
    await commitPreparedBatch(batchQueue,previous);await cleanupRetiredImportJobs(previous);oldQueueReplaced=true;
    await renderBatchPreview();
    $("#batchProgress").textContent=videos.length+" vidéo(s) préparée(s) · "+pdfRead+" PDF lu(s) · "+pdfErrors+" erreur(s) PDF · "+pairs+" paire(s) · "+ambiguous+" association(s) ambiguë(s) · "+unmatched+" vidéo(s) sans document · "+orphanPdfs.length+" PDF sans vidéo correspondante"+(orphanPdfs.length?" : "+orphanPdfs.map(f=>f.name).join(", "):"")+". Nouveau lot enregistré ; ancienne file remplacée.";
   }catch(error){
    console.error(error);
-   if(!oldQueueReplaced){for(const id of createdIds){try{await deleteImportChunks(id);await deleteJob(id);}catch(cleanupError){console.warn("Nettoyage de la file temporaire impossible",cleanupError);}}}
+   if(!oldQueueReplaced){for(const id of createdIds){try{await deleteImportChunks(id);await deleteJob(id);}catch(cleanupError){console.warn("Nettoyage de la file temporaire impossible",cleanupError);}}try{if(previousReport)localStorage.setItem("wukong-last-batch-import-report",JSON.stringify(previousReport));else localStorage.removeItem("wukong-last-batch-import-report");localStorage.setItem("wukong-batch-import-history-v1",JSON.stringify(previousHistory));}catch(rollbackError){console.warn("Restauration du bilan antérieur impossible ; les marqueurs IndexedDB restent conservés pour diagnostic.",rollbackError);}}
    batchQueue=[];await restoreBatchQueue();
    const reason=describeImportStorageError(error);
    $("#batchProgress").textContent="Préparation interrompue : "+reason+(oldQueueReplaced?". Le nouveau lot reste enregistré dans la file.":". L’ancienne file a été conservée ; relance après correction.");
@@ -2099,7 +2101,7 @@ function validatePreparedBatchManifest(files,queue,sourceIds){
  return manifest;
 }
 function buildBatchSourceManifest(files,queue,sourceIds){return files.map(file=>{const id=sourceIds.get(file),jobs=queue.filter(item=>(item.sourceIds||[]).includes(id)),candidates=queue.filter(item=>(item.pdfCandidates||[]).some(candidate=>candidate.sourceId===id)),name=String(file.name||"Fichier"),type=String(file.type||""),kind=type.startsWith("video/")||/\.(mp4|mov|m4v|webm|avi|mkv|3gp)$/i.test(name)?"video":type==="application/pdf"||/\.pdf$/i.test(name)?"pdf":/\.(txt|md|json|csv|srt|vtt)$/i.test(name)?"descriptif":"autre",associations=jobs.map(job=>({queueItemId:job.id,role:job.video&&job.sourceIds?.includes(id)&&job.video.name===name?"video":job.pdf&&job.sourceIds?.includes(id)?"pdf":job.descriptor&&job.sourceIds?.includes(id)?"descriptif":"shared-source"})),candidateQueueItemIds=candidates.map(job=>job.id);return{id,name,type,size:Number(file.size||0),kind,queueItemId:jobs[0]?.id||null,queueItemIds:jobs.map(job=>job.id),associations,candidateQueueItemIds,status:jobs.length?"associated":candidates.length?"candidate":"unassigned",result:null};});}
-function persistBatchImportReport(report){try{localStorage.setItem("wukong-last-batch-import-report",JSON.stringify(report));const history=loadBatchImportHistory(),index=history.findIndex(item=>item.batchId===report.batchId);if(index>=0)history[index]={...history[index],...report};else history.push(report);history.sort((a,b)=>(a.createdAt||a.updatedAt||0)-(b.createdAt||b.updatedAt||0));localStorage.setItem("wukong-batch-import-history-v1",JSON.stringify(history.slice(-20)));return true;}catch(error){console.warn("Bilan d’import non sauvegardé localement ; le marqueur IndexedDB doit être conservé.",error);return false;}}
+function persistBatchImportReport(report){const lastKey="wukong-last-batch-import-report",historyKey="wukong-batch-import-history-v1";let previousLast=null,previousHistory=null,snapshotReady=false;try{previousLast=localStorage.getItem(lastKey);previousHistory=localStorage.getItem(historyKey);snapshotReady=true;const history=loadBatchImportHistory(),index=history.findIndex(item=>item.batchId===report.batchId);if(index>=0)history[index]={...history[index],...report};else history.push(report);history.sort((a,b)=>(a.createdAt||a.updatedAt||0)-(b.createdAt||b.updatedAt||0));localStorage.setItem(historyKey,JSON.stringify(history.slice(-20)));localStorage.setItem(lastKey,JSON.stringify(report));return true;}catch(error){if(snapshotReady){try{if(previousHistory===null)localStorage.removeItem(historyKey);else localStorage.setItem(historyKey,previousHistory);if(previousLast===null)localStorage.removeItem(lastKey);else localStorage.setItem(lastKey,previousLast);}catch(rollbackError){console.warn("Restauration du bilan précédent impossible ; vérifie le diagnostic local.",rollbackError);}}console.warn("Bilan d’import non sauvegardé localement ; les anciennes données de bilan sont restaurées autant que possible.",error);return false;}}
 async function reconcileLastBatchImport(){
  const report=loadLastBatchImportReport();if(!report){toast("Aucun bilan de lot à réconcilier sur cet appareil.");return;}
  const [jobs,techniques]=await Promise.all([allJobs(),allTech()]),batchJobs=jobs.filter(job=>job.batchId===report.batchId),results=Array.isArray(report.results)?report.results:[];
@@ -2122,7 +2124,7 @@ async function reconcileLastBatchImport(){
  manifestSearch?.addEventListener("input",applyManifestFilter);manifestStatus?.addEventListener("change",applyManifestFilter);
  host.dataset.reconciliation=JSON.stringify(summary);toast("Réconciliation terminée : "+summary.pending+" en attente, "+summary.unreported+" sans résultat.");
 }
-function exportBatchReconciliation(){const host=$("#batchReconciliation"),raw=host?.dataset.reconciliation;if(!raw){toast("Lance d’abord la réconciliation.");return;}const data=JSON.parse(raw);downloadBlob(new Blob([JSON.stringify({application:"Wukong",version:"10.142",reconciliation:data},null,2)],{type:"application/json"}),"wukong-reconciliation-"+new Date().toISOString().slice(0,10)+".json");}
+function exportBatchReconciliation(){const host=$("#batchReconciliation"),raw=host?.dataset.reconciliation;if(!raw){toast("Lance d’abord la réconciliation.");return;}const data=JSON.parse(raw);downloadBlob(new Blob([JSON.stringify({application:"Wukong",version:"10.143",reconciliation:data},null,2)],{type:"application/json"}),"wukong-reconciliation-"+new Date().toISOString().slice(0,10)+".json");}
 function exportBatchSourceManifestCsv(){
  const report=loadLastBatchImportReport(),manifest=Array.isArray(report?.manifest)?report.manifest:null;if(!manifest){toast("Ce lot ne possède pas de manifeste détaillé. Prépare un nouveau lot avec la V10.110 ou ultérieure.");return;}
  const resultsById=new Map((report.results||[]).map(item=>[String(item.id),item]));

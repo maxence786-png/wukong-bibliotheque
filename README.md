@@ -1,3 +1,10 @@
+## V10.143 — sécuriser l’activation des lots ZIP
+
+- La sauvegarde du bilan initial est désormais obligatoire avant le remplacement de la file de travail, pour les ZIP vidéo et les ZIP composés uniquement de PDF.
+- En cas d’échec de sauvegarde, la préparation est abandonnée et l’ancienne file est conservée.
+- La sauvegarde du bilan local restaure les deux anciennes entrées si l’une des écritures échoue ; si la validation de la nouvelle file échoue après sauvegarde, le bilan précédent est restauré.
+- Aucun média ou fichier de l’ancienne file n’est supprimé avant la validation complète du nouveau lot.
+
 ## V10.142 — récupération prudente après interruption
 
 - Lorsqu’un import interrompu doit reconstruire son résultat depuis le marqueur IndexedDB, seuls les statuts connus (`saved`, `duplicate`, `review`, `error`) sont conservés.
