@@ -1918,6 +1918,14 @@ check("V10.165 — réconciliation des morceaux orphelins et références confli
  assert.ok(html.includes("version 10.165"));assert.ok(sw.includes("wukong-shell-v10-165"));
 });
 
+check("V10.166 — diagnostic accessible aussi aux lots déjà intégrés sans bilan",()=>{
+ assert.match(app,/Résultats terminés à réconcilier/);
+ assert.match(app,/recoverableBatches\.map\(item=>[\s\S]*?data-export-batch-structure/);
+ assert.match(app,/recoverableBatches\.map\(item=>[\s\S]*?data-verify-batch-storage/);
+ assert.match(app,/data-rebuild-import-report/);
+ assert.ok(app.includes('version:"10.166"'));assert.ok(html.includes("version 10.166"));assert.ok(sw.includes("wukong-shell-v10-166"));
+});
+
 check("V10.165 — statut global du stockage exigeant la prise en compte des morceaux orphelins",()=>{
  const start=app.indexOf("function buildBatchStorageIntegrityDiagnostic("),end=app.indexOf("async function exportBatchStorageIntegrityDiagnostic(",start);
  const context={batchStem:name=>String(name||"").split(".").slice(0,-1).join(".").toLowerCase()};
