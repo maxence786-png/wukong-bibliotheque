@@ -1,3 +1,9 @@
+## V10.150 — vérification réelle des médias temporaires et ergonomie de la file
+- Après chaque écriture par morceaux (fichier classique ou entrée ZIP), l’application relit les enregistrements IndexedDB et vérifie le nombre de morceaux, leur ordre, leur taille et le total d’octets avant de déclarer la préparation terminée.
+- La relecture des fichiers temporaires utilise le même calcul de cohérence ; un morceau manquant, dupliqué, désordonné ou tronqué déclenche une erreur explicite sans effacer la file ni masquer le problème.
+- La navigation des grandes files conserve les filtres et raccourcis début/fin visibles pendant le défilement, avec des cibles tactiles plus confortables sur mobile.
+- Aucun média, fiche ou travail existant n’est supprimé ; aucun test réel sur Android n’est prétendu.
+
 ## V10.149 — contrôle obligatoire avant réanalyse
 
 - Ajoute un précontrôle avant toute réanalyse Gemini : présence de la clé, disponibilité IndexedDB, existence des tâches sauvegardées, lecture et validation PDF par PDF, test transactionnel d’écriture et estimation de l’espace libre.

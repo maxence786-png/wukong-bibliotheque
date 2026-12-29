@@ -601,3 +601,11 @@
 .preflight-checks small{display:block;color:var(--muted,#666);margin-top:2px;line-height:1.35}
 .batch-restore-reanalysis{margin:5px 0;font-size:11px}
 @media(max-width:700px){.preflight-checks{grid-template-columns:1fr}.batch-reanalysis-preflight{font-size:12px}}
+
+
+/* V10.150 — navigation persistante dans les grandes files */
+.batch-filter-panel{position:sticky;top:0;z-index:6;box-shadow:0 5px 14px #20232a0d}
+.batch-preview{scroll-padding-top:12px;overscroll-behavior-y:contain}
+.batch-jump-actions{display:flex;gap:6px;flex-wrap:wrap}
+.batch-jump-actions button{min-height:34px;padding:7px 10px}
+@media(max-width:600px){.batch-filter-panel{top:0;padding:9px;gap:7px}.batch-filter-heading{align-items:center}.batch-jump-actions button{min-height:38px}.batch-filter-chip{min-height:40px}}

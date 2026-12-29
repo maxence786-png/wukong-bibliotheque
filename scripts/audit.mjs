@@ -752,6 +752,7 @@ await checkAsync("Écriture ZIP en morceaux : intégrité, taille et nettoyage a
     Blob,
     Number,
     Error,
+    verifyChunkedFilePersistence: async () => ({ ok: true }),
     saveImportChunk: async (jobId, role, index, blob) => {
       if (index === failOnIndex) throw new Error("simulated IndexedDB write failure");
       chunks.push({ jobId, role, index, blob });
@@ -1142,8 +1143,8 @@ check("V10.148 — file compacte et accès direct au début / à la fin", () => 
   assert.match(app, /data-batch-scroll="top"/, "Raccourci vers le début absent");
   assert.match(app, /data-batch-scroll="bottom"/, "Raccourci vers la fin absent");
   assert.match(app, /scrollIntoView\(\{block:jump\.dataset\.batchScroll/, "Les raccourcis de navigation ne sont pas opérationnels");
-  assert.match(html, /version 10\.149/, "Version visible non actualisée");
-  assert.match(sw, /wukong-shell-v10-149/, "Cache PWA non actualisé");
+  assert.match(html, /version 10\.150/, "Version visible non actualisée");
+  assert.match(sw, /wukong-shell-v10-150/, "Cache PWA non actualisé");
 });
 
 check("V10.149 — précontrôle obligatoire et restauration non destructive avant réanalyse", () => {
@@ -1164,8 +1165,37 @@ check("V10.149 — précontrôle obligatoire et restauration non destructive ava
  assert.match(app,/batchReanalysisPreflight\.signature!==signature/,"Le contrôle ne devient pas invalide si la file change");
  assert.match(html,/id="verifyBatchReanalysisBtn"/,"Le bouton de précontrôle est absent");
  assert.match(html,/id="batchReanalysisPreflight"/,"Le bilan du précontrôle est absent");
- assert.match(html,/version 10\.149/,"Version visible non actualisée");
- assert.match(sw,/wukong-shell-v10-149/,"Cache PWA non actualisé");
+ assert.match(html,/version 10\.150/,"Version visible non actualisée");
+ assert.match(sw,/wukong-shell-v10-150/,"Cache PWA non actualisé");
+});
+
+check("V10.150 — intégrité réelle des morceaux médias après écriture", () => {
+  const start=app.indexOf("function calculateChunkPersistenceIntegrity("),end=app.indexOf("\nasync function verifyChunkedFilePersistence",start);
+  assert.ok(start>=0&&end>start,"Calcul pur de persistance des morceaux absent");
+  const context={};vm.runInNewContext(app.slice(start,end)+";globalThis.calculateChunkPersistenceIntegrity=calculateChunkPersistenceIntegrity;",context);
+  const calc=context.calculateChunkPersistenceIntegrity,chunk=1024*1024;
+  let result=calc({size:chunk+3},[{index:0,blob:{size:chunk}},{index:1,blob:{size:3}}]);
+  assert.equal(result.ok,true,"Deux morceaux complets doivent être acceptés");
+  assert.equal(result.actualBytes,chunk+3);
+  result=calc({size:chunk+3},[{index:0,blob:{size:chunk}}]);
+  assert.equal(result.ok,false,"Un morceau manquant doit être refusé");
+  result=calc({size:chunk+3},[{index:0,blob:{size:chunk}},{index:1,blob:{size:2}}]);
+  assert.equal(result.ok,false,"Un morceau tronqué doit être refusé");
+  result=calc({size:chunk+3},[{index:0,blob:{size:chunk}},{index:1,blob:{size:3}},{index:2,blob:{size:1}}]);
+  assert.equal(result.ok,false,"Un morceau supplémentaire doit être refusé");
+  assert.match(app,/await verifyChunkedFilePersistence\(persistedMeta\)/,"Les fichiers importés hors ZIP ne sont pas relus après écriture");
+  assert.match(app,/async function storeZipEntryInChunks[\s\S]*?await verifyChunkedFilePersistence\(persistedMeta\)/,"Les entrées ZIP ne sont pas relues après extraction");
+  assert.match(app,/function calculateChunkPersistenceIntegrity\(meta,records=\[\]\)/,"Le même contrôle n’est pas réutilisé à la relecture");
+  assert.match(app,/Les données conservées dans la file n’ont pas été supprimées/,"Le message d’erreur ne protège pas explicitement les sources");
+});
+check("V10.150 — ergonomie de navigation des grandes files sur mobile", () => {
+  assert.match(css,/\.batch-filter-panel\{[^}]*position:sticky/,"Les filtres ne restent pas accessibles pendant le défilement");
+  assert.match(css,/\.batch-preview\{[^}]*overscroll-behavior-y:contain/,"Le défilement de la file n’est pas isolé");
+  assert.match(css,/@media\(max-width:600px\)[\s\S]*?\.batch-filter-chip\{min-height:40px/,"Les filtres ne sont pas adaptés au tactile mobile");
+  assert.match(app,/data-batch-scroll="top"/,"Accès direct au début absent");
+  assert.match(app,/data-batch-scroll="bottom"/,"Accès direct à la fin absent");
+  assert.match(html,/version 10\.150/,"Version visible non actualisée");
+  assert.match(sw,/wukong-shell-v10-150/,"Cache PWA non actualisé");
 });
 
 console.log("\nAudit Wukong terminé.");
@@ -1203,9 +1233,9 @@ check("Compteur Tous inclut les PDF orphelins visibles", () => {
 
 
 check("Intégrité stricte des morceaux des fichiers volumineux", () => {
-  assert.match(app, /const CHUNK_SIZE=1024\*1024,total=Number\(meta\.size\|\|0\),expectedCount=Math\.ceil\(total\/CHUNK_SIZE\)/,
-    "Le nombre de morceaux attendu doit être calculé depuis la taille du fichier");
-  assert.match(app, /records\.every\(\(item,index\)=>item\.index===index&&Number\(item\.blob\?\.size\|\|0\)===Math\.min\(CHUNK_SIZE,total-index\*CHUNK_SIZE\)\)/,
+  assert.match(app, /function calculateChunkPersistenceIntegrity\(meta,records=\[\]\)/,
+    "Le calcul partagé du nombre de morceaux et des octets attendus est absent");
+  assert.match(app, /ordered\.every\(\(item,index\)=>Number\(item\.index\)===index&&Number\(item\.blob\?\.size\|\|0\)===Math\.min\(CHUNK_SIZE,total-index\*CHUNK_SIZE\)\)/,
     "Chaque morceau doit être présent, dans l’ordre et à la taille attendue");
   assert.match(app, /Fichier temporaire incomplet ou morceaux désordonnés/,
     "Une corruption doit être signalée sans effacer les morceaux conservés");
@@ -1575,7 +1605,7 @@ check("V10.145 — pause du lot si le bilan ne peut pas être sauvegardé", () =
  assert.match(app,/if\(!reportSaved\)\{storageBlocked=true/, "Un échec de sauvegarde du bilan suspend immédiatement le lot");
  assert.match(app,/for\(let i=0;i<chosen\.length&&!storageBlocked;i\+\+\)/, "Aucun élément suivant n’est traité après la suspension");
  assert.match(app,/Bilan non sauvegardé : le marqueur importé reste dans IndexedDB/, "Le marqueur reste conservé pour la reprise");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-149"'), "Cache PWA V10.148 renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-150"'), "Cache PWA V10.148 renouvelé");
 });
 
 check("V10.146 — réconciliation stricte sans compensation des compteurs", () => {
@@ -1588,7 +1618,7 @@ check("V10.146 — réconciliation stricte sans compensation des compteurs", () 
  assert.match(app,/key:"links"/,"Les liens entre sources et tâches doivent faire partie du contrôle de cohérence");
  assert.match(app,/key:"report"/,"Un échec de sauvegarde du rapport doit empêcher le statut cohérent");
  assert.match(app,/version:"10\.148"/,"L’export de réconciliation doit annoncer la version courante");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-149"'),"Cache PWA V10.148 renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-150"'),"Cache PWA V10.148 renouvelé");
 });
 
 check("V10.147 — scénarios comportementaux réels de réconciliation ZIP", () => {

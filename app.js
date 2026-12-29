@@ -36,6 +36,18 @@ const allJobs=()=>new Promise((res,rej)=>{const r=jobTx().getAll();r.onsuccess=(
 const saveJob=j=>committedStoreRequest(JOB_STORE,"readwrite",store=>store.put(j)).then(()=>j);
 const deleteJob=id=>committedStoreRequest(JOB_STORE,"readwrite",store=>store.delete(id)).then(()=>undefined);
 function saveImportChunk(jobId,role,index,blob){return committedStoreRequest(CHUNK_STORE,"readwrite",store=>store.put({jobId,role,index,blob}));}
+function calculateChunkPersistenceIntegrity(meta,records=[]){
+ const CHUNK_SIZE=1024*1024,total=Number(meta?.size||0),expectedCount=Math.ceil(total/CHUNK_SIZE),ordered=[...records].sort((a,b)=>Number(a.index)-Number(b.index));
+ const valid=ordered.length===expectedCount&&ordered.every((item,index)=>Number(item.index)===index&&Number(item.blob?.size||0)===Math.min(CHUNK_SIZE,total-index*CHUNK_SIZE));
+ const actualBytes=ordered.reduce((sum,item)=>sum+Number(item.blob?.size||0),0);
+ return {ok:valid&&actualBytes===total,expectedCount,actualCount:ordered.length,expectedBytes:total,actualBytes};
+}
+async function verifyChunkedFilePersistence(meta){
+ const records=await committedStoreRequest(CHUNK_STORE,"readonly",store=>store.index("byJobRole").getAll(IDBKeyRange.only([meta.jobId,meta.role])));
+ const integrity=calculateChunkPersistenceIntegrity(meta,records);
+ if(!integrity.ok)throw new Error("Vérification après enregistrement échouée pour « "+(meta.name||"fichier")+" » : "+integrity.actualCount+"/"+integrity.expectedCount+" morceau(x), "+integrity.actualBytes+"/"+integrity.expectedBytes+" octets. Le lot reste récupérable et ne doit pas être considéré comme complet.");
+ return integrity;
+}
 async function fingerprintBlobInChunks(blob){
  if(!globalThis.crypto?.subtle||typeof TextEncoder==="undefined")return null;
  const CHUNK_SIZE=1024*1024,total=Number(blob.size||0),count=Math.ceil(total/CHUNK_SIZE),parts=[];
@@ -60,15 +72,16 @@ async function persistBlobInChunks(blob,meta,jobId,role,onProgress,knownFingerpr
   }
   if(count===0&&calculateFingerprint){try{fingerprint=await fingerprintBlobInChunks(blob);}catch(error){console.warn("Empreinte SHA-256 indisponible.",error);}}
  }catch(error){try{await deleteImportChunks(jobId,role);}catch(cleanupError){console.warn("Nettoyage des morceaux incomplets impossible",cleanupError);}throw error;}
- return {name:meta.name,type:meta.type||blob.type||"application/octet-stream",size:total,lastModified:meta.lastModified||Date.now(),webkitRelativePath:meta.webkitRelativePath||meta.name,chunked:true,jobId,role,fingerprint,fingerprintAlgorithm:fingerprint?"sha256-chunked-v1":null};
+ const persistedMeta={name:meta.name,type:meta.type||blob.type||"application/octet-stream",size:total,lastModified:meta.lastModified||Date.now(),webkitRelativePath:meta.webkitRelativePath||meta.name,chunked:true,jobId,role,fingerprint,fingerprintAlgorithm:fingerprint?"sha256-chunked-v1":null};
+ await verifyChunkedFilePersistence(persistedMeta);
+ return persistedMeta;
 }
 async function loadChunkedFile(meta){
  if(!meta?.chunked)return restoreFile(meta);
  const records=await committedStoreRequest(CHUNK_STORE,"readonly",store=>store.index("byJobRole").getAll(IDBKeyRange.only([meta.jobId,meta.role])));
  records.sort((a,b)=>a.index-b.index);
- const CHUNK_SIZE=1024*1024,total=Number(meta.size||0),expectedCount=Math.ceil(total/CHUNK_SIZE);
- const valid=records.length===expectedCount&&records.every((item,index)=>item.index===index&&Number(item.blob?.size||0)===Math.min(CHUNK_SIZE,total-index*CHUNK_SIZE));
- if(!valid)throw new Error("Fichier temporaire incomplet ou morceaux désordonnés (« "+meta.name+" »). Les données conservées dans la file n’ont pas été supprimées ; relance une préparation depuis le fichier source si nécessaire.");
+ const integrity=calculateChunkPersistenceIntegrity(meta,records);
+ if(!integrity.ok)throw new Error("Fichier temporaire incomplet ou morceaux désordonnés (« "+meta.name+" ») : "+integrity.actualCount+"/"+integrity.expectedCount+" morceau(x), "+integrity.actualBytes+"/"+integrity.expectedBytes+" octets. Les données conservées dans la file n’ont pas été supprimées ; relance une préparation depuis le fichier source si nécessaire.");
  return new File(records.map(item=>item.blob),meta.name,{type:meta.type||"application/octet-stream",lastModified:meta.lastModified||Date.now()});
 }
 async function deleteImportChunks(jobId,role=null){
@@ -91,7 +104,9 @@ async function storeZipEntryInChunks(entry,meta,jobId,role,maxSize){
   if(total!==Number(meta.size))throw new Error("Extraction incomplète ou taille incorrecte pour "+meta.name+". Le fichier n’a pas été ajouté à la file.");
   let fingerprint=null;
   if(fingerprintAvailable){try{const manifest="wukong-sha256-chunks-v1|"+total+"|"+chunkHashes.join("|");const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(manifest));fingerprint="sha256-chunked-v1:"+Array.from(new Uint8Array(digest),value=>value.toString(16).padStart(2,"0")).join("");}catch(error){console.warn("Finalisation de l’empreinte SHA-256 impossible.",error);}}
-  return {...meta,chunked:true,jobId,role,fingerprint,fingerprintAlgorithm:fingerprint?"sha256-chunked-v1":null};
+  const persistedMeta={...meta,chunked:true,jobId,role,fingerprint,fingerprintAlgorithm:fingerprint?"sha256-chunked-v1":null};
+  await verifyChunkedFilePersistence(persistedMeta);
+  return persistedMeta;
  }catch(error){try{await deleteImportChunks(jobId,role);}catch(cleanupError){console.warn("Nettoyage des morceaux ZIP impossible",cleanupError);}throw error;}
 }
 const $=s=>document.querySelector(s);
