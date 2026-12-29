@@ -1130,7 +1130,7 @@ check("V10.148 — réanalyse complète et non destructive des PDF de la file", 
   assert.match(app, /async function reanalyzeAllBatchPdfs\(\)/, "Action de réanalyse forcée absente");
   const start=app.indexOf("async function reanalyzeAllBatchPdfs("), end=app.indexOf("async function analyzeBatchPdfWithGemini(",start), source=app.slice(start,end);
   assert.match(source, /geminiAnalysisStatus:"pending"/, "La réanalyse ne réinitialise pas le statut d’analyse");
-  assert.match(source, /await saveJob\(q\)/, "Chaque demande de réanalyse doit être persistée avant le lancement");
+  assert.match(app, /await saveJobsAtomically\(updates\)/, "Les demandes de réanalyse doivent être persistées atomiquement avant le lancement");
   assert.match(source, /!q\.imported&&q\.pdf&&!q\.pdfAmbiguous/, "La réanalyse doit se limiter aux PDF présents, non ambigus et non intégrés");
   assert.match(app, /\$\("#reanalyzeAllBatchPdfsBtn"\)\.onclick=reanalyzeAllBatchPdfs/, "Le bouton n’est pas relié à son action");
   assert.match(app, /geminiReanalysisRequestedAt/, "La demande de réanalyse n’est pas tracée");
