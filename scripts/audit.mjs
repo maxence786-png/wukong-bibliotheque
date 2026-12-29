@@ -1029,7 +1029,7 @@ check("V10.108 — réconciliation des lots et historique local non destructif",
  assert.match(app,/async function reconcileLastBatchImport\(/,"Réconciliation des travaux et résultats");
  assert.match(app,/file\.result=status/,"La réconciliation doit persister le statut final de chaque fichier source");
  assert.match(app,/const manifestCompleted=sourceRows\.filter\(item=>\["saved","duplicate"\]\.includes\(item\.status\)\)\.length/,"Le compteur des sources intégrées doit être calculé depuis les résultats réconciliés");
- assert.match(app,/version:"10\.144"/,"L'export JSON doit annoncer la version courante de l'application");
+ assert.match(app,/version:"10\.145"/,"L'export JSON doit annoncer la version courante de l'application");
  assert.match(app,/PDF candidats à confirmer/,"Le bilan doit rendre visibles les PDF candidats");
  assert.match(app,/unreportedItems/,"Travaux en attente sans résultat identifiés");
  assert.match(app,/missingTechniqueReferences/,"Références de fiches contrôlables");
@@ -1431,7 +1431,7 @@ check("V10.134 — recherche et filtres du manifeste", () => {
  assert.match(app,/data-manifest-search/,"Recherche locale du manifeste présente");
  assert.match(app,/data-manifest-status/,"Filtre par état présent");
  assert.match(app,/title:job\?\.parsed\?\.name/,"Titres des fiches associées visibles");
- assert.match(app,/version:"10\.144",reconciliation:data/,"Export JSON à la version courante");
+ assert.match(app,/version:"10\.145",reconciliation:data/,"Export JSON à la version courante");
  assert.ok(sw.includes('const CACHE="wukong-shell-v10-'),"Cache PWA renouvelé");
 });
 
