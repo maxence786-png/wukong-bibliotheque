@@ -1901,3 +1901,19 @@ check("V10.163 — diagnostic non destructif d’intégrité des médias de lot"
  assert.equal(result.media.some(item=>Object.hasOwn(item,"blob")),false);
  assert.match(app,/data-verify-batch-storage/);assert.ok(app.includes('version:"10.163"'));assert.ok(html.includes("version 10.163"));assert.ok(sw.includes("wukong-shell-v10-163"));
 });
+
+check("V10.164 — réconciliation des morceaux orphelins et références conflictuelles",()=>{
+ const start=app.indexOf("function buildBatchStorageIntegrityDiagnostic("),end=app.indexOf("async function exportBatchStorageIntegrityDiagnostic(",start);
+ assert.ok(start>=0&&end>start,"Le constructeur du diagnostic doit exister");
+ const context={batchStem:name=>String(name||"").split(".").slice(0,-1).join(".").toLowerCase()};
+ vm.runInNewContext(app.slice(start,end)+";globalThis.buildBatchStorageIntegrityDiagnostic=buildBatchStorageIntegrityDiagnostic;",context);
+ const result=context.buildBatchStorageIntegrityDiagnostic({batchId:"lot-test",jobs:[{id:"job-1",sourceIds:["src-1"],video:{name:"Projection.mp4",size:10,jobId:"job-1",role:"video"},pdf:{name:"Projection.pdf",size:20,jobId:"job-1",role:"pdf"}},{id:"job-2",kind:"orphan-pdf",pdf:{name:"SOMMAIRE.pdf",size:5,jobId:"job-2",role:"pdf"}}],checks:[{key:"job-1|video",status:"ok",expectedChunks:1,actualChunks:1,expectedBytes:10,actualBytes:10},{key:"job-1|pdf",status:"erreur",expectedChunks:1,actualChunks:0,expectedBytes:20,actualBytes:0,metadataConflict:true,error:"Références incompatibles"},{key:"job-2|pdf",status:"ok",expectedChunks:1,actualChunks:1,expectedBytes:5,actualBytes:5}],unreferencedChunkGroups:[{key:"job-1|old-pdf",chunkCount:2,bytes:15}],unverifiableMetadata:[{taskId:"job-2",reason:"rôle absent"}]});
+ assert.equal(result.counts.verifiedMedia,2);assert.equal(result.counts.failedMedia,1);
+ assert.equal(result.counts.metadataConflictMedia,1);assert.equal(result.counts.unreferencedChunkGroups,1);
+ assert.equal(result.counts.unreferencedChunkRecords,2);assert.equal(result.counts.unverifiableMetadata,1);
+ assert.equal(result.counts.allMediaVerified,false);assert.equal(result.unreferencedChunkGroups[0].bytes,15);
+ assert.equal(result.media.find(item=>item.storageRole==="pdf"&&item.storageJobId==="job-1").metadataConflict,true);
+ assert.equal(result.privacy.readOnly,true);assert.equal(result.privacy.containsMediaBytes,false);
+ assert.ok(app.includes("store.getAll()"));assert.ok(app.includes('version:"10.164"'));
+ assert.ok(html.includes("version 10.164"));assert.ok(sw.includes("wukong-shell-v10-164"));
+});
