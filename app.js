@@ -1575,7 +1575,7 @@ async function prepareBatch(){
  const selected=[...($("#batchFiles").files||[]),...($("#batchFolder").files||[]),...($("#batchZipFiles").files||[])],globalCategory=$("#batchGlobalCategory")?.value||"";const reportHost=$("#batchImportReport");if(reportHost)reportHost.hidden=true;
  const hasZip=selected.some(file=>/\.zip$/i.test(file.name||"")||/application\/(?:zip|x-zip-compressed)/i.test(file.type||""));
  if(hasZip&&!globalCategory){toast("Choisis une catégorie globale avant de préparer les ZIP.");return;}
- let sourceSet=null;
+ let sourceSet=null,previousReport=null,previousHistory=[];
  try{sourceSet=await expandZipArchives(selected,globalCategory);}
  catch(error){console.error("Lecture ZIP impossible",error);$("#batchProgress").textContent="Préparation interrompue : "+(error.message||"erreur inconnue")+". La file existante est conservée.";toast("ZIP non préparé : "+(error.message||"erreur de lecture"));return;}
  try{
@@ -1585,7 +1585,7 @@ async function prepareBatch(){
   const pdfs=unique.filter(file=>file.type==="application/pdf"||/\.pdf$/i.test(file.name));
   const texts=unique.filter(file=>/\.(txt|md|json|csv|srt|vtt)$/i.test(file.name));
   if(!videos.length&&!pdfs.length){toast("Aucune vidéo ni aucun PDF trouvé dans la sélection");return;}
-  const previous=await allJobs(),previousReport=loadLastBatchImportReport(),previousHistory=loadBatchImportHistory();
+  const previous=await allJobs();previousReport=loadLastBatchImportReport();previousHistory=loadBatchImportHistory();
   if(previous.length&&!confirm("Une ancienne file d’import contient "+previous.length+" élément(s). La remplacer ? Elle restera intacte si la préparation est annulée ou échoue."))return;
   const total=unique.reduce((n,f)=>n+Number(f.size||0),0);
   let estimate=null,free=null,quotaKnown=false;
