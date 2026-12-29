@@ -1,3 +1,11 @@
+## V10.149 — contrôle obligatoire avant réanalyse
+
+- Ajoute un précontrôle avant toute réanalyse Gemini : présence de la clé, disponibilité IndexedDB, existence des tâches sauvegardées, lecture et validation PDF par PDF, test transactionnel d’écriture et estimation de l’espace libre.
+- Le lancement est bloqué si un contrôle essentiel échoue. Le précontrôle ne modifie ni fiches ni médias ; le test d’écriture IndexedDB ajoute et retire un marqueur dans la même transaction.
+- La réanalyse demande une confirmation explicite et sauvegarde atomiquement une copie des champs existants avant de réinitialiser les statuts.
+- Chaque fiche réanalysée propose « Restaurer la fiche précédente » ; la sauvegarde est conservée après fermeture de l’application.
+- Version visible et cache PWA actualisés. Les tests Android réels restent à effectuer.
+
 ## V10.148 — réanalyse des PDF du lot et file compacte
 
 - Ajout d’une action explicite pour relancer l’analyse Gemini de tous les PDF exploitables encore présents dans la file, y compris ceux dont l’analyse précédente était déjà marquée terminée.
