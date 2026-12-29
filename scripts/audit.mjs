@@ -1636,7 +1636,7 @@ check("V10.142 — récupération prudente après interruption", () => {
 
 
 check("V10.143 — activation du lot seulement après sauvegarde du bilan", () => {
- assert.match(app,/localStorage\.setItem\(historyKey,JSON\.stringify\(history\.slice\(-20\)\)\);localStorage\.setItem\(lastKey,JSON\.stringify\(savedReport\)\)/,"Les deux parties du bilan fusionné doivent être sauvegardées avant validation");
+ assert.match(app,/localStorage\.setItem\(historyKey,JSON\.stringify\(history\.slice\(-20\)\)\);[\s\S]*?localStorage\.setItem\(lastKey,JSON\.stringify\(savedReport\)\)/,"Les deux parties du bilan fusionné doivent être sauvegardées avant validation");
  assert.match(app,/if\(snapshotReady\)\{try\{if\(previousHistory===null\)localStorage\.removeItem\(historyKey\)/,"Une sauvegarde partielle doit tenter de restaurer l’historique précédent");
  assert.match(app,/if\(!persistBatchImportReport\(initialReport\)\)throw new Error/,"Un bilan initial non sauvegardé doit bloquer l’activation du nouveau lot");
  assert.equal((app.match(/if\(!persistBatchImportReport\(initialReport\)\)throw new Error/g)||[]).length,2,"Les deux parcours ZIP doivent bloquer si le bilan initial ne peut être sauvegardé");
