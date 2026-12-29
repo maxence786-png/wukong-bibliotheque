@@ -1613,7 +1613,8 @@ async function prepareBatch(){
     }
     if(batchQueue.length>unique.length)throw new Error("Anomalie de comptage : "+batchQueue.length+" éléments préparés pour "+unique.length+" fichiers extraits. L’ancienne file est conservée.");
     for(const item of batchQueue){item.batchInputCounts={...(item.batchInputCounts||{}),queueItems:batchQueue.length};await saveJob(item);}
-   persistBatchImportReport({batchId,input:{extracted:unique.length,videos:videos.length,pdfs:pdfs.length,texts:texts.length,queueItems:batchQueue.length,videoQueueItems:batchQueue.filter(item=>item.kind!=="orphan-pdf").length,orphanPdfItems:batchQueue.filter(item=>item.kind==="orphan-pdf").length},manifest:buildBatchSourceManifest(unique,batchQueue,sourceIds),results:[],createdAt:Date.now()});
+   const preparedManifest=validatePreparedBatchManifest(unique,batchQueue,sourceIds);
+   persistBatchImportReport({batchId,input:{extracted:unique.length,videos:videos.length,pdfs:pdfs.length,texts:texts.length,queueItems:batchQueue.length,videoQueueItems:batchQueue.filter(item=>item.kind!=="orphan-pdf").length,orphanPdfItems:batchQueue.filter(item=>item.kind==="orphan-pdf").length},manifest:preparedManifest,results:[],createdAt:Date.now()});
    await commitPreparedBatch(batchQueue,previous);await cleanupRetiredImportJobs(previous);oldQueueReplaced=true;
     await renderBatchPreview();$("#batchProgress").textContent=batchQueue.length+" PDF isolé(s) ajoutés à la file. Choisis une fiche existante pour rattacher chaque document.";
     $("#resumeBatchBtn").hidden=false;$("#clearBatchBtn").hidden=false;return;
@@ -1647,7 +1648,8 @@ async function prepareBatch(){
    }
    if(batchQueue.length>unique.length)throw new Error("Anomalie de comptage : "+batchQueue.length+" éléments préparés pour "+unique.length+" fichiers extraits. Le nouveau lot n’a pas remplacé l’ancienne file.");
    for(const item of batchQueue){item.batchInputCounts={...(item.batchInputCounts||{}),queueItems:batchQueue.length};await saveJob(item);}
-   persistBatchImportReport({batchId,input:{extracted:unique.length,videos:videos.length,pdfs:pdfs.length,texts:texts.length,queueItems:batchQueue.length,videoQueueItems:batchQueue.filter(item=>item.kind!=="orphan-pdf").length,orphanPdfItems:batchQueue.filter(item=>item.kind==="orphan-pdf").length},manifest:buildBatchSourceManifest(unique,batchQueue,sourceIds),results:[],createdAt:Date.now()});
+   const preparedManifest=validatePreparedBatchManifest(unique,batchQueue,sourceIds);
+   persistBatchImportReport({batchId,input:{extracted:unique.length,videos:videos.length,pdfs:pdfs.length,texts:texts.length,queueItems:batchQueue.length,videoQueueItems:batchQueue.filter(item=>item.kind!=="orphan-pdf").length,orphanPdfItems:batchQueue.filter(item=>item.kind==="orphan-pdf").length},manifest:preparedManifest,results:[],createdAt:Date.now()});
    await commitPreparedBatch(batchQueue,previous);await cleanupRetiredImportJobs(previous);oldQueueReplaced=true;
    await renderBatchPreview();
    $("#batchProgress").textContent=videos.length+" vidéo(s) préparée(s) · "+pdfRead+" PDF lu(s) · "+pdfErrors+" erreur(s) PDF · "+pairs+" paire(s) · "+ambiguous+" association(s) ambiguë(s) · "+unmatched+" vidéo(s) sans document · "+orphanPdfs.length+" PDF sans vidéo correspondante"+(orphanPdfs.length?" : "+orphanPdfs.map(f=>f.name).join(", "):"")+". Nouveau lot enregistré ; ancienne file remplacée.";
@@ -2084,6 +2086,18 @@ async function commitImportedQueueItem(q,technique=null,reportResult=null){
 }
 function loadLastBatchImportReport(){try{return JSON.parse(localStorage.getItem("wukong-last-batch-import-report")||"null");}catch{return null;}}
 function loadBatchImportHistory(){try{const value=JSON.parse(localStorage.getItem("wukong-batch-import-history-v1")||"[]");return Array.isArray(value)?value:[];}catch{return [];}}
+function validatePreparedBatchManifest(files,queue,sourceIds){
+ const manifest=buildBatchSourceManifest(files,queue,sourceIds),taskIds=queue.map(item=>String(item.id)),uniqueTaskIds=new Set(taskIds),sourceKeys=files.map(file=>sourceIds.get(file)).filter(Boolean),uniqueSourceKeys=new Set(sourceKeys),referencedTaskIds=new Set(manifest.flatMap(file=>[...(file.queueItemIds||[]),...(file.candidateQueueItemIds||[])]).map(String)),missingTaskIds=taskIds.filter(id=>!referencedTaskIds.has(id)),unknownTaskIds=[...referencedTaskIds].filter(id=>!uniqueTaskIds.has(id)),missingSourceIds=files.filter(file=>!sourceIds.get(file)).map(file=>file.name||"Fichier sans nom");
+ const problems=[];
+ if(manifest.length!==files.length)problems.push("Manifeste incomplet : "+manifest.length+"/"+files.length+" sources.");
+ if(uniqueSourceKeys.size!==sourceKeys.length)problems.push("Identifiants de sources dupliqués.");
+ if(uniqueTaskIds.size!==taskIds.length)problems.push("Identifiants de tâches dupliqués.");
+ if(missingSourceIds.length)problems.push(missingSourceIds.length+" source(s) sans identifiant.");
+ if(missingTaskIds.length)problems.push(missingTaskIds.length+" tâche(s) sans source associée.");
+ if(unknownTaskIds.length)problems.push(unknownTaskIds.length+" association(s) vers une tâche inexistante.");
+ if(problems.length)throw new Error("Contrôle préalable du ZIP refusé : "+problems.join(" ")+" L’ancien import reste conservé ; aucun nouveau lot n’a été activé.");
+ return manifest;
+}
 function buildBatchSourceManifest(files,queue,sourceIds){return files.map(file=>{const id=sourceIds.get(file),jobs=queue.filter(item=>(item.sourceIds||[]).includes(id)),candidates=queue.filter(item=>(item.pdfCandidates||[]).some(candidate=>candidate.sourceId===id)),name=String(file.name||"Fichier"),type=String(file.type||""),kind=type.startsWith("video/")||/\.(mp4|mov|m4v|webm|avi|mkv|3gp)$/i.test(name)?"video":type==="application/pdf"||/\.pdf$/i.test(name)?"pdf":/\.(txt|md|json|csv|srt|vtt)$/i.test(name)?"descriptif":"autre",associations=jobs.map(job=>({queueItemId:job.id,role:job.video&&job.sourceIds?.includes(id)&&job.video.name===name?"video":job.pdf&&job.sourceIds?.includes(id)?"pdf":job.descriptor&&job.sourceIds?.includes(id)?"descriptif":"shared-source"})),candidateQueueItemIds=candidates.map(job=>job.id);return{id,name,type,size:Number(file.size||0),kind,queueItemId:jobs[0]?.id||null,queueItemIds:jobs.map(job=>job.id),associations,candidateQueueItemIds,status:jobs.length?"associated":candidates.length?"candidate":"unassigned",result:null};});}
 function persistBatchImportReport(report){try{localStorage.setItem("wukong-last-batch-import-report",JSON.stringify(report));const history=loadBatchImportHistory(),index=history.findIndex(item=>item.batchId===report.batchId);if(index>=0)history[index]={...history[index],...report};else history.push(report);history.sort((a,b)=>(a.createdAt||a.updatedAt||0)-(b.createdAt||b.updatedAt||0));localStorage.setItem("wukong-batch-import-history-v1",JSON.stringify(history.slice(-20)));return true;}catch(error){console.warn("Bilan d’import non sauvegardé localement ; le marqueur IndexedDB doit être conservé.",error);return false;}}
 async function reconcileLastBatchImport(){
