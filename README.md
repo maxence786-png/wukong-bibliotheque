@@ -1,3 +1,7 @@
+## V10.156 — diagnostic ciblé des lots ZIP
+
+Ajout d’un export JSON structurel par lot, accessible depuis le centre de maintenance pour les files actives sans bilan historique. Le rapport détaille les tâches, les identifiants de sources, les associations vidéo/PDF/descriptifs, les empreintes disponibles, les répétitions et les écarts entre compteurs annoncés et observés. Il n’embarque aucun octet ni contenu de média, n’expose aucune clé API et ne modifie ni ne supprime aucune donnée. Les chevauchements sont signalés sans déduplication automatique.
+
 ## V10.155 — récupération prudente des bilans de files actives
 - Le centre de maintenance détecte les files actives dont le bilan historique est absent.
 - Reconstruction uniquement si chaque tâche possède ses identifiants sources, si les compteurs d’origine concordent et si les sources distinctes correspondent exactement au nombre extrait.
