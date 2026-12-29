@@ -1,3 +1,7 @@
+## V10.158 — diagnostic des erreurs Gemini
+
+L’export structurel par lot inclut désormais les messages d’erreur Gemini, d’import et de lecture PDF, tronqués et expurgés des formats courants de clés API et jetons Bearer. Il calcule aussi le nombre d’erreurs Gemini et le nombre d’erreurs compatibles avec un quota/rate limit (HTTP 429, RESOURCE_EXHAUSTED, etc.). Aucune clé API ni aucun contenu média n’est ajouté au rapport. Cela permet de distinguer les problèmes de quota des incohérences de tâches sans déclencher d’analyse.
+
 ## V10.157 — classification ZIP exclusive des sources
 
 La préparation classe désormais chaque source une seule fois. L’extension de fichier est prioritaire sur le type MIME lorsqu’ils se contredisent, puis le type MIME sert de solution de repli. Cela empêche qu’un fichier mal étiqueté soit compté simultanément comme vidéo et PDF et génère deux tâches pour une seule source. Aucun traitement automatique ne supprime ou ne fusionne les fichiers ; les sources sont conservées et préparées selon leur catégorie retenue. Des tests couvrent les conflits d’extension et de type MIME.
