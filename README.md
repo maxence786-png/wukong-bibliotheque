@@ -576,3 +576,10 @@ Le bouton global d’analyse Gemini traite désormais aussi les PDF isolés, en 
 - L’instructeur peut reconstruire un bilan à partir des marqueurs IndexedDB, avec les statuts, noms, références de fiches et associations sources encore disponibles.
 - La reconstruction est explicite, ne relance pas l’import et ne supprime aucun média ni marqueur.
 - Les sources dont les métadonnées détaillées ne sont plus disponibles sont signalées comme reconstruites à partir des informations locales restantes.
+
+
+## V10.139 — contrôle de cohérence des compteurs d’import
+- Le bilan compare le nombre de sources extraites au nombre de lignes du manifeste.
+- Il compare le nombre d’éléments de file annoncé au nombre d’identifiants de tâches uniques retrouvés dans les résultats, les travaux conservés et les associations du manifeste.
+- Il signale les résultats dupliqués, les statuts inconnus et les tâches du manifeste sans résultat ni travail local.
+- Les écarts sont visibles dans un panneau dédié et ne déclenchent aucune suppression ni correction automatique.
