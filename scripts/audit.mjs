@@ -1566,7 +1566,7 @@ check("V10.146 — réconciliation stricte sans compensation des compteurs", () 
  assert.match(app,/key:"links"/,"Les liens entre sources et tâches doivent faire partie du contrôle de cohérence");
  assert.match(app,/key:"report"/,"Un échec de sauvegarde du rapport doit empêcher le statut cohérent");
  assert.match(app,/version:"10\.147"/,"L’export de réconciliation doit annoncer la version courante");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-147"'),"Cache PWA V10.147 renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-148"'),"Cache PWA V10.148 renouvelé");
 });
 
 check("V10.147 — scénarios comportementaux réels de réconciliation ZIP", () => {
