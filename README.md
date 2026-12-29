@@ -1,3 +1,11 @@
+## V10.144 — isoler les préparations ZIP interrompues
+
+- Les tâches créées pendant la préparation d’un ZIP portent `activationState: staging` jusqu’à la validation atomique du nouveau lot.
+- Si l’application se ferme avant cette validation, les éléments temporaires sont conservés dans le diagnostic mais exclus de la file active.
+- L’ancienne file reste ainsi la seule file importable ; les fichiers d’une préparation incomplète ne peuvent pas être mélangés avec elle.
+- Une préparation non activée est signalée séparément et n’est pas proposée comme un import prêt à reprendre. Il faut recontrôler puis réimporter l’archive complète.
+- Après validation, les tâches passent ensemble à `activationState: active`.
+
 ## V10.143 — sécuriser l’activation des lots ZIP
 
 - La sauvegarde du bilan initial est désormais obligatoire avant le remplacement de la file de travail, pour les ZIP vidéo et les ZIP composés uniquement de PDF.
