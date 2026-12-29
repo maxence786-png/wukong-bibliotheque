@@ -1605,6 +1605,15 @@ function describeImportStorageError(error){
  if(name==="QuotaExceededError"||/quota|disk.?full|storage.?full|espace.*insuffisant/i.test(message))return "Espace de stockage du navigateur insuffisant. La préparation a été interrompue sans remplacer l’ancienne file. Libère de l’espace sur le téléphone, ferme les autres onglets Wukong, puis relance avec un lot plus petit.";
  return message||"erreur inconnue";
 }
+function classifyBatchImportFile(file){
+ const name=String(file?.name||"").toLowerCase(),type=String(file?.type||"").toLowerCase();
+ if(/\.(mp4|mov|m4v|webm|avi|mkv|3gp)$/i.test(name))return "video";
+ if(/\.pdf$/i.test(name))return "pdf";
+ if(/\.(txt|md|json|csv|srt|vtt)$/i.test(name))return "text";
+ if(type.startsWith("video/"))return "video";
+ if(type==="application/pdf")return "pdf";
+ return "other";
+}
 async function prepareBatch(){
  const selected=[...($("#batchFiles").files||[]),...($("#batchFolder").files||[]),...($("#batchZipFiles").files||[])],globalCategory=$("#batchGlobalCategory")?.value||"";const reportHost=$("#batchImportReport");if(reportHost)reportHost.hidden=true;
  const hasZip=selected.some(file=>/\.zip$/i.test(file.name||"")||/application\/(?:zip|x-zip-compressed)/i.test(file.type||""));
@@ -1614,11 +1623,11 @@ async function prepareBatch(){
  catch(error){console.error("Lecture ZIP impossible",error);$("#batchProgress").textContent="Préparation interrompue : "+(error.message||"erreur inconnue")+". La file existante est conservée.";toast("ZIP non préparé : "+(error.message||"erreur de lecture"));return;}
  try{
   // Ne jamais fusionner deux sources sur leur seul chemin, nom, taille ou horodatage : deux ZIP distincts peuvent contenir des fichiers différents avec les mêmes métadonnées.
-  const unique=sourceSet.files,sourceIds=new Map(unique.map((file,index)=>[file,"source-"+(index+1)]));
-  const videos=unique.filter(file=>String(file.type||"").startsWith("video/")||/\.(mp4|mov|m4v|webm|avi|mkv|3gp)$/i.test(file.name));
-  const pdfs=unique.filter(file=>file.type==="application/pdf"||/\.pdf$/i.test(file.name));
-  const texts=unique.filter(file=>/\.(txt|md|json|csv|srt|vtt)$/i.test(file.name));
-  if(!videos.length&&!pdfs.length){toast("Aucune vidéo ni aucun PDF trouvé dans la sélection");return;}
+  const unique=sourceSet.files,sourceIds=new Map(unique.map((file,index)=>[file,"source-"+(index+1)])),fileKinds=new Map(unique.map(file=>[file,classifyBatchImportFile(file)]));
+   const videos=unique.filter(file=>fileKinds.get(file)==="video");
+   const pdfs=unique.filter(file=>fileKinds.get(file)==="pdf");
+   const texts=unique.filter(file=>fileKinds.get(file)==="text");
+   if(!videos.length&&!pdfs.length){toast("Aucune vidéo ni aucun PDF trouvé dans la sélection");return;}
   const previous=await allJobs();previousReport=loadLastBatchImportReport();previousHistory=loadBatchImportHistory();
   if(previous.length&&!confirm("Une ancienne file d’import contient "+previous.length+" élément(s). La remplacer ? Elle restera intacte si la préparation est annulée ou échoue."))return;
   const total=unique.reduce((n,f)=>n+Number(f.size||0),0);

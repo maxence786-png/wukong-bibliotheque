@@ -1,3 +1,7 @@
+## V10.157 — classification ZIP exclusive des sources
+
+La préparation classe désormais chaque source une seule fois. L’extension de fichier est prioritaire sur le type MIME lorsqu’ils se contredisent, puis le type MIME sert de solution de repli. Cela empêche qu’un fichier mal étiqueté soit compté simultanément comme vidéo et PDF et génère deux tâches pour une seule source. Aucun traitement automatique ne supprime ou ne fusionne les fichiers ; les sources sont conservées et préparées selon leur catégorie retenue. Des tests couvrent les conflits d’extension et de type MIME.
+
 ## V10.156 — diagnostic ciblé des lots ZIP
 
 Ajout d’un export JSON structurel par lot, accessible depuis le centre de maintenance pour les files actives sans bilan historique. Le rapport détaille les tâches, les identifiants de sources, les associations vidéo/PDF/descriptifs, les empreintes disponibles, les répétitions et les écarts entre compteurs annoncés et observés. Il n’embarque aucun octet ni contenu de média, n’expose aucune clé API et ne modifie ni ne supprime aucune donnée. Les chevauchements sont signalés sans déduplication automatique.
