@@ -1618,7 +1618,7 @@ async function prepareBatch(){
  const selected=[...($("#batchFiles").files||[]),...($("#batchFolder").files||[]),...($("#batchZipFiles").files||[])],globalCategory=$("#batchGlobalCategory")?.value||"";const reportHost=$("#batchImportReport");if(reportHost)reportHost.hidden=true;
  const hasZip=selected.some(file=>/\.zip$/i.test(file.name||"")||/application\/(?:zip|x-zip-compressed)/i.test(file.type||""));
  if(hasZip&&!globalCategory){toast("Choisis une catégorie globale avant de préparer les ZIP.");return;}
- let sourceSet=null,previousReport=null,previousHistory=[];
+ let sourceSet=null,previousReport=null,previousHistory=[],previousHistoryRaw=null;
  try{sourceSet=await expandZipArchives(selected,globalCategory);}
  catch(error){console.error("Lecture ZIP impossible",error);$("#batchProgress").textContent="Préparation interrompue : "+(error.message||"erreur inconnue")+". La file existante est conservée.";toast("ZIP non préparé : "+(error.message||"erreur de lecture"));return;}
  try{
@@ -1628,7 +1628,7 @@ async function prepareBatch(){
    const pdfs=unique.filter(file=>fileKinds.get(file)==="pdf");
    const texts=unique.filter(file=>fileKinds.get(file)==="text");
    if(!videos.length&&!pdfs.length){toast("Aucune vidéo ni aucun PDF trouvé dans la sélection");return;}
-  const previous=await allJobs();previousReport=loadLastBatchImportReport();previousHistory=loadBatchImportHistory();
+  const previous=await allJobs();previousReport=loadLastBatchImportReport();previousHistoryRaw=localStorage.getItem("wukong-batch-import-history-v1");previousHistory=loadBatchImportHistory();
   if(previous.length&&!confirm("Une ancienne file d’import contient "+previous.length+" élément(s). La remplacer ? Elle restera intacte si la préparation est annulée ou échoue."))return;
   const total=unique.reduce((n,f)=>n+Number(f.size||0),0);
   let estimate=null,free=null,quotaKnown=false;
@@ -1700,7 +1700,7 @@ async function prepareBatch(){
    $("#batchProgress").textContent=videos.length+" vidéo(s) préparée(s) · "+pdfRead+" PDF lu(s) · "+pdfErrors+" erreur(s) PDF · "+pairs+" paire(s) · "+ambiguous+" association(s) ambiguë(s) · "+unmatched+" vidéo(s) sans document · "+orphanPdfs.length+" PDF sans vidéo correspondante"+(orphanPdfs.length?" : "+orphanPdfs.map(f=>f.name).join(", "):"")+". Nouveau lot enregistré ; ancienne file remplacée.";
   }catch(error){
    console.error(error);
-   if(!oldQueueReplaced){for(const id of createdIds){try{const staged=(await allJobs()).find(item=>String(item.id)===String(id));if(staged){staged.state="interrupted";staged.activationState="staging";staged.preparationOnly=true;staged.lastError="Préparation interrompue : sources et morceaux conservés hors de la file active. "+describeImportStorageError(error);staged.interruptedAt=Date.now();await saveJob(staged);}}catch(preserveError){console.warn("Marqueur de récupération non actualisé ; les morceaux et travaux existants ne sont pas supprimés.",preserveError);}}try{if(previousReport)localStorage.setItem("wukong-last-batch-import-report",JSON.stringify(previousReport));else localStorage.removeItem("wukong-last-batch-import-report");localStorage.setItem("wukong-batch-import-history-v1",JSON.stringify(previousHistory));}catch(rollbackError){console.warn("Restauration du bilan antérieur impossible ; les marqueurs IndexedDB restent conservés pour diagnostic.",rollbackError);}}
+   if(!oldQueueReplaced){for(const id of createdIds){try{const staged=(await allJobs()).find(item=>String(item.id)===String(id));if(staged){staged.state="interrupted";staged.activationState="staging";staged.preparationOnly=true;staged.lastError="Préparation interrompue : sources et morceaux conservés hors de la file active. "+describeImportStorageError(error);staged.interruptedAt=Date.now();await saveJob(staged);}}catch(preserveError){console.warn("Marqueur de récupération non actualisé ; les morceaux et travaux existants ne sont pas supprimés.",preserveError);}}try{if(previousReport)localStorage.setItem("wukong-last-batch-import-report",JSON.stringify(previousReport));else localStorage.removeItem("wukong-last-batch-import-report");if(previousHistoryRaw===null)localStorage.removeItem("wukong-batch-import-history-v1");else localStorage.setItem("wukong-batch-import-history-v1",previousHistoryRaw);}catch(rollbackError){console.warn("Restauration du bilan antérieur impossible ; les marqueurs IndexedDB restent conservés pour diagnostic.",rollbackError);}}
    batchQueue=[];await restoreBatchQueue();
    const reason=describeImportStorageError(error);
    $("#batchProgress").textContent="Préparation interrompue : "+reason+(oldQueueReplaced?". Le nouveau lot reste enregistré dans la file.":". L’ancienne file a été conservée ; relance après correction.");
@@ -2653,7 +2653,7 @@ async function reconcileLastBatchImport(){
  manifestSearch?.addEventListener("input",applyManifestFilter);manifestStatus?.addEventListener("change",applyManifestFilter);
  host.dataset.reconciliation=JSON.stringify(summary);toast("Réconciliation terminée : "+summary.pending+" en attente, "+summary.unreported+" sans résultat.");
 }
-function exportBatchReconciliation(){const host=$("#batchReconciliation"),raw=host?.dataset.reconciliation;if(!raw){toast("Lance d’abord la réconciliation.");return;}const data=JSON.parse(raw);downloadBlob(new Blob([JSON.stringify({application:"Wukong",version:"10.170",reconciliation:data},null,2)],{type:"application/json"}),"wukong-reconciliation-"+new Date().toISOString().slice(0,10)+".json");}
+function exportBatchReconciliation(){const host=$("#batchReconciliation"),raw=host?.dataset.reconciliation;if(!raw){toast("Lance d’abord la réconciliation.");return;}const data=JSON.parse(raw);downloadBlob(new Blob([JSON.stringify({application:"Wukong",version:"10.171",reconciliation:data},null,2)],{type:"application/json"}),"wukong-reconciliation-"+new Date().toISOString().slice(0,10)+".json");}
 function exportBatchSourceManifestCsv(){
  const report=loadLastBatchImportReport(),manifest=Array.isArray(report?.manifest)?report.manifest:null;if(!manifest){toast("Ce lot ne possède pas de manifeste détaillé. Prépare un nouveau lot avec la V10.110 ou ultérieure.");return;}
  const resultsById=new Map((report.results||[]).map(item=>[String(item.id),item]));
