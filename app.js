@@ -2569,7 +2569,37 @@ function validatePreparedBatchManifest(files,queue,sourceIds){
  return manifest;
 }
 function buildBatchSourceManifest(files,queue,sourceIds){return files.map(file=>{const id=sourceIds.get(file),jobs=queue.filter(item=>(item.sourceIds||[]).includes(id)),candidates=queue.filter(item=>(item.pdfCandidates||[]).some(candidate=>candidate.sourceId===id)),name=String(file.name||"Fichier"),type=String(file.type||""),kind=type.startsWith("video/")||/\.(mp4|mov|m4v|webm|avi|mkv|3gp)$/i.test(name)?"video":type==="application/pdf"||/\.pdf$/i.test(name)?"pdf":/\.(txt|md|json|csv|srt|vtt)$/i.test(name)?"descriptif":"autre",associations=jobs.map(job=>({queueItemId:job.id,role:job.video&&job.sourceIds?.includes(id)&&job.video.name===name?"video":job.pdf&&job.sourceIds?.includes(id)?"pdf":job.descriptor&&job.sourceIds?.includes(id)?"descriptif":"shared-source"})),candidateQueueItemIds=candidates.map(job=>job.id);return{id,name,type,size:Number(file.size||0),kind,queueItemId:jobs[0]?.id||null,queueItemIds:jobs.map(job=>job.id),associations,candidateQueueItemIds,status:jobs.length?"associated":candidates.length?"candidate":"unassigned",result:null};});}
-function persistBatchImportReport(report){const lastKey="wukong-last-batch-import-report",historyKey="wukong-batch-import-history-v1";let previousLast=null,previousHistory=null,snapshotReady=false;try{previousLast=localStorage.getItem(lastKey);previousHistory=localStorage.getItem(historyKey);snapshotReady=true;const history=loadBatchImportHistory(),index=history.findIndex(item=>item.batchId===report.batchId);if(index>=0)history[index]={...history[index],...report};else history.push(report);history.sort((a,b)=>(a.createdAt||a.updatedAt||0)-(b.createdAt||b.updatedAt||0));localStorage.setItem(historyKey,JSON.stringify(history.slice(-20)));localStorage.setItem(lastKey,JSON.stringify(report));return true;}catch(error){if(snapshotReady){try{if(previousHistory===null)localStorage.removeItem(historyKey);else localStorage.setItem(historyKey,previousHistory);if(previousLast===null)localStorage.removeItem(lastKey);else localStorage.setItem(lastKey,previousLast);}catch(rollbackError){console.warn("Restauration du bilan précédent impossible ; vérifie le diagnostic local.",rollbackError);}}console.warn("Bilan d’import non sauvegardé localement ; les anciennes données de bilan sont restaurées autant que possible.",error);return false;}}
+function mergeBatchReportEntries(previous=[],incoming=[]){
+ const merged=[],indexes=new Map();
+ for(const entry of [...(Array.isArray(previous)?previous:[]),...(Array.isArray(incoming)?incoming:[])]){
+  if(!entry||typeof entry!=="object"){merged.push(entry);continue;}
+  const id=entry.id===null||entry.id===undefined?"":String(entry.id);
+  if(!id){merged.push(entry);continue;}
+  if(indexes.has(id)){const index=indexes.get(id);merged[index]={...merged[index],...entry};}
+  else{indexes.set(id,merged.length);merged.push(entry);}
+ }
+ return merged;
+}
+function persistBatchImportReport(report){
+ const lastKey="wukong-last-batch-import-report",historyKey="wukong-batch-import-history-v1";let previousLast=null,previousHistory=null,snapshotReady=false;
+ try{
+  previousLast=localStorage.getItem(lastKey);previousHistory=localStorage.getItem(historyKey);snapshotReady=true;
+  const history=loadBatchImportHistory(),index=history.findIndex(item=>String(item.batchId)===String(report.batchId));
+  let savedReport=report;
+  if(index>=0){
+   const previous=history[index];
+   savedReport={...previous,...report,results:mergeBatchReportEntries(previous.results,report.results),manifest:mergeBatchReportEntries(previous.manifest,report.manifest)};
+   history[index]=savedReport;
+  }else history.push(savedReport);
+  history.sort((a,b)=>(a.createdAt||a.updatedAt||0)-(b.createdAt||b.updatedAt||0));
+  localStorage.setItem(historyKey,JSON.stringify(history.slice(-20)));
+  localStorage.setItem(lastKey,JSON.stringify(savedReport));
+  return true;
+ }catch(error){
+  if(snapshotReady){try{if(previousHistory===null)localStorage.removeItem(historyKey);else localStorage.setItem(historyKey,previousHistory);if(previousLast===null)localStorage.removeItem(lastKey);else localStorage.setItem(lastKey,previousLast);}catch(rollbackError){console.warn("Restauration du bilan précédent impossible ; vérifie le diagnostic local.",rollbackError);}}
+  console.warn("Bilan d’import non sauvegardé localement ; les anciennes données de bilan sont restaurées autant que possible.",error);return false;
+ }
+}
 function calculateBatchIntegrity({report,batchJobs=[],results=[],reportPersistenceOk=false}){
  const manifest=Array.isArray(report?.manifest)?report.manifest:[];
  const manifestSourceIds=manifest.map(file=>file?.id),validManifestSourceIds=manifestSourceIds.filter(id=>id!==null&&id!==undefined&&String(id).trim()!=="").map(String),uniqueManifestSourceIds=new Set(validManifestSourceIds);
