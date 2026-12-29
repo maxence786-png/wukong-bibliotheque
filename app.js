@@ -1901,7 +1901,7 @@ function buildBatchDiagnosticExport({batchId,jobs=[],report=null,generatedAt=new
  };
 }
 
-function buildBatchStorageIntegrityDiagnostic({batchId,jobs=[],checks=[],generatedAt=new Date().toISOString()}={}){
+function buildBatchStorageIntegrityDiagnostic({batchId,jobs=[],checks=[],unreferencedChunkGroups=[],unverifiableMetadata=[],generatedAt=new Date().toISOString()}={}){
  const checkMap=new Map(checks.map(item=>[String(item.key),item]));
  const media=[],tasks=[],mediaKeys=new Set();
  const add=(job,meta,role,index=null)=>{
@@ -1909,25 +1909,21 @@ function buildBatchStorageIntegrityDiagnostic({batchId,jobs=[],checks=[],generat
   const jobId=String(meta.jobId||job.id||""),storageRole=String(meta.role||role||"");
   const key=jobId+"|"+storageRole,check=checkMap.get(key)||null;
   if(mediaKeys.has(key))return;mediaKeys.add(key);
-  media.push({taskId:String(job.id||""),role,index,name:meta.name??null,size:Number(meta.size||0),storageJobId:jobId,storageRole,expectedChunks:check?.expectedChunks??null,actualChunks:check?.actualChunks??null,expectedBytes:check?.expectedBytes??Number(meta.size||0),actualBytes:check?.actualBytes??null,integrity:check?.status||"non-verifie",error:check?.error||null});
+  media.push({taskId:String(job.id||""),role,index,name:meta.name??null,size:Number(meta.size||0),storageJobId:jobId,storageRole,expectedChunks:check?.expectedChunks??null,actualChunks:check?.actualChunks??null,expectedBytes:check?.expectedBytes??Number(meta.size||0),actualBytes:check?.actualBytes??null,integrity:check?.status||"non-verifie",metadataConflict:!!check?.metadataConflict,owners:check?.owners||[],error:check?.error||null});
  };
  for(const job of jobs){
   for(const role of ["video","pdf","descriptor"])if(job[role])add(job,job[role],role);
   for(const [index,meta] of (Array.isArray(job.pdfs)?job.pdfs:[]).entries())add(job,meta,"pdfs",index);
   for(const [index,item] of (Array.isArray(job.pdfCandidates)?job.pdfCandidates:[]).entries())add(job,item?.meta||item,"pdfCandidates",index);
-  const pdf=job.pdf||(Array.isArray(job.pdfs)?job.pdfs[0]:null);
-  const video=job.video||null;
+  const pdf=job.pdf||(Array.isArray(job.pdfs)?job.pdfs[0]:null),video=job.video||null;
   tasks.push({id:String(job.id||""),kind:job.kind||null,sourceIds:Array.isArray(job.sourceIds)?job.sourceIds.map(String):[],videoName:video?.name||null,pdfName:pdf?.name||null,videoPdfSameBaseName:!!(video&&pdf&&batchStem(video.name)===batchStem(pdf.name)),orphanPdf:job.kind==="orphan-pdf",imported:!!job.imported,geminiStatus:job.geminiAnalysisStatus||null});
  }
- const taskIds=tasks.map(item=>item.id);
- const exactPairs=tasks.filter(item=>item.videoName&&item.pdfName&&item.videoPdfSameBaseName).length;
- const paired=tasks.filter(item=>item.videoName&&item.pdfName).length;
- const failed=media.filter(item=>item.integrity==="erreur").length;
- const missing=media.filter(item=>item.integrity!=="ok"&&item.integrity!=="erreur").length;
- return {application:"Wukong",diagnosticType:"batch-storage-integrity-no-media",schemaVersion:1,generatedAt,batchId:String(batchId),
+ const taskIds=tasks.map(item=>item.id),exactPairs=tasks.filter(item=>item.videoName&&item.pdfName&&item.videoPdfSameBaseName).length,paired=tasks.filter(item=>item.videoName&&item.pdfName).length;
+ const failed=media.filter(item=>item.integrity==="erreur").length,missing=media.filter(item=>item.integrity!=="ok"&&item.integrity!=="erreur").length;
+ return {application:"Wukong",diagnosticType:"batch-storage-integrity-no-media",schemaVersion:2,generatedAt,batchId:String(batchId),
   privacy:{containsMediaBytes:false,containsMediaContent:false,containsApiKeys:false,readOnly:true},
-  counts:{tasks:tasks.length,uniqueTaskIds:new Set(taskIds).size,duplicateTaskIds:taskIds.length-new Set(taskIds).size,media:media.length,verifiedMedia:media.filter(item=>item.integrity==="ok").length,failedMedia:failed,unverifiedMedia:missing,videoTasks:tasks.filter(item=>item.videoName).length,orphanPdfTasks:tasks.filter(item=>item.orphanPdf).length,videoPdfPairs:paired,exactBaseNamePairs:exactPairs,mismatchedBaseNamePairs:paired-exactPairs,tasksWithoutSourceIds:tasks.filter(item=>!item.sourceIds.length).length,allMediaVerified:media.length>0&&failed===0&&missing===0},
-  tasks,media,checks
+  counts:{tasks:tasks.length,uniqueTaskIds:new Set(taskIds).size,duplicateTaskIds:taskIds.length-new Set(taskIds).size,media:media.length,verifiedMedia:media.filter(item=>item.integrity==="ok").length,failedMedia:failed,unverifiedMedia:missing,metadataConflictMedia:media.filter(item=>item.metadataConflict).length,unverifiableMetadata:unverifiableMetadata.length,unreferencedChunkGroups:unreferencedChunkGroups.length,unreferencedChunkRecords:unreferencedChunkGroups.reduce((sum,item)=>sum+item.chunkCount,0),videoTasks:tasks.filter(item=>item.videoName).length,orphanPdfTasks:tasks.filter(item=>item.orphanPdf).length,videoPdfPairs:paired,exactBaseNamePairs:exactPairs,mismatchedBaseNamePairs:paired-exactPairs,tasksWithoutSourceIds:tasks.filter(item=>!item.sourceIds.length).length,allMediaVerified:media.length>0&&failed===0&&missing===0&&unverifiableMetadata.length===0},
+  tasks,media,unverifiableMetadata,unreferencedChunkGroups,checks
  };
 }
 async function exportBatchStorageIntegrityDiagnostic(batchId){
