@@ -1553,7 +1553,7 @@ check("V10.145 — pause du lot si le bilan ne peut pas être sauvegardé", () =
  assert.match(app,/if\(!reportSaved\)\{storageBlocked=true/, "Un échec de sauvegarde du bilan suspend immédiatement le lot");
  assert.match(app,/for\(let i=0;i<chosen\.length&&!storageBlocked;i\+\+\)/, "Aucun élément suivant n’est traité après la suspension");
  assert.match(app,/Bilan non sauvegardé : le marqueur importé reste dans IndexedDB/, "Le marqueur reste conservé pour la reprise");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-147"'), "Cache PWA renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-148"'), "Cache PWA V10.148 renouvelé");
 });
 
 check("V10.146 — réconciliation stricte sans compensation des compteurs", () => {
@@ -1565,7 +1565,7 @@ check("V10.146 — réconciliation stricte sans compensation des compteurs", () 
  assert.match(app,/reportPersistenceOk:persistBatchImportReport\(report\)/,"La sauvegarde du bilan réconcilié doit être vérifiée");
  assert.match(app,/key:"links"/,"Les liens entre sources et tâches doivent faire partie du contrôle de cohérence");
  assert.match(app,/key:"report"/,"Un échec de sauvegarde du rapport doit empêcher le statut cohérent");
- assert.match(app,/version:"10\.147"/,"L’export de réconciliation doit annoncer la version courante");
+ assert.match(app,/version:"10\.148"/,"L’export de réconciliation doit annoncer la version courante");
  assert.ok(sw.includes('const CACHE="wukong-shell-v10-148"'),"Cache PWA V10.148 renouvelé");
 });
 
