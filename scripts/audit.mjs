@@ -1814,3 +1814,22 @@ check("V10.156 — les sources reconstruites non identifiées bloquent Gemini",(
  assert.equal(has({manifest:[{name:"fiche.pdf",status:"associated",kind:"pdf"}]}),false,"Un manifeste identifié ne doit pas être bloqué par ce garde-fou");
  assert.match(app,/else if\(hasUnverifiedBatchSourceIdentity\(batchReport\)\)/,"Le précontrôle doit appliquer le garde-fou avant toute sauvegarde/réanalyse");
 });
+
+
+check("V10.159 — le manifeste doit contenir des identifiants source non vides et uniques",()=>{
+ const start=app.indexOf("function calculateBatchIntegrity("),end=app.indexOf("\nasync function reconcileLastBatchImport",start);
+ assert.ok(start>=0&&end>start,"Le contrôle d’intégrité du lot manque");
+ const context={};vm.runInNewContext(app.slice(start,end)+";globalThis.calculateBatchIntegrity=calculateBatchIntegrity;",context);
+ const calculate=context.calculateBatchIntegrity;
+ const base={input:{extracted:2,queueItems:1},manifest:[{id:"source-a",queueItemIds:["task-1"]},{id:"source-b",queueItemIds:[]} ]};
+ const good=calculate({report:base,batchJobs:[{id:"task-1"}],results:[],reportPersistenceOk:true});
+ assert.equal(good.integrityChecks.find(item=>item.key==="sources").ok,true);
+ const duplicate=calculate({report:{...base,manifest:[{id:"source-a",queueItemIds:["task-1"]},{id:"source-a",queueItemIds:[]}]},batchJobs:[{id:"task-1"}],results:[],reportPersistenceOk:true});
+ assert.equal(duplicate.duplicateManifestSourceIds,1);
+ assert.equal(duplicate.integrityChecks.find(item=>item.key==="sources").ok,false,"Un identifiant source dupliqué doit bloquer");
+ const missing=calculate({report:{...base,manifest:[{id:"source-a",queueItemIds:["task-1"]},{queueItemIds:[]}]},batchJobs:[{id:"task-1"}],results:[],reportPersistenceOk:true});
+ assert.equal(missing.invalidManifestSourceIds,1);
+ assert.equal(missing.integrityChecks.find(item=>item.key==="sources").ok,false,"Un identifiant source absent doit bloquer");
+ assert.equal(duplicate.integrityStatus,"à vérifier");assert.equal(missing.integrityStatus,"à vérifier");
+ assert.match(html,/version 10\\.159/);assert.match(sw,/wukong-shell-v10-159/);
+});

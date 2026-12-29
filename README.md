@@ -1,3 +1,7 @@
+## V10.159 — intégrité des identifiants source
+
+Le contrôle de cohérence des lots vérifie désormais que chaque ligne du manifeste possède un identifiant source non vide et unique. Un manifeste qui répète un identifiant ou qui comporte une source sans identifiant est refusé avant la réanalyse Gemini, même si les nombres de lignes et de tâches semblent correspondre. Cette vérification protège notamment contre les reconstructions de bilan dont les compteurs seraient exacts mais la provenance ambiguë.
+
 ## V10.158 — diagnostic des erreurs Gemini
 
 L’export structurel par lot inclut désormais les messages d’erreur Gemini, d’import et de lecture PDF, tronqués et expurgés des formats courants de clés API et jetons Bearer. Il calcule aussi le nombre d’erreurs Gemini et le nombre d’erreurs compatibles avec un quota/rate limit (HTTP 429, RESOURCE_EXHAUSTED, etc.). Aucune clé API ni aucun contenu média n’est ajouté au rapport. Cela permet de distinguer les problèmes de quota des incohérences de tâches sans déclencher d’analyse.
