@@ -1460,3 +1460,13 @@ check("V10.137 — accès direct aux tâches depuis le manifeste", () => {
  assert.match(css,/manifest-task-focus/, "Mise en évidence visuelle de la tâche ouverte");
  assert.ok(sw.includes('const CACHE="wukong-shell-v10-137"'), "Cache PWA renouvelé");
 });
+
+
+check("V10.138 — récupération des bilans d’import manquants", () => {
+ assert.match(app,/findImportedJobsMissingReports/,"Repérage des marqueurs intégrés sans résultat");
+ assert.match(app,/rebuildImportedBatchReport/,"Reconstruction du bilan depuis les marqueurs locaux");
+ assert.match(app,/data-rebuild-import-report/,"Action explicite de récupération depuis le diagnostic");
+ assert.match(app,/Aucun média n’a été supprimé ni réimporté/,"Confirmation de conservation des médias et absence de réimport");
+ assert.match(css,/import-recovery-panel/,"Panneau de récupération adapté au mobile");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-138"'),"Cache PWA renouvelé");
+});
