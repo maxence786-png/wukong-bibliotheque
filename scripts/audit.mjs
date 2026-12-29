@@ -1036,7 +1036,7 @@ check("V10.108 — réconciliation des lots et historique local non destructif",
  assert.match(app,/exportBatchReconciliation\(/,"Export JSON de la réconciliation");
  assert.match(html,/id="reconcileBatchBtn"/,"Action accessible dans l’interface");
  assert.match(html,/id="batchReconciliation"/,"Zone de résultat présente");
- assert.match(app,/persistBatchImportReport\(\{batchId,input:\{extracted:unique\.length,videos:videos\.length,pdfs:pdfs\.length,texts:texts\.length,queueItems:batchQueue\.length,videoQueueItems:batchQueue\.filter\(item=>item\.kind!==\"orphan-pdf\"\)\.length,orphanPdfItems:batchQueue\.filter\(item=>item\.kind===\"orphan-pdf\"\)\.length\},manifest:buildBatchSourceManifest\(unique,batchQueue,sourceIds\),results:\[\],createdAt:Date\.now\(\)\}\)/,"Bilan initial créé dès la préparation du lot avec les compteurs détaillés");
+ assert.match(app,/persistBatchImportReport\(\{batchId,input:\{extracted:unique\.length,videos:videos\.length,pdfs:pdfs\.length,texts:texts\.length,queueItems:batchQueue\.length,videoQueueItems:batchQueue\.filter\(item=>item\.kind!==\"orphan-pdf\"\)\.length,orphanPdfItems:batchQueue\.filter\(item=>item\.kind===\"orphan-pdf\"\)\.length\},manifest:preparedManifest,results:\[\],createdAt:Date\.now\(\)\}\)/,"Bilan initial créé dès la préparation du lot avec les compteurs détaillés");
  assert.match(css,/\.batch-reconciliation/,"Résultat lisible sur mobile");
  assert.ok(sw.includes('const CACHE="wukong-shell-v10-'),"Cache PWA renouvelé");
 });
@@ -1061,7 +1061,7 @@ check("V10.110 — manifeste individuel des fichiers sources de chaque lot", () 
  assert.match(app,/reconciledAssociations=associations/,"La réconciliation doit détailler le résultat de chaque fiche associée");
  assert.match(app,/sourceIds=new Map\(unique\.map/,"Les sources doivent avoir un identifiant dans le lot");
  assert.match(app,/sourceIds:\[videoSource,pdfSource,descriptorSource/,"Les sources associées doivent être reliées au travail");
- assert.match(app,/manifest:buildBatchSourceManifest\(unique,batchQueue,sourceIds\)/,"Le manifeste doit être conservé dans le bilan du lot");
+ assert.match(app,/manifest:preparedManifest/,"Le manifeste doit être conservé dans le bilan du lot");
  assert.match(app,/source\.result=status/,"Le manifeste doit être actualisé après chaque résultat");
  assert.match(app,/manifestUnassigned/,"Les fichiers extraits sans association doivent être comptés");
  assert.match(app,/sources tracées/,"Le nombre de sources doit être visible dans la réconciliation");
