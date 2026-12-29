@@ -1908,6 +1908,7 @@ function buildBatchStorageIntegrityDiagnostic({batchId,jobs=[],checks=[],generat
   if(!meta||typeof meta!=="object")return;
   const jobId=String(meta.jobId||job.id||""),storageRole=String(meta.role||role||"");
   const key=jobId+"|"+storageRole,check=checkMap.get(key)||null;
+  if(mediaKeys.has(key))return;mediaKeys.add(key);
   media.push({taskId:String(job.id||""),role,index,name:meta.name??null,size:Number(meta.size||0),storageJobId:jobId,storageRole,expectedChunks:check?.expectedChunks??null,actualChunks:check?.actualChunks??null,expectedBytes:check?.expectedBytes??Number(meta.size||0),actualBytes:check?.actualBytes??null,integrity:check?.status||"non-verifie",error:check?.error||null});
  };
  for(const job of jobs){
