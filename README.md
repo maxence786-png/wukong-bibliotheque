@@ -1,3 +1,12 @@
+## V10.153 — récupération vérifiée et relance des lots ZIP
+- Le diagnostic recherche désormais le bilan d’un lot dans l’historique complet, pas seulement dans le dernier bilan affiché.
+- Les lots interrompus dont le manifeste et les associations sont complets disposent d’une action « Contrôler et récupérer ce lot ».
+- Avant activation, chaque source vidéo/PDF/descriptif référencée est relue depuis IndexedDB ; les tailles et les PDF sont validés.
+- Les tâches sont réactivées en une transaction groupée. Une file concurrente d’un autre lot bloque l’opération ; aucun lot n’est mélangé.
+- Une anomalie, une source absente, un bilan manquant ou une écriture impossible laisse le lot en quarantaine sans supprimer les médias.
+- Après récupération, la file est prête pour le contrôle préalable Gemini existant ; l’analyse ne démarre qu’après action explicite.
+- Aucun test réel Android n’est revendiqué. Le lot historique de 377 fichiers reste à valider sur l’appareil.
+
 ## V10.152 — diagnostic groupé des lots ZIP interrompus
 - Le centre de maintenance regroupe les préparations ZIP interrompues par identifiant de lot.
 - Il compare le manifeste disponible, le nombre de sources, les tâches conservées et les associations sources/tâches.

@@ -1700,3 +1700,19 @@ check("V10.152 — diagnostic prudent des lots ZIP interrompus", () => {
   assert.match(html,/version 10\.152/,"Version visible non actualisée");
   assert.match(sw,/wukong-shell-v10-152/,"Cache PWA non renouvelé");
 });
+
+check("V10.153 — récupération groupée des lots ZIP sans activation partielle", () => {
+ const start=app.indexOf("function findBatchImportReport("),end=app.indexOf("\nasync function recoverStagingBatch",start);
+ assert.ok(start>=0&&end>start,"Les helpers de récupération groupée sont absents");
+ const context={};vm.runInNewContext(app.slice(start,end)+";globalThis.findBatchImportReport=findBatchImportReport;globalThis.summarizeStagingBatchRecovery=summarizeStagingBatchRecovery;",context);
+ const summarize=context.summarizeStagingBatchRecovery,find=context.findBatchImportReport;
+ const jobs=[{id:"task-1",batchId:"batch-a",preparationOnly:true,activationState:"staging",sourceIds:["src-1"]}];
+ const report={batchId:"batch-a",input:{extracted:1,queueItems:1},manifest:[{id:"src-1",kind:"video",status:"associated",queueItemIds:["task-1"]}]};
+ const found=find("batch-a",[{batchId:"batch-b"},report]);assert.equal(found.batchId,"batch-a","Le bilan doit être retrouvé dans l’historique même s’il n’est pas le dernier");
+ const good=summarize(jobs,[{batchId:"batch-b"},report])[0];assert.equal(good.structurallyRecoverable,true,"Un manifeste complet et associé doit pouvoir être préparé à la récupération");assert.equal(good.activationAllowed,false,"Le diagnostic seul ne doit jamais activer le lot");
+ const missing=summarize(jobs,[])[0];assert.equal(missing.structurallyRecoverable,false,"Un lot sans bilan ne doit pas être activé");
+ const broken=summarize(jobs,[{...report,input:{extracted:2,queueItems:1}}])[0];assert.equal(broken.structurallyRecoverable,false,"Un manifeste incomplet doit bloquer la reprise");
+ const unassigned=summarize(jobs,[{...report,input:{extracted:2,queueItems:1},manifest:[...report.manifest,{id:"src-text",kind:"descriptif",status:"unassigned"}]}])[0];assert.equal(unassigned.structurallyRecoverable,true,"Un descriptif facultatif non associé doit rester explicitement comptabilisé sans bloquer une reprise autrement complète");
+ assert.match(app,/async function recoverStagingBatch/,"La procédure de contrôle/récupération manque");assert.match(app,/await loadChunkedFile\(meta\)/,"Les médias doivent être relus depuis IndexedDB avant activation");assert.match(app,/await saveJobsAtomically\(activated\)/,"L’activation doit être atomique");assert.match(app,/data-recover-staging-batch/,"Le bouton de récupération groupée manque");
+ assert.match(html,/version 10\.153/,"Version visible non actualisée");assert.match(sw,/wukong-shell-v10-153/,"Cache PWA non renouvelé");
+});

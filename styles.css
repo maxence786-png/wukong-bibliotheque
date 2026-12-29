@@ -618,3 +618,11 @@
 .staging-recovery-panel .diagnostic-blocked{color:#9a5b24;font-size:10px;font-weight:700}
 .batch-preview{max-height:180px;overscroll-behavior-y:contain}
 @media(max-width:600px){.batch-preview{max-height:160px}.batch-actions{position:sticky;bottom:0;z-index:3;background:rgba(255,255,255,.96);padding:7px 0;backdrop-filter:blur(8px)}.staging-recovery-panel{padding:11px}}
+
+
+/* V10.153 — récupération groupée et sûre des lots ZIP */
+.staging-recovery-panel .import-recovery-row{gap:7px;padding:10px 0;border-top:1px solid var(--border,#ddd)}
+.staging-recovery-panel [data-recover-staging-batch]{justify-self:start;min-height:40px}
+.staging-recovery-panel .diagnostic-ready{color:#28734a;font-weight:700}
+.staging-recovery-panel .diagnostic-blocked{color:#9a5b24;font-weight:700}
+@media(max-width:600px){.staging-recovery-panel{gap:10px;padding:11px}.staging-recovery-panel .import-recovery-row{padding:10px 0}.staging-recovery-panel [data-recover-staging-batch]{width:100%;min-height:44px}}
