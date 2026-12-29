@@ -569,3 +569,10 @@ Les PDF isolés peuvent être analysés individuellement avec Gemini avant la cr
 
 ### V10.127 — analyse Gemini en lot des PDF isolés
 Le bouton global d’analyse Gemini traite désormais aussi les PDF isolés, en plus des PDF associés aux vidéos. La progression, la pause et la reprise incluent ces documents. Chaque analyse reste indépendante, le résultat est sauvegardé dans la file et le PDF demeure disponible en cas d’erreur. Les vidéos ne sont jamais envoyées à Gemini.
+
+
+## V10.138 — récupération des bilans d’import manquants
+- Le diagnostic local repère les travaux marqués comme intégrés dont l’identifiant est absent des résultats du bilan correspondant.
+- L’instructeur peut reconstruire un bilan à partir des marqueurs IndexedDB, avec les statuts, noms, références de fiches et associations sources encore disponibles.
+- La reconstruction est explicite, ne relance pas l’import et ne supprime aucun média ni marqueur.
+- Les sources dont les métadonnées détaillées ne sont plus disponibles sont signalées comme reconstruites à partir des informations locales restantes.
