@@ -1,3 +1,11 @@
+## V10.145 — pause immédiate si le bilan d’import ne peut plus être sauvegardé
+
+- Après chaque résultat, l’application vérifie la sauvegarde locale du bilan.
+- Si cette sauvegarde échoue (notamment en cas de quota localStorage atteint), le lot est immédiatement marqué comme suspendu et aucun élément suivant n’est traité.
+- Les marqueurs IndexedDB et les fichiers non traités restent conservés pour permettre une reprise après résolution du problème de stockage.
+- Cette protection complète la conservation des marqueurs déjà mise en place : elle évite de continuer à créer des fiches alors que le bilan ne peut plus suivre.
+- Les audits automatisés vérifient la pause immédiate. Ils ne remplacent pas un essai réel sur Android.
+
 ## V10.144 — isoler les préparations ZIP interrompues
 
 - Les tâches créées pendant la préparation d’un ZIP portent `activationState: staging` jusqu’à la validation atomique du nouveau lot.
