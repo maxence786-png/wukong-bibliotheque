@@ -1846,8 +1846,8 @@ async function recoverStagingBatch(batchId){
  const reports=[loadLastBatchImportReport(),...loadBatchImportHistory()],report=findBatchImportReport(batchId,reports);
  const summary=summarizeStagingBatchRecovery(all,reports).find(item=>item.batchId===String(batchId));
  if(!jobs.length||!report||!summary?.structurallyRecoverable){toast("Récupération bloquée : manifeste, sources ou tâches incomplets. Réimporte l’archive ZIP complète ; les données conservées ne sont pas supprimées.");return;}
- const competing=all.filter(job=>!job.preparationOnly&&!job.imported&&job.state!=="retired"&&job.state!=="deleted"&&String(job.batchId||"")!==String(batchId));
- if(competing.length){toast("Une autre file contient encore "+competing.length+" élément(s). Termine ou conserve cette file avant de récupérer ce lot, afin de ne pas mélanger deux imports.");return;}
+ const competing=all.filter(job=>!job.preparationOnly&&!job.imported&&job.state!=="retired"&&job.state!=="deleted");
+ if(competing.length){toast("Une file active contient encore "+competing.length+" élément(s). Termine ou conserve cette file avant de récupérer ce lot, afin de ne pas mélanger deux imports.");return;}
  const reportTaskIds=new Set(report.manifest.flatMap(source=>[...(source.queueItemIds||[]),...(source.candidateQueueItemIds||[]),source.queueItemId].filter(Boolean).map(String)));
  const jobIds=new Set(jobs.map(job=>String(job.id)));
  if(reportTaskIds.size!==jobs.length||[...reportTaskIds].some(id=>!jobIds.has(id))){toast("Les identifiants du manifeste ne correspondent pas exactement aux tâches sauvegardées. Aucun élément n’a été activé.");return;}
@@ -2152,7 +2152,7 @@ async function restoreBatchQueue(){
  const interrupted=jobs.filter(q=>q.state==="preparing"||q.state==="staged");for(const q of interrupted){const staging=q.activationState==="staging";q.state="interrupted";if(staging)q.preparationOnly=true;q.lastError=staging?"Préparation ZIP interrompue avant activation : éléments conservés hors de la file active ; réimporte le ZIP complet après vérification.":q.video?"Préparation interrompue : fichiers conservés, vérifie les associations avant de poursuivre.":"Extraction interrompue : données temporaires conservées pour contrôle manuel ; aucun fichier n’a été supprimé.";q.interruptedAt=Date.now();try{await saveJob(q);}catch(error){console.warn("Impossible de marquer l’import interrompu ; les données existantes sont conservées.",error);}}
  const completed=jobs.filter(q=>q.imported);for(const q of completed){
   try{
-   const report=loadLastBatchImportReport();
+   const report=findBatchImportReport(q.batchId,[loadLastBatchImportReport(),...loadBatchImportHistory()]);
    if(!report||report.batchId!==q.batchId){console.warn("Bilan du lot absent ou différent ; marqueur importé conservé pour éviter toute perte de résultat.",q.id);continue;}
    if(report&&report.batchId===q.batchId){
     report.results=Array.isArray(report.results)?report.results:[];
