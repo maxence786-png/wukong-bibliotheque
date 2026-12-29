@@ -589,3 +589,15 @@
 .batch-filter-chips{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;padding-bottom:3px;scrollbar-width:thin}
 .batch-filter-chip{flex:0 0 auto;white-space:nowrap}
 @media(max-width:700px){.batch-preview{max-height:190px}.batch-filter-heading small{font-size:10px}.batch-jump-actions button{width:auto!important}.batch-filter-chips{display:flex;flex-wrap:nowrap}.batch-filter-panel{padding:7px 0}}
+
+
+/* V10.149 — contrôle préalable de réanalyse et restauration des fiches */
+.batch-reanalysis-preflight{margin:10px 0;padding:12px;border:1px solid var(--border,#dedede);border-radius:12px;background:var(--surface,#fafafa);font-size:13px}
+.batch-reanalysis-preflight p{margin:5px 0 0;color:var(--muted,#666);line-height:1.45}
+.preflight-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.preflight-checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;list-style:none;padding:0;margin:10px 0}
+.preflight-checks li{display:flex;gap:8px;align-items:flex-start;padding:8px;border-radius:8px;background:var(--card,#fff);border:1px solid var(--border,#ddd)}
+.preflight-checks li>span{font-weight:800}.preflight-checks li.is-ok>span{color:#16834a}.preflight-checks li.is-failed>span{color:#b45309}
+.preflight-checks small{display:block;color:var(--muted,#666);margin-top:2px;line-height:1.35}
+.batch-restore-reanalysis{margin:5px 0;font-size:11px}
+@media(max-width:700px){.preflight-checks{grid-template-columns:1fr}.batch-reanalysis-preflight{font-size:12px}}
