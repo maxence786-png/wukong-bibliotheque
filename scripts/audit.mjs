@@ -202,6 +202,7 @@ check("Délais et reprises des appels Gemini", () => {
   assert.match(app, /async function geminiGenerateWithRetry\(/, "Reprises des erreurs temporaires Gemini absentes");
   assert.match(app, /Gemini HTTP 504/, "Délai dépassé non distingué");
   assert.match(app, /if\(response\.status===429\)throw error/, "Un quota HTTP 429 ne doit pas être retenté inutilement");
+  assert.match(app, /signal\?\.aborted\|\|\/Gemini HTTP 429\//, "Le gestionnaire de reprise doit propager immédiatement les erreurs 429");
   assert.match(app, /quotaLimited=true;batchAnalysisPauseRequested=true/, "La file Gemini doit se mettre en pause automatiquement après un quota");
   assert.match(app, /if\(quotaLimited\)break/, "La file ne doit pas envoyer les PDF suivants après un quota");
   assert.match(app, /async function analyzePdfWithGemini\(file,key,signal\)/, "Analyse PDF avec interruption absente");
