@@ -1536,16 +1536,16 @@ check("V10.145 — pause du lot si le bilan ne peut pas être sauvegardé", () =
 });
 
 check("V10.146 — réconciliation stricte sans compensation des compteurs", () => {
- assert.match(app,/manifestMissing=report\.input\?\.extracted!=null/,"Un manifeste absent doit être détecté lorsque des sources sont annoncées");
+ assert.match(app,/manifestMissing=manifest\.length===0&&\(Number\(extracted\)>0/,"Un manifeste absent doit être détecté lorsque des sources sont annoncées");
  assert.match(app,/actual:manifestTaskIds\.size/,"Le nombre de tâches doit provenir des identifiants du manifeste");
  assert.match(app,/unlinkedResultTasks=\[\.\.\.resultTaskIds\]\.filter/,"Les résultats sans source doivent être détectés");
  assert.match(app,/unlinkedStoredTasks=\[\.\.\.storedTaskIds\]\.filter/,"Les travaux stockés sans source doivent être détectés");
- assert.match(app,/duplicateStoredTaskIds=batchJobs\.length-storedTaskIds\.size/,"Les identifiants de travaux dupliqués doivent être détectés");
- assert.match(app,/reportPersistenceOk=persistBatchImportReport\(report\)/,"La sauvegarde du bilan réconcilié doit être vérifiée");
+ assert.match(app,/duplicateStoredTaskIds=batchJobs\.length-storedTaskIds\.size|duplicateStoredTaskIds=storedIds\.length-storedTaskIds\.size/,"Les identifiants de travaux dupliqués doivent être détectés");
+ assert.match(app,/reportPersistenceOk:persistBatchImportReport\(report\)/,"La sauvegarde du bilan réconcilié doit être vérifiée");
  assert.match(app,/key:"links"/,"Les liens entre sources et tâches doivent faire partie du contrôle de cohérence");
  assert.match(app,/key:"report"/,"Un échec de sauvegarde du rapport doit empêcher le statut cohérent");
  assert.match(app,/version:"10\.147"/,"L’export de réconciliation doit annoncer la version courante");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-147"'),"Cache PWA V10.146 renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-147"'),"Cache PWA V10.147 renouvelé");
 });
 
 check("V10.147 — scénarios comportementaux réels de réconciliation ZIP", () => {
