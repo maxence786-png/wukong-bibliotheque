@@ -1,4 +1,4 @@
-const CACHE="wukong-shell-v10-154";
+const CACHE="wukong-shell-v10-155";
 const ASSETS=["./","./index.html","./styles.css","./app.js","./manifest.webmanifest","./icon.svg"];
 const OPTIONAL_ASSETS=[
  "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",

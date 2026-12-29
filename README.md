@@ -1,3 +1,10 @@
+## V10.155 — récupération prudente des bilans de files actives
+- Le centre de maintenance détecte les files actives dont le bilan historique est absent.
+- Reconstruction uniquement si chaque tâche possède ses identifiants sources, si les compteurs d’origine concordent et si les sources distinctes correspondent exactement au nombre extrait.
+- Les sources reconstruites sont explicitement marquées « à identifier » : aucun nom, type, taille ni rôle de fichier n’est inventé.
+- Tout écart de tâches (ex. 378 conservées pour 377 annoncées) bloque la reconstruction. Aucun média n’est supprimé et Gemini n’est pas relancé.
+- Le bilan est marqué comme reconstruit depuis les marqueurs locaux et exige un nouveau précontrôle.
+
 ## V10.154 — réconciliation obligatoire avant réanalyse
 - Le précontrôle Gemini compare maintenant le manifeste, les résultats et toutes les tâches conservées du lot.
 - Il exige un seul identifiant de lot, un bilan historique disponible et une sauvegarde réussie.
