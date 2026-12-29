@@ -201,6 +201,9 @@ check("Délais et reprises des appels Gemini", () => {
   assert.match(app, /async function fetchWithTimeout\(/, "Délai réseau Gemini absent");
   assert.match(app, /async function geminiGenerateWithRetry\(/, "Reprises des erreurs temporaires Gemini absentes");
   assert.match(app, /Gemini HTTP 504/, "Délai dépassé non distingué");
+  assert.match(app, /if\(response\.status===429\)throw error/, "Un quota HTTP 429 ne doit pas être retenté inutilement");
+  assert.match(app, /quotaLimited=true;batchAnalysisPauseRequested=true/, "La file Gemini doit se mettre en pause automatiquement après un quota");
+  assert.match(app, /if\(quotaLimited\)break/, "La file ne doit pas envoyer les PDF suivants après un quota");
   assert.match(app, /async function analyzePdfWithGemini\(file,key,signal\)/, "Analyse PDF avec interruption absente");
   assert.match(app, /async function geminiDeletePdf\(file,key\)/, "Nettoyage des fichiers PDF temporaires absent");
 });
@@ -1842,7 +1845,7 @@ check("V10.159 — le manifeste doit contenir des identifiants source non vides 
 });
 
 
-check("V10.160 — diagnostic des ambiguïtés et candidats sans exporter les médias",()=>{
+check("V10.161 — diagnostic des ambiguïtés et candidats sans exporter les médias",()=>{
  const start=app.indexOf("function buildBatchDiagnosticExport("),end=app.indexOf("\nasync function exportBatchStructureDiagnostic",start);
  const context={};vm.runInNewContext(app.slice(start,end)+";globalThis.buildBatchDiagnosticExport=buildBatchDiagnosticExport;",context);
  const result=context.buildBatchDiagnosticExport({batchId:"legacy",jobs:[{id:"task",batchId:"legacy",pdfAmbiguous:true,textAmbiguous:true,pdfCandidates:[{name:"a.pdf",size:10,sourceId:"s1"}],textCandidates:[{name:"a.txt",size:5,sourceId:"s2"}]}]});

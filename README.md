@@ -1,6 +1,6 @@
-## V10.160 — diagnostic des associations ambiguës
+## V10.161 — arrêt automatique en cas de quota Gemini
 
-L’export structurel des lots expose désormais, sans contenu de média, les indicateurs d’ambiguïté vidéo/PDF/descriptif, les méthodes et scores de rapprochement, les demandes de confirmation et les métadonnées des candidats conservés. Les compteurs distinguent les ambiguïtés PDF et descriptif. Cela permet d’identifier la cause d’un blocage d’import sans exporter les médias ni modifier les données locales.
+Les réponses HTTP 429 ne sont plus retentées quatre fois à quelques secondes d’intervalle : le quota n’est pas une panne réseau temporaire. Dès qu’une tâche rencontre un quota ou `RESOURCE_EXHAUSTED`, son erreur est conservée et la file Gemini se met automatiquement en pause. Les PDF suivants ne sont pas envoyés, ce qui évite de multiplier les requêtes inutiles et les erreurs. La reprise reste manuelle, après le délai indiqué par Google. Aucun média ni résultat déjà enregistré n’est supprimé.
 
 ## V10.159 — intégrité des identifiants source
 
