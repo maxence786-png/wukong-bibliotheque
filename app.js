@@ -1933,6 +1933,7 @@ async function exportBatchStorageIntegrityDiagnostic(batchId){
  const add=(job,meta,role,index=null)=>{
   if(!meta||typeof meta!=="object")return;
   const jobId=String(meta.jobId||job.id||""),storageRole=String(meta.role||role||"");
+  if(jobId)jobIds.add(jobId);
   if(!jobId||!storageRole){unverifiableMetadata.push({taskId:String(job.id||""),role,index,name:meta.name||null,size:Number(meta.size||0),reason:"Identifiant de stockage ou rôle absent"});return;}
   const key=jobId+"|"+storageRole,entry=refs.get(key)||{meta,owners:[],conflict:false};
   const signature=value=>JSON.stringify({name:String(value.name||""),size:Number(value.size||0),jobId:String(value.jobId||job.id||""),role:String(value.role||role||"")});
