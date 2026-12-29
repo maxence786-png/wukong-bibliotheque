@@ -729,3 +729,10 @@ Le bouton global d’analyse Gemini traite désormais aussi les PDF isolés, en 
 - Un travail interrompu sans résultat reste une tâche en attente ; il ne devient ni une réussite ni une erreur par défaut.
 - L’échec de sauvegarde du bilan empêche toujours le statut « cohérent ».
 - Version visible et cache PWA renouvelés en V10.147. Les données locales et les médias ne sont pas modifiés.
+
+
+## V10.165 — comptabilisation complète du stockage
+- Le statut global d’intégrité reste négatif si des groupes de morceaux orphelins subsistent ou si des identifiants de tâches sont dupliqués.
+- Ajout du total d’octets des morceaux orphelins et d’un indicateur `storageFullyAccounted` distinct.
+- Tests automatisés des états sain, orphelin et identifiants dupliqués.
+- Aucun média ni donnée locale n’est modifié ou supprimé.
