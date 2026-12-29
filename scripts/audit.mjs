@@ -1882,9 +1882,9 @@ check("V10.162 — détection réelle des quotas Gemini HTTP 429",()=>{
 
 check("V10.163 — diagnostic non destructif d’intégrité des médias de lot",()=>{
  const start=app.indexOf("function buildBatchStorageIntegrityDiagnostic("),end=app.indexOf("async function exportBatchStorageIntegrityDiagnostic(",start);
- const start=app.indexOf("function buildBatchStorageIntegrityDiagnostic("),end=app.indexOf("async function exportBatchStorageIntegrityDiagnostic(",start);
- const context={batchStem:name=>String(name||"").replace(/\\.[^.]+$/,"").toLowerCase()};
+ assert.ok(start>=0&&end>start,"Le constructeur du diagnostic doit exister");
  const context={batchStem:name=>String(name||"").split(".").slice(0,-1).join(".").toLowerCase()};
+ vm.runInNewContext(app.slice(start,end)+";globalThis.buildBatchStorageIntegrityDiagnostic=buildBatchStorageIntegrityDiagnostic;",context);
  const result=context.buildBatchStorageIntegrityDiagnostic({batchId:"lot-test",jobs:[
   {id:"job-1",sourceIds:[],video:{name:"Projection.mp4",size:10,jobId:"job-1",role:"video"},pdf:{name:"Projection.pdf",size:20,jobId:"job-1",role:"pdf"}},
   {id:"job-2",kind:"orphan-pdf",pdf:{name:"SOMMAIRE.pdf",size:5,jobId:"job-2",role:"pdf"}}
@@ -1895,9 +1895,9 @@ check("V10.163 — diagnostic non destructif d’intégrité des médias de lot"
  ]});
  assert.equal(result.counts.tasks,2);assert.equal(result.counts.media,3);
  assert.equal(result.counts.exactBaseNamePairs,1);assert.equal(result.counts.orphanPdfTasks,1);
- assert.ok(html.includes("version 10.163"));assert.ok(sw.includes("wukong-shell-v10-163"));
+ assert.equal(result.counts.failedMedia,1);assert.equal(result.counts.verifiedMedia,2);
  assert.equal(result.counts.allMediaVerified,false);assert.equal(result.counts.tasksWithoutSourceIds,2);
  assert.equal(result.privacy.readOnly,true);assert.equal(result.privacy.containsMediaBytes,false);
  assert.equal(result.media.some(item=>Object.hasOwn(item,"blob")),false);
- assert.match(app,/data-verify-batch-storage/);assert.match(html,/version 10\\.163/);assert.match(sw,/wukong-shell-v10-163/);
+ assert.match(app,/data-verify-batch-storage/);assert.ok(html.includes("version 10.163"));assert.ok(sw.includes("wukong-shell-v10-163"));
 });
