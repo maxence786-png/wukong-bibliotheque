@@ -752,6 +752,7 @@ await checkAsync("Écriture ZIP en morceaux : intégrité, taille et nettoyage a
     Blob,
     Number,
     Error,
+    verifyChunkedFilePersistence: async () => ({ ok: true }),
     saveImportChunk: async (jobId, role, index, blob) => {
       if (index === failOnIndex) throw new Error("simulated IndexedDB write failure");
       chunks.push({ jobId, role, index, blob });
