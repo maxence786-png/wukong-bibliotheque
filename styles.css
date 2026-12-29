@@ -15,7 +15,7 @@
 .batch-actions{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}
 .batch-actions button:disabled{opacity:.45;cursor:not-allowed}
 .batch-progress{font-size:12px;color:#7a5a31;line-height:1.5;margin:8px 0}
-.batch-preview{display:grid;gap:7px;max-height:420px;overflow:auto}
+.batch-preview{display:grid;gap:7px;max-height:230px;overflow:auto;overscroll-behavior:contain;scroll-behavior:smooth;scrollbar-gutter:stable}
 .batch-item{display:flex;align-items:flex-start;gap:10px;border:1px solid #e8e9eb;border-radius:7px;padding:10px;background:#fff}
 .batch-item input{margin-top:4px;accent-color:#b84035}
 .batch-item-main{display:grid;gap:4px;min-width:0;flex:1}
@@ -578,3 +578,14 @@
 
 /* V10.140 — contrôle préalable de l’intégrité du lot ZIP */
 .batch-preflight-note{border-left:3px solid var(--warning,#a66a19);padding:8px 10px;margin:8px 0;font-size:.88rem}
+
+
+/* V10.148 — file d’import compacte et navigation rapide */
+.batch-filter-panel{position:sticky;top:0;z-index:6;background:#fff;padding:7px 0 9px;border-bottom:1px solid #e8e9eb}
+.batch-filter-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.batch-jump-actions{display:flex;gap:6px}
+.batch-jump-actions button{min-height:30px;padding:5px 9px;font-size:10px}
+.batch-summary{position:static;background:#f8f8f6;padding:7px 9px;border-radius:6px;font-size:10px}
+.batch-filter-chips{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;padding-bottom:3px;scrollbar-width:thin}
+.batch-filter-chip{flex:0 0 auto;white-space:nowrap}
+@media(max-width:700px){.batch-preview{max-height:190px}.batch-filter-heading small{font-size:10px}.batch-jump-actions button{width:auto!important}.batch-filter-chips{display:flex;flex-wrap:nowrap}.batch-filter-panel{padding:7px 0}}
