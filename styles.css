@@ -554,3 +554,10 @@
 .manifest-open-task{font-size:.82rem;text-align:left;padding:5px 8px;border-radius:8px;background:var(--surface-2,rgba(127,127,127,.1))}
 .batch-item.manifest-task-focus{outline:3px solid var(--accent,#8b6b32);outline-offset:3px;transition:outline-color .25s ease}
 @media(max-width:600px){.manifest-task-actions{display:grid;grid-template-columns:1fr}.manifest-open-task{width:100%;text-align:left}}
+
+/* V10.138 — récupération des bilans manquants sans réimport */
+.import-recovery-panel{border:1px solid var(--border,rgba(127,127,127,.25));border-radius:12px;padding:12px;margin:12px 0;background:var(--surface-1,rgba(127,127,127,.04))}
+.import-recovery-panel>p{margin:6px 0 10px;color:var(--muted,#777);font-size:.9rem}
+.import-recovery-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--border,rgba(127,127,127,.18))}
+.import-recovery-row span{min-width:0;overflow-wrap:anywhere}
+@media(max-width:600px){.import-recovery-row{align-items:stretch;flex-direction:column}.import-recovery-row button{width:100%}}
