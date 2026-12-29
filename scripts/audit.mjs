@@ -1831,5 +1831,5 @@ check("V10.159 — le manifeste doit contenir des identifiants source non vides 
  assert.equal(missing.invalidManifestSourceIds,1);
  assert.equal(missing.integrityChecks.find(item=>item.key==="sources").ok,false,"Un identifiant source absent doit bloquer");
  assert.equal(duplicate.integrityStatus,"à vérifier");assert.equal(missing.integrityStatus,"à vérifier");
- assert.match(html,/version 10\\.159/);assert.match(sw,/wukong-shell-v10-159/);
+ assert.match(html,/version 10\.159/);assert.match(sw,/wukong-shell-v10-159/);
 });
