@@ -175,6 +175,27 @@ check("File d'import remplacée uniquement après préparation réussie", () => 
   assert.match(prep, /catch\(e\).*ancienne file a été conservée/s, "La restauration de l'ancienne file après erreur est absente");
   assert.match(app, /async function deleteJobsAtomically\(ids\)/, "Remplacement atomique de l'ancienne file absent");
 });
+check("Fusion des bilans d’un même lot sans perte de résultats ni de manifeste", () => {
+ const start=app.indexOf("function mergeBatchReportEntries("),end=app.indexOf("function calculateBatchIntegrity(",start);
+ assert.ok(start>=0&&end>start,"Fonctions de fusion et persistance des bilans introuvables");
+ const source=app.slice(start,end);
+ const storage=new Map();
+ const context={localStorage:{getItem:key=>storage.has(key)?storage.get(key):null,setItem:(key,value)=>storage.set(key,String(value)),removeItem:key=>storage.delete(key)},loadBatchImportHistory:()=>JSON.parse(storage.get("wukong-batch-import-history-v1")||"[]"),console};
+ vm.runInNewContext(source+"\nglobalThis.persistBatchImportReport=persistBatchImportReport;",context);
+ const previous={batchId:"lot-a",createdAt:1,updatedAt:10,input:{extracted:2,queueItems:2},manifest:[{id:"src-1",name:"video-1.mp4"},{id:"src-2",name:"fiche-2.pdf"}],results:[{id:"job-1",status:"saved",label:"Fiche enregistrée"}]};
+ storage.set("wukong-batch-import-history-v1",JSON.stringify([previous]));
+ storage.set("wukong-last-batch-import-report",JSON.stringify({batchId:"lot-b",results:[{id:"other-job",status:"saved"}]}));
+ const resumed={batchId:"lot-a",createdAt:1,updatedAt:20,input:{extracted:2,queueItems:2},manifest:[{id:"src-1",result:"saved"}],results:[{id:"job-2",status:"duplicate",label:"Doublon"}]};
+ assert.equal(context.persistBatchImportReport(resumed),true,"La sauvegarde du lot repris doit réussir");
+ const history=JSON.parse(storage.get("wukong-batch-import-history-v1"));
+ const saved=history.find(item=>item.batchId==="lot-a");
+ assert.deepEqual(saved.results.map(item=>item.id),["job-1","job-2"],"Un résultat historique doit être conservé lors de la reprise");
+ assert.deepEqual(saved.manifest.map(item=>item.id),["src-1","src-2"],"Les sources non présentes dans le nouvel instantané doivent être conservées");
+ assert.equal(saved.results.find(item=>item.id==="job-1").status,"saved");
+ assert.equal(saved.results.find(item=>item.id==="job-2").status,"duplicate");
+ const last=JSON.parse(storage.get("wukong-last-batch-import-report"));
+ assert.deepEqual(last.results.map(item=>item.id),["job-1","job-2"],"Le dernier bilan doit être le bilan fusionné complet");
+});
 check("Bilan détaillé et persistant de chaque import en masse", () => {
   assert.match(app, /function persistBatchImportReport\(report\)/, "Le bilan doit être sauvegardé après chaque résultat");
   assert.match(app, /recordImportResult\(q,"saved"/, "Une nouvelle fiche doit avoir un résultat explicite");
@@ -1615,7 +1636,7 @@ check("V10.142 — récupération prudente après interruption", () => {
 
 
 check("V10.143 — activation du lot seulement après sauvegarde du bilan", () => {
- assert.match(app,/localStorage\.setItem\(historyKey,JSON\.stringify\(history\.slice\(-20\)\)\);localStorage\.setItem\(lastKey,JSON\.stringify\(report\)\)/,"Les deux parties du bilan doivent être sauvegardées avant validation");
+ assert.match(app,/localStorage\.setItem\(historyKey,JSON\.stringify\(history\.slice\(-20\)\)\);[\s\S]*?localStorage\.setItem\(lastKey,JSON\.stringify\(savedReport\)\)/,"Les deux parties du bilan fusionné doivent être sauvegardées avant validation");
  assert.match(app,/if\(snapshotReady\)\{try\{if\(previousHistory===null\)localStorage\.removeItem\(historyKey\)/,"Une sauvegarde partielle doit tenter de restaurer l’historique précédent");
  assert.match(app,/if\(!persistBatchImportReport\(initialReport\)\)throw new Error/,"Un bilan initial non sauvegardé doit bloquer l’activation du nouveau lot");
  assert.equal((app.match(/if\(!persistBatchImportReport\(initialReport\)\)throw new Error/g)||[]).length,2,"Les deux parcours ZIP doivent bloquer si le bilan initial ne peut être sauvegardé");
