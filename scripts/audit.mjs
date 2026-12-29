@@ -1214,6 +1214,7 @@ check("V10.151 — conservation des sources lors d’une interruption", () => {
   const zip=app.slice(app.indexOf("async function storeZipEntryInChunks("),app.indexOf("\nconst $=",app.indexOf("async function storeZipEntryInChunks(")));
   assert.doesNotMatch(persist,/deleteImportChunks\(jobId,role\)/,"Un échec d’écriture ne doit pas effacer les morceaux déjà sauvegardés");
   assert.doesNotMatch(zip,/deleteImportChunks\(jobId,role\)/,"Un échec ZIP ne doit pas effacer les morceaux déjà sauvegardés");
+  assert.match(persist,/catch\(error\)\{await recordStagedImportMeta\(jobId,role,persistedMeta,error\);throw error;\}/,"Un échec de vérification après écriture doit aussi conserver la source");
   const prepare=app.slice(app.indexOf("async function prepareBatch("),app.indexOf("\nasync function cleanupImportedQueueChunks",app.indexOf("async function prepareBatch(")));
   assert.match(prepare,/Préparation interrompue : sources et morceaux conservés hors de la file active/,"Le lot interrompu n’est pas marqué comme récupérable et isolé");
   assert.doesNotMatch(prepare,/for\(const id of createdIds\)\{try\{await deleteImportChunks/,"L’échec de préparation détruit encore les morceaux");

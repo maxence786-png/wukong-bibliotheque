@@ -35,6 +35,25 @@ const deleteTech=id=>committedStoreRequest(STORE,"readwrite",store=>store.delete
 const allJobs=()=>new Promise((res,rej)=>{const r=jobTx().getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
 const saveJob=j=>committedStoreRequest(JOB_STORE,"readwrite",store=>store.put(j)).then(()=>j);
 const deleteJob=id=>committedStoreRequest(JOB_STORE,"readwrite",store=>store.delete(id)).then(()=>undefined);
+function attachStagedImportMeta(job,role,meta){
+ if(!job||!meta)return job;
+ const stored={...meta,chunked:true,jobId:meta.jobId||job.id,role:meta.role||role};
+ if(role==="video"||role==="pdf"||role==="descriptor")job[role]=stored;
+ else if(String(role).startsWith("pdf-candidate-")){
+  const index=Number(String(role).slice("pdf-candidate-".length));
+  if(Number.isInteger(index)&&index>=0){job.pdfCandidates=Array.isArray(job.pdfCandidates)?job.pdfCandidates:[];job.pdfCandidates[index]={...(job.pdfCandidates[index]||{}),name:stored.name,size:stored.size,role,meta:stored};}
+ }
+ return job;
+}
+async function recordStagedImportMeta(jobId,role,meta,error=null){
+ try{
+  const job=(await allJobs()).find(item=>String(item.id)===String(jobId));
+  if(!job)return false;
+  attachStagedImportMeta(job,role,meta);
+  if(error){job.state="interrupted";job.activationState="staging";job.preparationOnly=true;job.lastError="Source temporaire conservée après interruption : "+(error.message||String(error));job.interruptedAt=Date.now();}
+  await saveJob(job);return true;
+ }catch(recordError){console.warn("Métadonnées de récupération non sauvegardées ; les morceaux restent conservés pour diagnostic.",recordError);return false;}
+}
 function saveImportChunk(jobId,role,index,blob){return committedStoreRequest(CHUNK_STORE,"readwrite",store=>store.put({jobId,role,index,blob}));}
 function calculateChunkPersistenceIntegrity(meta,records=[]){
  const CHUNK_SIZE=1024*1024,total=Number(meta?.size||0),expectedCount=Math.ceil(total/CHUNK_SIZE),ordered=[...records].sort((a,b)=>Number(a.index)-Number(b.index));
@@ -71,10 +90,9 @@ async function persistBlobInChunks(blob,meta,jobId,role,onProgress,knownFingerpr
    if(onProgress)onProgress(Math.min(total,(index+1)*CHUNK_SIZE),total);
   }
   if(count===0&&calculateFingerprint){try{fingerprint=await fingerprintBlobInChunks(blob);}catch(error){console.warn("Empreinte SHA-256 indisponible.",error);}}
- }catch(error){try{await deleteImportChunks(jobId,role);}catch(cleanupError){console.warn("Nettoyage des morceaux incomplets impossible",cleanupError);}throw error;}
+ }catch(error){const partialMeta={name:meta.name,type:meta.type||blob.type||"application/octet-stream",size:total,lastModified:meta.lastModified||Date.now(),webkitRelativePath:meta.webkitRelativePath||meta.name,chunked:true,jobId,role,fingerprint,fingerprintAlgorithm:fingerprint?"sha256-chunked-v1":null};await recordStagedImportMeta(jobId,role,partialMeta,error);throw error;}
  const persistedMeta={name:meta.name,type:meta.type||blob.type||"application/octet-stream",size:total,lastModified:meta.lastModified||Date.now(),webkitRelativePath:meta.webkitRelativePath||meta.name,chunked:true,jobId,role,fingerprint,fingerprintAlgorithm:fingerprint?"sha256-chunked-v1":null};
- await verifyChunkedFilePersistence(persistedMeta);
- return persistedMeta;
+ try{await verifyChunkedFilePersistence(persistedMeta);await recordStagedImportMeta(jobId,role,persistedMeta);return persistedMeta;}catch(error){await recordStagedImportMeta(jobId,role,persistedMeta,error);throw error;}
 }
 async function loadChunkedFile(meta){
  if(!meta?.chunked)return restoreFile(meta);
@@ -106,8 +124,9 @@ async function storeZipEntryInChunks(entry,meta,jobId,role,maxSize){
   if(fingerprintAvailable){try{const manifest="wukong-sha256-chunks-v1|"+total+"|"+chunkHashes.join("|");const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(manifest));fingerprint="sha256-chunked-v1:"+Array.from(new Uint8Array(digest),value=>value.toString(16).padStart(2,"0")).join("");}catch(error){console.warn("Finalisation de l’empreinte SHA-256 impossible.",error);}}
   const persistedMeta={...meta,chunked:true,jobId,role,fingerprint,fingerprintAlgorithm:fingerprint?"sha256-chunked-v1":null};
   await verifyChunkedFilePersistence(persistedMeta);
+  await recordStagedImportMeta(jobId,role,persistedMeta);
   return persistedMeta;
- }catch(error){try{await deleteImportChunks(jobId,role);}catch(cleanupError){console.warn("Nettoyage des morceaux ZIP impossible",cleanupError);}throw error;}
+ }catch(error){const partialMeta={...meta,chunked:true,jobId,role};await recordStagedImportMeta(jobId,role,partialMeta,error);throw error;}
 }
 const $=s=>document.querySelector(s);
 const escapeHTML=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1672,7 +1691,7 @@ async function prepareBatch(){
    $("#batchProgress").textContent=videos.length+" vidéo(s) préparée(s) · "+pdfRead+" PDF lu(s) · "+pdfErrors+" erreur(s) PDF · "+pairs+" paire(s) · "+ambiguous+" association(s) ambiguë(s) · "+unmatched+" vidéo(s) sans document · "+orphanPdfs.length+" PDF sans vidéo correspondante"+(orphanPdfs.length?" : "+orphanPdfs.map(f=>f.name).join(", "):"")+". Nouveau lot enregistré ; ancienne file remplacée.";
   }catch(error){
    console.error(error);
-   if(!oldQueueReplaced){for(const id of createdIds){try{await deleteImportChunks(id);await deleteJob(id);}catch(cleanupError){console.warn("Nettoyage de la file temporaire impossible",cleanupError);}}try{if(previousReport)localStorage.setItem("wukong-last-batch-import-report",JSON.stringify(previousReport));else localStorage.removeItem("wukong-last-batch-import-report");localStorage.setItem("wukong-batch-import-history-v1",JSON.stringify(previousHistory));}catch(rollbackError){console.warn("Restauration du bilan antérieur impossible ; les marqueurs IndexedDB restent conservés pour diagnostic.",rollbackError);}}
+   if(!oldQueueReplaced){for(const id of createdIds){try{const staged=(await allJobs()).find(item=>String(item.id)===String(id));if(staged){staged.state="interrupted";staged.activationState="staging";staged.preparationOnly=true;staged.lastError="Préparation interrompue : sources et morceaux conservés hors de la file active. "+describeImportStorageError(error);staged.interruptedAt=Date.now();await saveJob(staged);}}catch(preserveError){console.warn("Marqueur de récupération non actualisé ; les morceaux et travaux existants ne sont pas supprimés.",preserveError);}}try{if(previousReport)localStorage.setItem("wukong-last-batch-import-report",JSON.stringify(previousReport));else localStorage.removeItem("wukong-last-batch-import-report");localStorage.setItem("wukong-batch-import-history-v1",JSON.stringify(previousHistory));}catch(rollbackError){console.warn("Restauration du bilan antérieur impossible ; les marqueurs IndexedDB restent conservés pour diagnostic.",rollbackError);}}
    batchQueue=[];await restoreBatchQueue();
    const reason=describeImportStorageError(error);
    $("#batchProgress").textContent="Préparation interrompue : "+reason+(oldQueueReplaced?". Le nouveau lot reste enregistré dans la file.":". L’ancienne file a été conservée ; relance après correction.");
