@@ -1,3 +1,11 @@
+## V10.146 — réconciliation stricte des lots ZIP
+
+- Un manifeste absent ou incomplet est désormais signalé comme anomalie lorsque le bilan annonce des fichiers extraits.
+- Le nombre d’éléments annoncés est comparé aux identifiants de tâches explicitement présents dans le manifeste, sans compensation par des résultats ou travaux orphelins.
+- Détection des résultats sans source, travaux stockés sans source, tâches du manifeste introuvables et identifiants dupliqués.
+- La réconciliation vérifie aussi que le bilan recalculé a bien été sauvegardé localement ; un échec maintient l’état « à vérifier ».
+- Les écarts sont signalés sans supprimer ni corriger automatiquement les fichiers ou les tâches.
+
 ## V10.145 — pause immédiate si le bilan d’import ne peut plus être sauvegardé
 
 - Après chaque résultat, l’application vérifie la sauvegarde locale du bilan.
