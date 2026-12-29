@@ -1,3 +1,11 @@
+## V10.154 — réconciliation obligatoire avant réanalyse
+- Le précontrôle Gemini compare maintenant le manifeste, les résultats et toutes les tâches conservées du lot.
+- Il exige un seul identifiant de lot, un bilan historique disponible et une sauvegarde réussie.
+- Les identifiants sont comparés en ensembles uniques : une 378e tâche non reliée à un manifeste de 377 bloque la réanalyse.
+- Les tâches déjà intégrées sont prises en compte via les résultats du bilan ; elles ne sont pas réimportées.
+- En cas d’écart, le panneau affiche le nombre attendu, le nombre observé et les contrôles en échec. Aucun envoi Gemini ne démarre.
+- Le lot ne peut être relancé qu’après concordance des compteurs, intégrité des PDF, disponibilité du stockage et clé Gemini.
+
 ## V10.153 — récupération vérifiée et relance des lots ZIP
 - Le diagnostic recherche désormais le bilan d’un lot dans l’historique complet, pas seulement dans le dernier bilan affiché.
 - Les lots interrompus dont le manifeste et les associations sont complets disposent d’une action « Contrôler et récupérer ce lot ».

@@ -1148,8 +1148,8 @@ check("V10.148 — file compacte et accès direct au début / à la fin", () => 
   assert.match(app, /data-batch-scroll="top"/, "Raccourci vers le début absent");
   assert.match(app, /data-batch-scroll="bottom"/, "Raccourci vers la fin absent");
   assert.match(app, /scrollIntoView\(\{block:jump\.dataset\.batchScroll/, "Les raccourcis de navigation ne sont pas opérationnels");
-  assert.match(html, /version 10\.153/, "Version visible non actualisée");
-  assert.match(sw, /wukong-shell-v10-153/, "Cache PWA non actualisé");
+  assert.match(html, /version 10\.154/, "Version visible non actualisée");
+  assert.match(sw, /wukong-shell-v10-154/, "Cache PWA non actualisé");
 });
 
 check("V10.149 — précontrôle obligatoire et restauration non destructive avant réanalyse", () => {
@@ -1170,8 +1170,8 @@ check("V10.149 — précontrôle obligatoire et restauration non destructive ava
  assert.match(app,/batchReanalysisPreflight\.signature!==signature/,"Le contrôle ne devient pas invalide si la file change");
  assert.match(html,/id="verifyBatchReanalysisBtn"/,"Le bouton de précontrôle est absent");
  assert.match(html,/id="batchReanalysisPreflight"/,"Le bilan du précontrôle est absent");
- assert.match(html,/version 10\.153/,"Version visible non actualisée");
- assert.match(sw,/wukong-shell-v10-153/,"Cache PWA non actualisé");
+ assert.match(html,/version 10\.154/,"Version visible non actualisée");
+ assert.match(sw,/wukong-shell-v10-154/,"Cache PWA non actualisé");
 });
 
 check("V10.150 — intégrité réelle des morceaux médias après écriture", () => {
@@ -1199,8 +1199,8 @@ check("V10.150 — ergonomie de navigation des grandes files sur mobile", () => 
   assert.match(css,/@media\(max-width:600px\)[\s\S]*?\.batch-filter-chip\{min-height:40px/,"Les filtres ne sont pas adaptés au tactile mobile");
   assert.match(app,/data-batch-scroll="top"/,"Accès direct au début absent");
   assert.match(app,/data-batch-scroll="bottom"/,"Accès direct à la fin absent");
-  assert.match(html,/version 10\.153/,"Version visible non actualisée");
-  assert.match(sw,/wukong-shell-v10-153/,"Cache PWA non actualisé");
+  assert.match(html,/version 10\.154/,"Version visible non actualisée");
+  assert.match(sw,/wukong-shell-v10-154/,"Cache PWA non actualisé");
 });
 
 check("V10.151 — conservation des sources lors d’une interruption", () => {
@@ -1225,8 +1225,8 @@ check("V10.151 — conservation des sources lors d’une interruption", () => {
   assert.doesNotMatch(prepare,/for\(const id of createdIds\)\{try\{await deleteImportChunks/,"L’échec de préparation détruit encore les morceaux");
   assert.match(app,/batchQueue=jobs\.filter\(q=>q\.state!==\"retired\"&&!q\.imported&&!q\.preparationOnly\)/,"Les lots incomplets doivent rester hors de la file active");
   assert.match(app,/data-diagnostic-verify=/,"L’interface ne permet pas de vérifier les médias conservés");
-  assert.match(html,/version 10\.153/,"Version visible non actualisée");
-  assert.match(sw,/wukong-shell-v10-153/,"Cache PWA non renouvelé");
+  assert.match(html,/version 10\.154/,"Version visible non actualisée");
+  assert.match(sw,/wukong-shell-v10-154/,"Cache PWA non renouvelé");
 });
 
 console.log("\nAudit Wukong terminé.");
@@ -1636,7 +1636,7 @@ check("V10.145 — pause du lot si le bilan ne peut pas être sauvegardé", () =
  assert.match(app,/if\(!reportSaved\)\{storageBlocked=true/, "Un échec de sauvegarde du bilan suspend immédiatement le lot");
  assert.match(app,/for\(let i=0;i<chosen\.length&&!storageBlocked;i\+\+\)/, "Aucun élément suivant n’est traité après la suspension");
  assert.match(app,/Bilan non sauvegardé : le marqueur importé reste dans IndexedDB/, "Le marqueur reste conservé pour la reprise");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-153"'), "Cache PWA V10.148 renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-154"'), "Cache PWA V10.148 renouvelé");
 });
 
 check("V10.146 — réconciliation stricte sans compensation des compteurs", () => {
@@ -1648,8 +1648,8 @@ check("V10.146 — réconciliation stricte sans compensation des compteurs", () 
  assert.match(app,/reportPersistenceOk:persistBatchImportReport\(report\)/,"La sauvegarde du bilan réconcilié doit être vérifiée");
  assert.match(app,/key:"links"/,"Les liens entre sources et tâches doivent faire partie du contrôle de cohérence");
  assert.match(app,/key:"report"/,"Un échec de sauvegarde du rapport doit empêcher le statut cohérent");
- assert.match(app,/version:"10\.153"/,"L’export de réconciliation doit annoncer la version courante");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-153"'),"Cache PWA V10.148 renouvelé");
+ assert.match(app,/version:"10\.154"/,"L’export de réconciliation doit annoncer la version courante");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-154"'),"Cache PWA V10.148 renouvelé");
 });
 
 check("V10.147 — scénarios comportementaux réels de réconciliation ZIP", () => {
@@ -1699,8 +1699,8 @@ check("V10.152 — diagnostic prudent des lots ZIP interrompus", () => {
   assert.equal(complete.activationAllowed,false,"Le diagnostic ne doit jamais activer seul un lot interrompu");
   assert.match(app,/activationAllowed:false/,"Le contrôle ne doit pas autoriser une activation implicite");
   assert.match(css,/\.batch-preview\{max-height:160px/,"La liste d'import n'est pas suffisamment compacte sur mobile");
-  assert.match(html,/version 10\.153/,"Version visible non actualisée");
-  assert.match(sw,/wukong-shell-v10-153/,"Cache PWA non renouvelé");
+  assert.match(html,/version 10\.154/,"Version visible non actualisée");
+  assert.match(sw,/wukong-shell-v10-154/,"Cache PWA non renouvelé");
 });
 
 check("V10.153 — récupération groupée des lots ZIP sans activation partielle", () => {
@@ -1716,5 +1716,27 @@ check("V10.153 — récupération groupée des lots ZIP sans activation partiell
  const broken=summarize(jobs,[{...report,input:{extracted:2,queueItems:1}}])[0];assert.equal(broken.structurallyRecoverable,false,"Un manifeste incomplet doit bloquer la reprise");
  const unassigned=summarize(jobs,[{...report,input:{extracted:2,queueItems:1},manifest:[...report.manifest,{id:"src-text",kind:"descriptif",status:"unassigned"}]}])[0];assert.equal(unassigned.structurallyRecoverable,true,"Un descriptif facultatif non associé doit rester explicitement comptabilisé sans bloquer une reprise autrement complète");
  assert.match(app,/async function recoverStagingBatch/,"La procédure de contrôle/récupération manque");assert.match(app,/await loadChunkedFile\(meta\)/,"Les médias doivent être relus depuis IndexedDB avant activation");assert.match(app,/await saveJobsAtomically\(activated\)/,"L’activation doit être atomique");assert.match(app,/data-recover-staging-batch/,"Le bouton de récupération groupée manque");
- assert.match(html,/version 10\.153/,"Version visible non actualisée");assert.match(sw,/wukong-shell-v10-153/,"Cache PWA non renouvelé");
+ assert.match(html,/version 10\.154/,"Version visible non actualisée");assert.match(sw,/wukong-shell-v10-154/,"Cache PWA non renouvelé");
+});
+
+check("V10.154 — le précontrôle bloque les écarts de comptage avant réanalyse", () => {
+ const readinessStart=app.indexOf("function calculateBatchReanalysisReadiness("),readinessEnd=app.indexOf("\nfunction batchReanalysisSignature(",readinessStart);
+ const readinessSource=app.slice(readinessStart,readinessEnd),readinessContext={};
+ vm.runInNewContext(readinessSource+";globalThis.calculateBatchReanalysisReadiness=calculateBatchReanalysisReadiness;",readinessContext);
+ const calc=readinessContext.calculateBatchReanalysisReadiness,good={candidateCount:4,keyAvailable:true,databaseAvailable:true,missingJobs:0,unreadablePdfs:0,storageWritable:true,freeBytes:20*1024*1024,reconciliationOk:true};
+ assert.equal(calc(good).ready,true,"Un lot dont le manifeste et les compteurs concordent doit pouvoir être réanalysé");
+ assert.equal(calc({...good,reconciliationOk:false,reconciliationDetail:"378 tâches détectées pour 377 attendues"}).ready,false,"Un écart de comptage doit bloquer toute réanalyse");
+ const integrityStart=app.indexOf("function calculateBatchIntegrity("),integrityEnd=app.indexOf("\nasync function reconcileLastBatchImport",integrityStart);
+ const integrityContext={};vm.runInNewContext(app.slice(integrityStart,integrityEnd)+";globalThis.calculateBatchIntegrity=calculateBatchIntegrity;",integrityContext);
+ const report={input:{extracted:377,queueItems:377},manifest:Array.from({length:377},(_,i)=>({id:"src-"+i,queueItemIds:["task-"+i]}))};
+ const balanced=Array.from({length:377},(_,i)=>({id:"task-"+i}));
+ const mismatch=[...balanced,{id:"task-extra"}];
+ const goodIntegrity=integrityContext.calculateBatchIntegrity({report,batchJobs:balanced,results:[],reportPersistenceOk:true});
+ const badIntegrity=integrityContext.calculateBatchIntegrity({report,batchJobs:mismatch,results:[],reportPersistenceOk:true});
+ assert.equal(goodIntegrity.integrityStatus,"cohérent","377 tâches correctement reliées doivent être cohérentes");
+ assert.equal(badIntegrity.integrityStatus,"à vérifier","Une 378e tâche non reliée doit être détectée");
+ assert.match(app,/calculateBatchIntegrity\(\{report:batchReport,batchJobs,results:/,"Le précontrôle doit comparer le manifeste, les résultats et les tâches stockées");
+ assert.match(app,/candidateBatchIds\.length!==1/,"Les files de plusieurs lots ne doivent pas être mélangées");
+ assert.match(html,/version 10\.154/,"Version visible non actualisée");
+ assert.match(sw,/wukong-shell-v10-154/,"Cache PWA non renouvelé");
 });
