@@ -635,3 +635,12 @@ Le bouton global d’analyse Gemini traite désormais aussi les PDF isolés, en 
 - Les identifiants de sources et de tâches doivent être uniques.
 - Chaque tâche préparée doit être référencée par au moins une source ; aucune association ne peut viser une tâche inexistante.
 - En cas d’écart, l’activation du nouveau lot est refusée et l’ancien import reste conservé. Aucun média n’est supprimé.
+
+
+## V10.147 — tests comportementaux de réconciliation ZIP
+- Extraction d’un calcul de cohérence pur et réutilisable : les tests exécutent la même logique que l’application, sans IndexedDB ni modification des données.
+- Détection des manifestes absents ou incomplets, y compris pour les anciens bilans qui contiennent des résultats/travaux mais aucune provenance vérifiable.
+- Contrôle des associations multiples par identifiant de tâche unique, des résultats/travaux orphelins, des identifiants invalides ou dupliqués et des statuts inconnus.
+- Un travail interrompu sans résultat reste une tâche en attente ; il ne devient ni une réussite ni une erreur par défaut.
+- L’échec de sauvegarde du bilan empêche toujours le statut « cohérent ».
+- Version visible et cache PWA renouvelés en V10.147. Les données locales et les médias ne sont pas modifiés.
