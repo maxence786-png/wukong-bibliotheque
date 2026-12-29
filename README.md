@@ -1,3 +1,10 @@
+## V10.151 — conservation des médias lors des interruptions
+- Les écritures de fichiers classiques et les extractions ZIP ne suppriment plus les morceaux déjà écrits lorsqu’une erreur ou une vérification d’intégrité survient.
+- Les métadonnées de chaque vidéo, PDF, descriptif et PDF candidat sont enregistrées progressivement dans le marqueur de préparation dès que possible.
+- En cas d’échec avant activation, les travaux sont conservés en état interrompu et isolés de la file active ; l’ancienne file et son bilan restent prioritaires.
+- Le centre de maintenance peut inventorier les fichiers complets ou partiels conservés, permettre leur vérification et guider leur réparation.
+- Les morceaux incomplets ne sont jamais considérés comme un média valide. Aucun test réel Android n’est prétendu.
+
 ## V10.150 — vérification réelle des médias temporaires et ergonomie de la file
 - Après chaque écriture par morceaux (fichier classique ou entrée ZIP), l’application relit les enregistrements IndexedDB et vérifie le nombre de morceaux, leur ordre, leur taille et le total d’octets avant de déclarer la préparation terminée.
 - La relecture des fichiers temporaires utilise le même calcul de cohérence ; un morceau manquant, dupliqué, désordonné ou tronqué déclenche une erreur explicite sans effacer la file ni masquer le problème.
