@@ -2043,8 +2043,8 @@ async function restoreBatchQueue(){
    if(report&&report.batchId===q.batchId){
     report.results=Array.isArray(report.results)?report.results:[];
     if(!report.results.some(item=>String(item.id)===String(q.id))){
-     const status=["saved","duplicate","review","error"].includes(q.importResultStatus)?q.importResultStatus:"saved";
-     const entry={id:q.id,file:q.video?.name||q.pdf?.name||"Élément sans nom",status,label:q.importResultLabel||"Fiche enregistrée (bilan reconstitué après interruption)",analyzed:q.geminiAnalysisStatus==="done",at:q.updatedAt||Date.now(),techniqueId:q.importedTechniqueId||q.attachedTo||null,recoveredAfterInterruption:true};
+     const knownStatus=["saved","duplicate","review","error"].includes(q.importResultStatus),status=knownStatus?q.importResultStatus:"review";
+     const entry={id:q.id,file:q.video?.name||q.pdf?.name||q.descriptor?.name||"Élément sans nom",status,label:q.importResultLabel||(knownStatus?"Résultat reconstitué après interruption":"Statut d’origine inconnu : validation manuelle requise"),analyzed:q.geminiAnalysisStatus==="done",at:q.updatedAt||Date.now(),techniqueId:q.importedTechniqueId||q.attachedTo||null,recoveredAfterInterruption:true,statusNeedsReview:!knownStatus};
      report.results.push(entry);
      for(const sourceId of q.sourceIds||[]){const source=report.manifest?.find(file=>file.id===sourceId);if(source){source.result=status;source.resultLabel=entry.label;source.updatedAt=Date.now();}}
      report.updatedAt=Date.now();if(!persistBatchImportReport(report)){console.warn("Bilan non sauvegardé ; marqueur conservé pour une nouvelle tentative.",q.id);continue;}
@@ -2122,7 +2122,7 @@ async function reconcileLastBatchImport(){
  manifestSearch?.addEventListener("input",applyManifestFilter);manifestStatus?.addEventListener("change",applyManifestFilter);
  host.dataset.reconciliation=JSON.stringify(summary);toast("Réconciliation terminée : "+summary.pending+" en attente, "+summary.unreported+" sans résultat.");
 }
-function exportBatchReconciliation(){const host=$("#batchReconciliation"),raw=host?.dataset.reconciliation;if(!raw){toast("Lance d’abord la réconciliation.");return;}const data=JSON.parse(raw);downloadBlob(new Blob([JSON.stringify({application:"Wukong",version:"10.141",reconciliation:data},null,2)],{type:"application/json"}),"wukong-reconciliation-"+new Date().toISOString().slice(0,10)+".json");}
+function exportBatchReconciliation(){const host=$("#batchReconciliation"),raw=host?.dataset.reconciliation;if(!raw){toast("Lance d’abord la réconciliation.");return;}const data=JSON.parse(raw);downloadBlob(new Blob([JSON.stringify({application:"Wukong",version:"10.142",reconciliation:data},null,2)],{type:"application/json"}),"wukong-reconciliation-"+new Date().toISOString().slice(0,10)+".json");}
 function exportBatchSourceManifestCsv(){
  const report=loadLastBatchImportReport(),manifest=Array.isArray(report?.manifest)?report.manifest:null;if(!manifest){toast("Ce lot ne possède pas de manifeste détaillé. Prépare un nouveau lot avec la V10.110 ou ultérieure.");return;}
  const resultsById=new Map((report.results||[]).map(item=>[String(item.id),item]));
