@@ -1036,7 +1036,7 @@ check("V10.108 — réconciliation des lots et historique local non destructif",
  assert.match(app,/exportBatchReconciliation\(/,"Export JSON de la réconciliation");
  assert.match(html,/id="reconcileBatchBtn"/,"Action accessible dans l’interface");
  assert.match(html,/id="batchReconciliation"/,"Zone de résultat présente");
- assert.match(app,/persistBatchImportReport\(\{batchId,input:\{extracted:unique\.length,videos:videos\.length,pdfs:pdfs\.length,texts:texts\.length,queueItems:batchQueue\.length,videoQueueItems:batchQueue\.filter\(item=>item\.kind!==\"orphan-pdf\"\)\.length,orphanPdfItems:batchQueue\.filter\(item=>item\.kind===\"orphan-pdf\"\)\.length\},manifest:preparedManifest,results:\[\],createdAt:Date\.now\(\)\}\)/,"Bilan initial créé dès la préparation du lot avec les compteurs détaillés");
+ assert.match(app,/const initialReport=\{batchId,input:\{extracted:unique\.length,videos:videos\.length,pdfs:pdfs\.length,texts:texts\.length,queueItems:batchQueue\.length,videoQueueItems:batchQueue\.filter\(item=>item\.kind!=="orphan-pdf"\)\.length,orphanPdfItems:batchQueue\.filter\(item=>item\.kind==="orphan-pdf"\)\.length\},manifest:preparedManifest,results:\[\],createdAt:Date\.now\(\)\}/,"Bilan initial créé dès la préparation du lot avec les compteurs détaillés");
  assert.match(css,/\.batch-reconciliation/,"Résultat lisible sur mobile");
  assert.ok(sw.includes('const CACHE="wukong-shell-v10-'),"Cache PWA renouvelé");
 });
