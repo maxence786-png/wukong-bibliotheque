@@ -1527,3 +1527,10 @@ check("V10.144 — préparation ZIP non activée isolée de la file active", () 
  assert.match(app,/Lots ZIP non activés/,"Le diagnostic explique que ces éléments ne sont pas mélangés à l’ancienne file");
  assert.ok(sw.includes('const CACHE="wukong-shell-v10-144"'),"Cache PWA renouvelé");
 });
+
+check("V10.145 — pause du lot si le bilan ne peut pas être sauvegardé", () => {
+ assert.match(app,/if\(!reportSaved\)\{storageBlocked=true/, "Un échec de sauvegarde du bilan suspend immédiatement le lot");
+ assert.match(app,/for\(let i=0;i<chosen\.length&&!storageBlocked;i\+\+\)/, "Aucun élément suivant n’est traité après la suspension");
+ assert.match(app,/Bilan non sauvegardé : le marqueur importé reste dans IndexedDB/, "Le marqueur reste conservé pour la reprise");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-145"'), "Cache PWA renouvelé");
+});
