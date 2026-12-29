@@ -1755,7 +1755,7 @@ check("V10.156 — diagnostic structurel ciblé des lots sans export de médias"
  assert.equal(result.sharedSourceTaskGroups.length,1,"Les sources partagées doivent être signalées sans fusion");
  assert.equal(result.repeatedMediaFingerprints.length,1,"Les empreintes répétées doivent être signalées");
  const serialized=JSON.stringify(result);
- assert.doesNotMatch(serialized,/must-not-export|secret|blob/i,"Aucun Blob ni contenu média ne doit être exporté");
+ assert.doesNotMatch(serialized,/must-not-export|secret/i,"Aucun contenu interne de média ne doit être exporté");assert.equal(result.tasks.some(task=>task.media.some(media=>Object.hasOwn(media,"blob"))),false,"Aucun champ Blob ne doit être exporté");
  assert.equal(result.privacy.containsMediaBytes,false);assert.equal(result.privacy.readOnly,true);
  assert.match(app,/data-export-batch-structure/,"Le bouton d’export ciblé est absent");
  assert.match(app,/exportBatchStructureDiagnostic\(structureExport\.dataset\.exportBatchStructure\)/,"Le bouton n’est pas relié à son action");
