@@ -1100,7 +1100,7 @@ check("V10.113 — réconciliation détaillée de chaque fichier source", () => 
  assert.match(app,/resultsById\.get\(key\)/,"Le résultat du travail associé doit être rapproché de chaque fichier");
  assert.match(app,/sourceCounts=\{saved:/,"Les sources doivent être comptées par état réel");
  assert.match(app,/sourceIssues=sourceRows\.filter/,"Les sources en attente, en erreur ou non associées doivent être listées");
- assert.match(app,/manifestMismatch=report\.input\?\.extracted!=null/,"Un manifeste absent ou incomplet doit être signalé");
+ assert.match(app,/manifestMismatch=extracted!=null&&Number\(extracted\)!==manifest\.length/,"Un manifeste absent ou incomplet doit être signalé par le calcul comportemental");
  assert.match(app,/reconciledStatus=status/,"L’état calculé doit être conservé pour l’export");
  assert.match(app,/Statut réconcilié/,"Le CSV doit pouvoir présenter l’état calculé");
  assert.match(css,/\.reconciliation-warning/,"Les écarts de comptage doivent être visibles sur mobile");
