@@ -1867,7 +1867,7 @@ check("V10.160 — diagnostic des ambiguïtés et candidats sans exporter les m�
 });
 
 check("V10.162 — détection réelle des quotas Gemini HTTP 429",()=>{
- const start=app.indexOf("function isGeminiQuotaError("),end=app.indexOf("\\nasync function analyzeBatchPdfWithGemini(",start);
+ const start=app.indexOf("function isGeminiQuotaError("),end=app.indexOf("\nasync function analyzeBatchPdfWithGemini(",start);
  assert.ok(start>=0&&end>start,"Le détecteur de quota doit être isolé et testable");
  const context={};vm.runInNewContext(app.slice(start,end)+";globalThis.isGeminiQuotaError=isGeminiQuotaError;",context);
  const detect=context.isGeminiQuotaError;
@@ -1877,5 +1877,5 @@ check("V10.162 — détection réelle des quotas Gemini HTTP 429",()=>{
  assert.equal(detect("quota exceeded"),true,"Un message de quota doit être reconnu");
  assert.equal(detect("NetworkError: Failed to fetch"),false,"Une panne réseau ne doit pas être confondue avec un quota");
  assert.match(app,/if\(isGeminiQuotaError\(q\.geminiAnalysisError\)\)/,"La file doit utiliser le détecteur testé");
- assert.match(html,/version 10\\.162/);assert.match(sw,/wukong-shell-v10-162/);
+ assert.match(html,/version 10\.162/);assert.match(sw,/wukong-shell-v10-162/);
 });
