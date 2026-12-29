@@ -1628,7 +1628,7 @@ async function prepareBatch(){
    const pdfs=unique.filter(file=>fileKinds.get(file)==="pdf");
    const texts=unique.filter(file=>fileKinds.get(file)==="text");
    if(!videos.length&&!pdfs.length){toast("Aucune vidéo ni aucun PDF trouvé dans la sélection");return;}
-  const previous=await allJobs();previousReport=loadLastBatchImportReport();previousHistoryRaw=localStorage.getItem("wukong-batch-import-history-v1");previousHistory=loadBatchImportHistory();
+  const previous=await allJobs();previousReport=loadLastBatchImportReport();previousHistory=loadBatchImportHistory();previousHistoryRaw=localStorage.getItem("wukong-batch-import-history-v1");
   if(previous.length&&!confirm("Une ancienne file d’import contient "+previous.length+" élément(s). La remplacer ? Elle restera intacte si la préparation est annulée ou échoue."))return;
   const total=unique.reduce((n,f)=>n+Number(f.size||0),0);
   let estimate=null,free=null,quotaKnown=false;

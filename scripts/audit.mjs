@@ -1278,12 +1278,12 @@ check("V10.171 — historique complet conservé au-delà de vingt lots et quota 
 
 
 check("V10.171 — restauration ZIP conserve l’historique brut même s’il est corrompu",()=>{
- const start=app.indexOf("async function prepareBatch("),end=app.indexOf("\\nasync function cleanupImportedQueueChunks",start);
+ const start=app.indexOf("async function prepareBatch("),end=app.indexOf("\n}\nasync function cleanupImportedQueueChunks",start);
  assert.ok(start>=0&&end>start,"Parcours de préparation ZIP introuvable");
  const prepare=app.slice(start,end);
- assert.match(prepare,/previousHistoryRaw=localStorage\\.getItem\\("wukong-batch-import-history-v1"\\)/,"Le contenu brut de l’historique doit être capturé avant la préparation");
- assert.match(prepare,/if\\(previousHistoryRaw===null\\)localStorage\\.removeItem\\("wukong-batch-import-history-v1"\\);else localStorage\\.setItem\\("wukong-batch-import-history-v1",previousHistoryRaw\\)/,"Le rollback doit restaurer exactement l’historique brut, même invalide");
- assert.doesNotMatch(prepare,/localStorage\\.setItem\\("wukong-batch-import-history-v1",JSON\\.stringify\\(previousHistory\\)\\)/,"Le rollback ne doit jamais remplacer un historique illisible par un tableau vide");
+ assert.match(prepare,/previousHistoryRaw=localStorage\.getItem\("wukong-batch-import-history-v1"\)/,"Le contenu brut de l’historique doit être capturé avant la préparation");
+ assert.match(prepare,/if\(previousHistoryRaw===null\)localStorage\.removeItem\("wukong-batch-import-history-v1"\);else localStorage\.setItem\("wukong-batch-import-history-v1",previousHistoryRaw\)/,"Le rollback doit restaurer exactement l’historique brut, même invalide");
+ assert.doesNotMatch(prepare,/localStorage\.setItem\("wukong-batch-import-history-v1",JSON\.stringify\(previousHistory\)\)/,"Le rollback ne doit jamais remplacer un historique illisible par un tableau vide");
  assert.ok(app.includes('version:"10.171"'));assert.ok(html.includes("version 10.171"));assert.ok(sw.includes("wukong-shell-v10-171"));
 });
 
@@ -1673,7 +1673,7 @@ check("V10.143 — activation du lot seulement après sauvegarde du bilan", () =
  assert.match(app,/if\(snapshotReady\)\{try\{if\(previousHistory===null\)localStorage\.removeItem\(historyKey\)/,"Une sauvegarde partielle doit tenter de restaurer l’historique précédent");
  assert.match(app,/if\(!persistBatchImportReport\(initialReport\)\)throw new Error/,"Un bilan initial non sauvegardé doit bloquer l’activation du nouveau lot");
  assert.equal((app.match(/if\(!persistBatchImportReport\(initialReport\)\)throw new Error/g)||[]).length,2,"Les deux parcours ZIP doivent bloquer si le bilan initial ne peut être sauvegardé");
- assert.match(app,/previousReport=loadLastBatchImportReport\(\);previousHistory=loadBatchImportHistory\(\)/,"Le bilan précédent est mémorisé avant la préparation");
+ assert.match(app,/previousReport=loadLastBatchImportReport\(\);previousHistory=loadBatchImportHistory\(\);previousHistoryRaw=localStorage\.getItem\("wukong-batch-import-history-v1"\)/,"Le bilan précédent et la valeur brute sont mémorisés avant la préparation");
  assert.match(app,/if\(previousReport\)localStorage\.setItem\("wukong-last-batch-import-report",JSON\.stringify\(previousReport\)\)/,"Le bilan précédent est restauré si la validation du nouveau lot échoue");
  assert.ok(sw.includes('const CACHE="wukong-shell-v10-'),"Cache PWA renouvelé");
 });
