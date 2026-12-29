@@ -1482,3 +1482,14 @@ check("V10.139 — contrôle de cohérence des compteurs d’import", () => {
  assert.match(css,/batch-integrity-metrics/,"Le panneau de contrôle doit rester lisible sur mobile");
  assert.ok(sw.includes('const CACHE="wukong-shell-v10-139"'),"Cache PWA renouvelé");
 });
+
+
+check("V10.140 — contrôle préalable du manifeste ZIP", () => {
+ assert.match(app,/function validatePreparedBatchManifest\(/,"Validation du manifeste avant activation du lot");
+ assert.match(app,/Identifiants de tâches dupliqués/,"Les identifiants de tâches doivent être uniques");
+ assert.match(app,/tâche\(s\) sans source associée/,"Les tâches sans source doivent bloquer la préparation");
+ assert.match(app,/association\(s\) vers une tâche inexistante/,"Les références vers des tâches inconnues doivent bloquer la préparation");
+ assert.match(app,/L’ancien import reste conservé/,"Un lot incohérent ne doit pas remplacer l’ancien import");
+ assert.equal((app.match(/validatePreparedBatchManifest\(unique,batchQueue,sourceIds\)/g)||[]).length,2,"Les deux chemins de préparation doivent effectuer le contrôle");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-140"'),"Cache PWA renouvelé");
+});
