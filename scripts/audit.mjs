@@ -1143,7 +1143,7 @@ check("V10.148 — file compacte et accès direct au début / à la fin", () => 
   assert.match(app, /data-batch-scroll="top"/, "Raccourci vers le début absent");
   assert.match(app, /data-batch-scroll="bottom"/, "Raccourci vers la fin absent");
   assert.match(app, /scrollIntoView\(\{block:jump\.dataset\.batchScroll/, "Les raccourcis de navigation ne sont pas opérationnels");
-  assert.match(html, /version 10\.149/, "Version visible non actualisée");
+  assert.match(html, /version 10\.150/, "Version visible non actualisée");
   assert.match(sw, /wukong-shell-v10-150/, "Cache PWA non actualisé");
 });
 
@@ -1165,7 +1165,7 @@ check("V10.149 — précontrôle obligatoire et restauration non destructive ava
  assert.match(app,/batchReanalysisPreflight\.signature!==signature/,"Le contrôle ne devient pas invalide si la file change");
  assert.match(html,/id="verifyBatchReanalysisBtn"/,"Le bouton de précontrôle est absent");
  assert.match(html,/id="batchReanalysisPreflight"/,"Le bilan du précontrôle est absent");
- assert.match(html,/version 10\.149/,"Version visible non actualisée");
+ assert.match(html,/version 10\.150/,"Version visible non actualisée");
  assert.match(sw,/wukong-shell-v10-150/,"Cache PWA non actualisé");
 });
 
@@ -1233,9 +1233,9 @@ check("Compteur Tous inclut les PDF orphelins visibles", () => {
 
 
 check("Intégrité stricte des morceaux des fichiers volumineux", () => {
-  assert.match(app, /const CHUNK_SIZE=1024\*1024,total=Number\(meta\.size\|\|0\),expectedCount=Math\.ceil\(total\/CHUNK_SIZE\)/,
-    "Le nombre de morceaux attendu doit être calculé depuis la taille du fichier");
-  assert.match(app, /records\.every\(\(item,index\)=>item\.index===index&&Number\(item\.blob\?\.size\|\|0\)===Math\.min\(CHUNK_SIZE,total-index\*CHUNK_SIZE\)\)/,
+  assert.match(app, /function calculateChunkPersistenceIntegrity\(meta,records=\[\]\)/,
+    "Le calcul partagé du nombre de morceaux et des octets attendus est absent");
+  assert.match(app, /ordered\.every\(\(item,index\)=>Number\(item\.index\)===index&&Number\(item\.blob\?\.size\|\|0\)===Math\.min\(CHUNK_SIZE,total-index\*CHUNK_SIZE\)\)/,
     "Chaque morceau doit être présent, dans l’ordre et à la taille attendue");
   assert.match(app, /Fichier temporaire incomplet ou morceaux désordonnés/,
     "Une corruption doit être signalée sans effacer les morceaux conservés");
