@@ -583,3 +583,10 @@ Le bouton global d’analyse Gemini traite désormais aussi les PDF isolés, en 
 - Il compare le nombre d’éléments de file annoncé au nombre d’identifiants de tâches uniques retrouvés dans les résultats, les travaux conservés et les associations du manifeste.
 - Il signale les résultats dupliqués, les statuts inconnus et les tâches du manifeste sans résultat ni travail local.
 - Les écarts sont visibles dans un panneau dédié et ne déclenchent aucune suppression ni correction automatique.
+
+
+## V10.140 — contrôle préalable du lot ZIP
+- Avant d’activer un nouveau lot, le manifeste est comparé aux fichiers extraits et aux identifiants de tâches préparées.
+- Les identifiants de sources et de tâches doivent être uniques.
+- Chaque tâche préparée doit être référencée par au moins une source ; aucune association ne peut viser une tâche inexistante.
+- En cas d’écart, l’activation du nouveau lot est refusée et l’ancien import reste conservé. Aucun média n’est supprimé.
