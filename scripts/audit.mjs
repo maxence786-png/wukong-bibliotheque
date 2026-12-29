@@ -1470,3 +1470,15 @@ check("V10.138 — récupération des bilans d’import manquants", () => {
  assert.match(css,/import-recovery-panel/,"Panneau de récupération adapté au mobile");
  assert.ok(sw.includes('const CACHE="wukong-shell-v10-138"'),"Cache PWA renouvelé");
 });
+
+
+check("V10.139 — contrôle de cohérence des compteurs d’import", () => {
+ assert.match(app,/manifestTaskIds=new Set/,"Les identifiants de tâches du manifeste doivent être dédupliqués");
+ assert.match(app,/observedTaskIds=new Set/,"Les tâches retrouvées doivent être rapprochées des résultats et travaux locaux");
+ assert.match(app,/duplicateResultIds/,"Les résultats dupliqués doivent être détectés");
+ assert.match(app,/unaccountedManifestTasks/,"Les tâches sans résultat ni travail doivent être signalées");
+ assert.match(app,/batch-integrity-panel/,"Un panneau de cohérence doit être affiché dans le bilan");
+ assert.match(app,/Un écart est signalé, jamais corrigé par suppression/,"Aucune suppression automatique en cas d’écart");
+ assert.match(css,/batch-integrity-metrics/,"Le panneau de contrôle doit rester lisible sur mobile");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-139"'),"Cache PWA renouvelé");
+});
