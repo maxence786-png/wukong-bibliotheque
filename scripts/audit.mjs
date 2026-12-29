@@ -1146,6 +1146,28 @@ check("V10.148 — file compacte et accès direct au début / à la fin", () => 
   assert.match(sw, /wukong-shell-v10-148/, "Cache PWA non actualisé");
 });
 
+check("V10.149 — précontrôle obligatoire et restauration non destructive avant réanalyse", () => {
+ assert.match(app,/function calculateBatchReanalysisReadiness\(/,"Calcul de précontrôle absent");
+ const start=app.indexOf("function calculateBatchReanalysisReadiness("),end=app.indexOf("\nfunction batchReanalysisSignature(",start),source=app.slice(start,end);
+ const context={};vm.runInNewContext(source+";globalThis.calculateBatchReanalysisReadiness=calculateBatchReanalysisReadiness;",context);
+ const calc=context.calculateBatchReanalysisReadiness;
+ const good={candidateCount:4,keyAvailable:true,databaseAvailable:true,missingJobs:0,unreadablePdfs:0,storageWritable:true,freeBytes:20*1024*1024};
+ assert.equal(calc(good).ready,true,"Un lot intégralement vérifié doit être autorisé");
+ for(const change of [{keyAvailable:false},{databaseAvailable:false},{missingJobs:1},{unreadablePdfs:1},{storageWritable:false},{freeBytes:1024}])assert.equal(calc({...good,...change}).ready,false,"Un contrôle essentiel défaillant doit bloquer le lancement");
+ assert.match(app,/async function verifyBatchReanalysisReady\(/,"Vérification réelle avant réanalyse absente");
+ assert.match(app,/await loadChunkedFile\(q\.pdf\)/,"Les PDF ne sont pas relus depuis le stockage");
+ assert.match(app,/await validatePdfFile\(file\)/,"Les PDF ne sont pas validés avant envoi");
+ assert.match(app,/await testBatchJobStoreWrite\(\)/,"Le stockage n’est pas testé en écriture");
+ assert.match(app,/await saveJobsAtomically\(updates\)/,"La sauvegarde préalable des fiches n’est pas atomique");
+ assert.match(app,/parsedBeforeReanalysis/,"Les champs précédents ne sont pas sauvegardés");
+ assert.match(app,/data-batch-restore-reanalysis/,"La restauration des anciennes fiches est absente");
+ assert.match(app,/batchReanalysisPreflight\.signature!==signature/,"Le contrôle ne devient pas invalide si la file change");
+ assert.match(html,/id="verifyBatchReanalysisBtn"/,"Le bouton de précontrôle est absent");
+ assert.match(html,/id="batchReanalysisPreflight"/,"Le bilan du précontrôle est absent");
+ assert.match(html,/version 10\.149/,"Version visible non actualisée");
+ assert.match(sw,/wukong-shell-v10-149/,"Cache PWA non actualisé");
+});
+
 console.log("\nAudit Wukong terminé.");
 
 check("Accès mobile direct à l'importation en masse", () => {
