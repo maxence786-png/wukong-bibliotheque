@@ -1,3 +1,7 @@
+## V10.160 — diagnostic des associations ambiguës
+
+L’export structurel des lots expose désormais, sans contenu de média, les indicateurs d’ambiguïté vidéo/PDF/descriptif, les méthodes et scores de rapprochement, les demandes de confirmation et les métadonnées des candidats conservés. Les compteurs distinguent les ambiguïtés PDF et descriptif. Cela permet d’identifier la cause d’un blocage d’import sans exporter les médias ni modifier les données locales.
+
 ## V10.159 — intégrité des identifiants source
 
 Le contrôle de cohérence des lots vérifie désormais que chaque ligne du manifeste possède un identifiant source non vide et unique. Un manifeste qui répète un identifiant ou qui comporte une source sans identifiant est refusé avant la réanalyse Gemini, même si les nombres de lignes et de tâches semblent correspondre. Cette vérification protège notamment contre les reconstructions de bilan dont les compteurs seraient exacts mais la provenance ambiguë.

@@ -1828,6 +1828,16 @@ function buildBatchDiagnosticExport({batchId,jobs=[],report=null,generatedAt=new
    errors:{gemini:safeDiagnosticError(job.geminiAnalysisError),import:safeDiagnosticError(job.lastError),pdf:safeDiagnosticError(job.pdfError)},
    quotaLimited:/\b429\b|quota|rate.?limit|resource_exhausted/i.test(String(job.geminiAnalysisError||"")),
    batchInputCounts:job.batchInputCounts&&typeof job.batchInputCounts==="object"?{...job.batchInputCounts}:null,
+   association:{
+    pdfAmbiguous:!!job.pdfAmbiguous,textAmbiguous:!!job.textAmbiguous,
+    pdfNeedsConfirmation:!!job.pdfNeedsConfirmation,textNeedsConfirmation:!!job.textNeedsConfirmation,
+    pdfMatchMethod:job.pdfMatchMethod??null,textMatchMethod:job.textMatchMethod??null,
+    pdfMatchScore:Number.isFinite(Number(job.pdfMatchScore))?Number(job.pdfMatchScore):null,
+    textMatchScore:Number.isFinite(Number(job.textMatchScore))?Number(job.textMatchScore):null,
+    pdfCandidates:(Array.isArray(job.pdfCandidates)?job.pdfCandidates:[]).map((item,index)=>({index,name:item?.name??item?.meta?.name??null,size:item?.size??item?.meta?.size??null,sourceId:item?.sourceId??item?.meta?.sourceId??null,role:item?.role??item?.meta?.role??null})),
+    textCandidates:(Array.isArray(job.textCandidates)?job.textCandidates:Array.isArray(job.descriptorCandidates)?job.descriptorCandidates:[]).map((item,index)=>({index,name:item?.name??item?.meta?.name??null,size:item?.size??item?.meta?.size??null,sourceId:item?.sourceId??item?.meta?.sourceId??null,role:item?.role??item?.meta?.role??null})),
+    archiveName:job.archiveName??null
+   },
    media:refs
   };
  });
@@ -1869,6 +1879,12 @@ function buildBatchDiagnosticExport({batchId,jobs=[],report=null,generatedAt=new
   privacy:{containsMediaBytes:false,containsMediaContent:false,containsApiKeys:false,readOnly:true},
   counts:{tasks:tasks.length,uniqueTaskIds:new Set(tasks.map(task=>String(task.id??""))).size,expectedTasks,
    geminiErrors:tasks.filter(task=>task.geminiStatus==="error").length,geminiQuotaErrors:tasks.filter(task=>task.quotaLimited).length,
+   ambiguousPdfTasks:tasks.filter(task=>task.association.pdfAmbiguous).length,
+   ambiguousTextTasks:tasks.filter(task=>task.association.textAmbiguous).length,
+   pdfNeedsConfirmationTasks:tasks.filter(task=>task.association.pdfNeedsConfirmation).length,
+   textNeedsConfirmationTasks:tasks.filter(task=>task.association.textNeedsConfirmation).length,
+   pdfCandidateFiles:tasks.reduce((sum,task)=>sum+task.association.pdfCandidates.length,0),
+   textCandidateFiles:tasks.reduce((sum,task)=>sum+task.association.textCandidates.length,0),
    sourceIds:sourceTasks.size,expectedSources,manifestSources:sourceRows.length,results:results.length,
    taskCountDelta:expectedTasks==null?null:tasks.length-expectedTasks,
    sourceCountDelta:expectedSources==null?null:sourceTasks.size-expectedSources},
@@ -2526,7 +2542,7 @@ async function reconcileLastBatchImport(){
  manifestSearch?.addEventListener("input",applyManifestFilter);manifestStatus?.addEventListener("change",applyManifestFilter);
  host.dataset.reconciliation=JSON.stringify(summary);toast("Réconciliation terminée : "+summary.pending+" en attente, "+summary.unreported+" sans résultat.");
 }
-function exportBatchReconciliation(){const host=$("#batchReconciliation"),raw=host?.dataset.reconciliation;if(!raw){toast("Lance d’abord la réconciliation.");return;}const data=JSON.parse(raw);downloadBlob(new Blob([JSON.stringify({application:"Wukong",version:"10.159",reconciliation:data},null,2)],{type:"application/json"}),"wukong-reconciliation-"+new Date().toISOString().slice(0,10)+".json");}
+function exportBatchReconciliation(){const host=$("#batchReconciliation"),raw=host?.dataset.reconciliation;if(!raw){toast("Lance d’abord la réconciliation.");return;}const data=JSON.parse(raw);downloadBlob(new Blob([JSON.stringify({application:"Wukong",version:"10.160",reconciliation:data},null,2)],{type:"application/json"}),"wukong-reconciliation-"+new Date().toISOString().slice(0,10)+".json");}
 function exportBatchSourceManifestCsv(){
  const report=loadLastBatchImportReport(),manifest=Array.isArray(report?.manifest)?report.manifest:null;if(!manifest){toast("Ce lot ne possède pas de manifeste détaillé. Prépare un nouveau lot avec la V10.110 ou ultérieure.");return;}
  const resultsById=new Map((report.results||[]).map(item=>[String(item.id),item]));
