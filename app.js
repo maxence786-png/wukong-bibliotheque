@@ -1933,38 +1933,47 @@ function buildBatchStorageIntegrityDiagnostic({batchId,jobs=[],checks=[],generat
 async function exportBatchStorageIntegrityDiagnostic(batchId){
  const jobs=(await allJobs()).filter(job=>String(job.batchId)===String(batchId)&&job.state!=="deleted");
  if(!jobs.length){toast("Aucune tâche de ce lot n’est disponible pour vérifier les médias.");return false;}
- const refs=new Map();
- const add=(meta,role)=>{
+ const refs=new Map(),unverifiableMetadata=[],jobIds=new Set(jobs.map(job=>String(job.id||"")));
+ const add=(job,meta,role,index=null)=>{
   if(!meta||typeof meta!=="object")return;
-  const jobId=String(meta.jobId||""),storageRole=String(meta.role||role||"");
-  if(!jobId||!storageRole)return;
-  refs.set(jobId+"|"+storageRole,meta);
+  const jobId=String(meta.jobId||job.id||""),storageRole=String(meta.role||role||"");
+  if(!jobId||!storageRole){unverifiableMetadata.push({taskId:String(job.id||""),role,index,name:meta.name||null,size:Number(meta.size||0),reason:"Identifiant de stockage ou rôle absent"});return;}
+  const key=jobId+"|"+storageRole,entry=refs.get(key)||{meta,owners:[],conflict:false};
+  const signature=value=>JSON.stringify({name:String(value.name||""),size:Number(value.size||0),jobId:String(value.jobId||job.id||""),role:String(value.role||role||"")});
+  if(signature(entry.meta)!==signature(meta))entry.conflict=true;
+  entry.owners.push({taskId:String(job.id||""),role,index,name:meta.name||null});
+  refs.set(key,entry);
  };
  for(const job of jobs){
-  for(const role of ["video","pdf","descriptor"])add(job[role],role);
-  for(const meta of job.pdfs||[])add(meta,"pdf");
-  for(const item of job.pdfCandidates||[])add(item?.meta||item,"pdf-candidate");
+  for(const role of ["video","pdf","descriptor"])add(job,job[role],role);
+  for(const [index,meta] of (Array.isArray(job.pdfs)?job.pdfs:[]).entries())add(job,meta,"pdfs",index);
+  for(const [index,item] of (Array.isArray(job.pdfCandidates)?job.pdfCandidates:[]).entries())add(job,item?.meta||item,"pdfCandidates",index);
+ }
+ const records=await committedStoreRequest(CHUNK_STORE,"readonly",store=>store.getAll());
+ const recordsByKey=new Map();
+ for(const record of records){
+  const jobId=String(record.jobId||"");
+  if(!jobIds.has(jobId))continue;
+  const key=jobId+"|"+String(record.role||"");
+  if(!recordsByKey.has(key))recordsByKey.set(key,[]);
+  recordsByKey.get(key).push(record);
  }
  const checks=[];let index=0;
- for(const [key,meta] of refs){
-  index++;
+ for(const [key,entry] of refs){
+  index++;const meta=entry.meta,group=recordsByKey.get(key)||[];
   if($("#batchProgress"))$("#batchProgress").textContent="Vérification des médias locaux "+index+"/"+refs.size+" · "+(meta.name||"fichier");
-  try{
-   const result=await verifyChunkedFilePersistence(meta);
-   checks.push({key,status:"ok",expectedChunks:result.expectedCount,actualChunks:result.actualCount,expectedBytes:result.expectedBytes,actualBytes:result.actualBytes});
-  }catch(error){
-   checks.push({key,status:"erreur",expectedChunks:Number(meta.expectedChunks||0),actualChunks:null,expectedBytes:Number(meta.size||0),actualBytes:null,error:String(error?.message||error).slice(0,400)});
-  }
+  const integrity=calculateChunkPersistenceIntegrity(meta,group);
+  checks.push({key,status:entry.conflict||!integrity.ok?"erreur":"ok",expectedChunks:integrity.expectedCount,actualChunks:integrity.actualCount,expectedBytes:integrity.expectedBytes,actualBytes:integrity.actualBytes,metadataConflict:entry.conflict,owners:entry.owners,error:entry.conflict?"Plusieurs références incompatibles pointent vers le même stockage.":integrity.ok?null:"Nombre, index ou taille des morceaux incohérent."});
  }
- const payload=buildBatchStorageIntegrityDiagnostic({batchId,jobs,checks});
+ const unreferencedChunkGroups=[...recordsByKey.entries()].filter(([key])=>!refs.has(key)).map(([key,items])=>({key,chunkCount:items.length,bytes:items.reduce((sum,item)=>sum+Number(item.blob?.size||0),0)}));
+ const payload=buildBatchStorageIntegrityDiagnostic({batchId,jobs,checks,unreferencedChunkGroups,unverifiableMetadata});
  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
  const safeBatch=String(batchId).replace(/[^a-z0-9_-]/gi,"-").slice(0,60)||"lot";
  downloadBlob(blob,"wukong-integrite-medias-"+safeBatch+"-"+new Date().toISOString().slice(0,10)+".json");
- if($("#batchProgress"))$("#batchProgress").textContent="Vérification terminée : "+payload.counts.verifiedMedia+"/"+payload.counts.media+" médias intègres · "+payload.counts.failedMedia+" erreur(s). Aucun média n’a été modifié.";
+ if($("#batchProgress"))$("#batchProgress").textContent="Vérification terminée : "+payload.counts.verifiedMedia+"/"+payload.counts.media+" médias intègres · "+payload.counts.failedMedia+" erreur(s) · "+unreferencedChunkGroups.length+" groupe(s) de morceaux sans référence. Aucun média n’a été modifié.";
  toast("Diagnostic d’intégrité exporté sans modifier les médias.");
  return payload;
 }
-
 async function exportBatchStructureDiagnostic(batchId){
  const jobs=(await allJobs()).filter(job=>String(job.batchId)===String(batchId)&&job.state!=="deleted");
  if(!jobs.length){toast("Aucune tâche de ce lot n’est disponible pour le diagnostic.");return false;}
