@@ -2018,7 +2018,14 @@ async function rebuildPendingBatchReport(batchId){
 }
 async function findImportedJobsMissingReports(){
  const [jobs,last]=await Promise.all([allJobs(),Promise.resolve(loadLastBatchImportReport())]),history=loadBatchImportHistory(),reports=[...(last?[last]:[]),...history],known=new Map();
- for(const report of reports)if(report?.batchId)known.set(String(report.batchId),new Set((report.results||[]).map(item=>String(item.id))));
+ // Les bilans sont des instantanés append-only : conserver l’union des résultats
+ // évite qu’un ancien élément d’historique masque un résultat plus récent du même lot.
+ for(const report of reports){
+  if(!report?.batchId)continue;
+  const batchId=String(report.batchId),ids=known.get(batchId)||new Set();
+  for(const item of Array.isArray(report.results)?report.results:[])if(item?.id!==null&&item?.id!==undefined&&String(item.id)!=="")ids.add(String(item.id));
+  known.set(batchId,ids);
+ }
  const groups=new Map();
  for(const job of jobs.filter(item=>item.imported&&item.batchId)){
   const batchId=String(job.batchId),ids=known.get(batchId),hasResult=ids?.has(String(job.id));
@@ -2614,7 +2621,7 @@ async function reconcileLastBatchImport(){
  manifestSearch?.addEventListener("input",applyManifestFilter);manifestStatus?.addEventListener("change",applyManifestFilter);
  host.dataset.reconciliation=JSON.stringify(summary);toast("Réconciliation terminée : "+summary.pending+" en attente, "+summary.unreported+" sans résultat.");
 }
-function exportBatchReconciliation(){const host=$("#batchReconciliation"),raw=host?.dataset.reconciliation;if(!raw){toast("Lance d’abord la réconciliation.");return;}const data=JSON.parse(raw);downloadBlob(new Blob([JSON.stringify({application:"Wukong",version:"10.166",reconciliation:data},null,2)],{type:"application/json"}),"wukong-reconciliation-"+new Date().toISOString().slice(0,10)+".json");}
+function exportBatchReconciliation(){const host=$("#batchReconciliation"),raw=host?.dataset.reconciliation;if(!raw){toast("Lance d’abord la réconciliation.");return;}const data=JSON.parse(raw);downloadBlob(new Blob([JSON.stringify({application:"Wukong",version:"10.167",reconciliation:data},null,2)],{type:"application/json"}),"wukong-reconciliation-"+new Date().toISOString().slice(0,10)+".json");}
 function exportBatchSourceManifestCsv(){
  const report=loadLastBatchImportReport(),manifest=Array.isArray(report?.manifest)?report.manifest:null;if(!manifest){toast("Ce lot ne possède pas de manifeste détaillé. Prépare un nouveau lot avec la V10.110 ou ultérieure.");return;}
  const resultsById=new Map((report.results||[]).map(item=>[String(item.id),item]));

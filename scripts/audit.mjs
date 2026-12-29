@@ -1899,7 +1899,7 @@ check("V10.163 — diagnostic non destructif d’intégrité des médias de lot"
  assert.equal(result.counts.allMediaVerified,false);assert.equal(result.counts.tasksWithoutSourceIds,2);
  assert.equal(result.privacy.readOnly,true);assert.equal(result.privacy.containsMediaBytes,false);
  assert.equal(result.media.some(item=>Object.hasOwn(item,"blob")),false);
- assert.match(app,/data-verify-batch-storage/);assert.ok(app.includes('version:"10.166"'));assert.ok(html.includes("version 10.166"));assert.ok(sw.includes("wukong-shell-v10-166"));
+ assert.match(app,/data-verify-batch-storage/);assert.ok(app.includes('version:"10.167"'));assert.ok(html.includes("version 10.167"));assert.ok(sw.includes("wukong-shell-v10-166"));
 });
 
 check("V10.165 — réconciliation des morceaux orphelins et références conflictuelles",()=>{
@@ -1914,16 +1914,16 @@ check("V10.165 — réconciliation des morceaux orphelins et références confli
  assert.equal(result.counts.allMediaVerified,false);assert.equal(result.unreferencedChunkGroups[0].bytes,15);
  assert.equal(result.media.find(item=>item.storageRole==="pdf"&&item.storageJobId==="job-1").metadataConflict,true);
  assert.equal(result.privacy.readOnly,true);assert.equal(result.privacy.containsMediaBytes,false);
- assert.ok(app.includes("store.getAll()"));assert.ok(app.includes('version:"10.166"'));
- assert.ok(html.includes("version 10.166"));assert.ok(sw.includes("wukong-shell-v10-166"));
+ assert.ok(app.includes("store.getAll()"));assert.ok(app.includes('version:"10.167"'));
+ assert.ok(html.includes("version 10.167"));assert.ok(sw.includes("wukong-shell-v10-166"));
 });
 
-check("V10.166 — diagnostic accessible aussi aux lots déjà intégrés sans bilan",()=>{
+check("V10.167 — diagnostic accessible aussi aux lots déjà intégrés sans bilan",()=>{
  assert.match(app,/Résultats terminés à réconcilier/);
  assert.match(app,/recoverableBatches\.map\(item=>[\s\S]*?data-export-batch-structure/);
  assert.match(app,/recoverableBatches\.map\(item=>[\s\S]*?data-verify-batch-storage/);
  assert.match(app,/data-rebuild-import-report/);
- assert.ok(app.includes('version:"10.166"'));assert.ok(html.includes("version 10.166"));assert.ok(sw.includes("wukong-shell-v10-166"));
+ assert.ok(app.includes('version:"10.167"'));assert.ok(html.includes("version 10.167"));assert.ok(sw.includes("wukong-shell-v10-166"));
 });
 
 check("V10.165 — statut global du stockage exigeant la prise en compte des morceaux orphelins",()=>{
@@ -1938,5 +1938,25 @@ check("V10.165 — statut global du stockage exigeant la prise en compte des mor
  assert.equal(orphaned.counts.allMediaVerified,false);assert.equal(orphaned.counts.storageFullyAccounted,false);assert.equal(orphaned.counts.unreferencedChunkBytes,15);
  const duplicate=build({batchId:"duplicate",jobs:[job,{...job}],checks:[{key:"job-1|video",status:"ok",expectedChunks:1,actualChunks:1,expectedBytes:10,actualBytes:10}]});
  assert.equal(duplicate.counts.duplicateTaskIds,1);assert.equal(duplicate.counts.storageFullyAccounted,false);
- assert.ok(app.includes('version:"10.166"'));assert.ok(html.includes("version 10.166"));assert.ok(sw.includes("wukong-shell-v10-166"));
+ assert.ok(app.includes('version:"10.167"'));assert.ok(html.includes("version 10.167"));assert.ok(sw.includes("wukong-shell-v10-166"));
+});
+
+
+checkAsync("V10.167 — un ancien bilan d’historique ne masque pas les résultats récents",async()=>{
+ const start=app.indexOf("function findImportedJobsMissingReports("),end=app.indexOf("\\nasync function rebuildImportedBatchReport",start);
+ assert.ok(start>=0&&end>start,"La détection des marqueurs importés sans bilan doit exister");
+ const context={
+  allJobs:async()=>[
+   {id:"job-1",batchId:"batch-a",imported:true,createdAt:1},
+   {id:"job-2",batchId:"batch-a",imported:true,createdAt:2},
+   {id:"job-3",batchId:"batch-a",imported:true,createdAt:3}
+  ],
+  loadLastBatchImportReport:()=>({batchId:"batch-a",results:[{id:"job-1"},{id:"job-2"}]}),
+  loadBatchImportHistory:()=>[{batchId:"batch-a",results:[{id:"job-1"}]}]
+ };
+ vm.runInNewContext(app.slice(start,end)+"\\nglobalThis.run=findImportedJobsMissingReports;",context);
+ const missing=await context.run();
+ assert.equal(missing.length,1,"Un seul lot doit être signalé");
+ assert.deepEqual(Array.from(missing[0].jobs,item=>item.id),["job-3"],"L’ancien instantané ne doit pas faire réapparaître job-2 comme résultat manquant");
+ assert.ok(app.includes('version:"10.167"'));assert.ok(html.includes("version 10.167"));assert.ok(sw.includes("wukong-shell-v10-167"));
 });
