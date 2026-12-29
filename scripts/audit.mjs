@@ -1144,7 +1144,7 @@ check("V10.148 — file compacte et accès direct au début / à la fin", () => 
   assert.match(app, /data-batch-scroll="bottom"/, "Raccourci vers la fin absent");
   assert.match(app, /scrollIntoView\(\{block:jump\.dataset\.batchScroll/, "Les raccourcis de navigation ne sont pas opérationnels");
   assert.match(html, /version 10\.150/, "Version visible non actualisée");
-  assert.match(sw, /wukong-shell-v10-150/, "Cache PWA non actualisé");
+  assert.match(sw, /wukong-shell-v10-151/, "Cache PWA non actualisé");
 });
 
 check("V10.149 — précontrôle obligatoire et restauration non destructive avant réanalyse", () => {
@@ -1166,7 +1166,7 @@ check("V10.149 — précontrôle obligatoire et restauration non destructive ava
  assert.match(html,/id="verifyBatchReanalysisBtn"/,"Le bouton de précontrôle est absent");
  assert.match(html,/id="batchReanalysisPreflight"/,"Le bilan du précontrôle est absent");
  assert.match(html,/version 10\.150/,"Version visible non actualisée");
- assert.match(sw,/wukong-shell-v10-150/,"Cache PWA non actualisé");
+ assert.match(sw,/wukong-shell-v10-151/,"Cache PWA non actualisé");
 });
 
 check("V10.150 — intégrité réelle des morceaux médias après écriture", () => {
@@ -1195,7 +1195,32 @@ check("V10.150 — ergonomie de navigation des grandes files sur mobile", () => 
   assert.match(app,/data-batch-scroll="top"/,"Accès direct au début absent");
   assert.match(app,/data-batch-scroll="bottom"/,"Accès direct à la fin absent");
   assert.match(html,/version 10\.150/,"Version visible non actualisée");
-  assert.match(sw,/wukong-shell-v10-150/,"Cache PWA non actualisé");
+  assert.match(sw,/wukong-shell-v10-151/,"Cache PWA non actualisé");
+});
+
+check("V10.151 — conservation des sources lors d’une interruption", () => {
+  const start=app.indexOf("function attachStagedImportMeta("),end=app.indexOf("\nasync function recordStagedImportMeta",start);
+  assert.ok(start>=0&&end>start,"Association des médias aux marqueurs de préparation absente");
+  const context={};vm.runInNewContext(app.slice(start,end)+";globalThis.attachStagedImportMeta=attachStagedImportMeta;",context);
+  const attach=context.attachStagedImportMeta,job={id:"job-1"};
+  attach(job,"video",{name:"combat.mp4",size:12,jobId:"job-1",role:"video"});
+  assert.equal(job.video.name,"combat.mp4","La vidéo doit rester référencée dès sa persistance");
+  attach(job,"pdf-candidate-0",{name:"fiche.pdf",size:7,jobId:"job-1",role:"pdf-candidate-0"});
+  assert.equal(job.pdfCandidates[0].meta.name,"fiche.pdf","Les PDF candidats doivent rester référencés pendant la préparation");
+  assert.match(app,/async function recordStagedImportMeta\([\s\S]*?job\.state="interrupted";job\.activationState="staging";job\.preparationOnly=true/,"Une source en échec ne crée pas de marqueur de récupération isolé");
+  assert.match(app,/async function persistBlobInChunks\([\s\S]*?recordStagedImportMeta\(jobId,role,partialMeta,error\)/,"Un échec d’écriture classique ne conserve pas ses métadonnées partielles");
+  assert.match(app,/async function storeZipEntryInChunks\([\s\S]*?recordStagedImportMeta\(jobId,role,partialMeta,error\)/,"Un échec d’extraction ZIP ne conserve pas ses métadonnées partielles");
+  const persist=app.slice(app.indexOf("async function persistBlobInChunks("),app.indexOf("\nasync function loadChunkedFile",app.indexOf("async function persistBlobInChunks(")));
+  const zip=app.slice(app.indexOf("async function storeZipEntryInChunks("),app.indexOf("\nconst $=",app.indexOf("async function storeZipEntryInChunks(")));
+  assert.doesNotMatch(persist,/deleteImportChunks\(jobId,role\)/,"Un échec d’écriture ne doit pas effacer les morceaux déjà sauvegardés");
+  assert.doesNotMatch(zip,/deleteImportChunks\(jobId,role\)/,"Un échec ZIP ne doit pas effacer les morceaux déjà sauvegardés");
+  const prepare=app.slice(app.indexOf("async function prepareBatch("),app.indexOf("\nasync function cleanupImportedQueueChunks",app.indexOf("async function prepareBatch(")));
+  assert.match(prepare,/Préparation interrompue : sources et morceaux conservés hors de la file active/,"Le lot interrompu n’est pas marqué comme récupérable et isolé");
+  assert.doesNotMatch(prepare,/for\(const id of createdIds\)\{try\{await deleteImportChunks/,"L’échec de préparation détruit encore les morceaux");
+  assert.match(app,/batchQueue=jobs\.filter\(q=>q\.state!==\"retired\"&&!q\.imported&&!q\.preparationOnly\)/,"Les lots incomplets doivent rester hors de la file active");
+  assert.match(app,/data-diagnostic-verify=/,"L’interface ne permet pas de vérifier les médias conservés");
+  assert.match(html,/version 10\.151/,"Version visible non actualisée");
+  assert.match(sw,/wukong-shell-v10-151/,"Cache PWA non renouvelé");
 });
 
 console.log("\nAudit Wukong terminé.");
@@ -1605,7 +1630,7 @@ check("V10.145 — pause du lot si le bilan ne peut pas être sauvegardé", () =
  assert.match(app,/if\(!reportSaved\)\{storageBlocked=true/, "Un échec de sauvegarde du bilan suspend immédiatement le lot");
  assert.match(app,/for\(let i=0;i<chosen\.length&&!storageBlocked;i\+\+\)/, "Aucun élément suivant n’est traité après la suspension");
  assert.match(app,/Bilan non sauvegardé : le marqueur importé reste dans IndexedDB/, "Le marqueur reste conservé pour la reprise");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-150"'), "Cache PWA V10.148 renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-151"'), "Cache PWA V10.148 renouvelé");
 });
 
 check("V10.146 — réconciliation stricte sans compensation des compteurs", () => {
@@ -1618,7 +1643,7 @@ check("V10.146 — réconciliation stricte sans compensation des compteurs", () 
  assert.match(app,/key:"links"/,"Les liens entre sources et tâches doivent faire partie du contrôle de cohérence");
  assert.match(app,/key:"report"/,"Un échec de sauvegarde du rapport doit empêcher le statut cohérent");
  assert.match(app,/version:"10\.148"/,"L’export de réconciliation doit annoncer la version courante");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-150"'),"Cache PWA V10.148 renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-151"'),"Cache PWA V10.148 renouvelé");
 });
 
 check("V10.147 — scénarios comportementaux réels de réconciliation ZIP", () => {
