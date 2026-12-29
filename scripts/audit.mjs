@@ -1532,7 +1532,7 @@ check("V10.145 — pause du lot si le bilan ne peut pas être sauvegardé", () =
  assert.match(app,/if\(!reportSaved\)\{storageBlocked=true/, "Un échec de sauvegarde du bilan suspend immédiatement le lot");
  assert.match(app,/for\(let i=0;i<chosen\.length&&!storageBlocked;i\+\+\)/, "Aucun élément suivant n’est traité après la suspension");
  assert.match(app,/Bilan non sauvegardé : le marqueur importé reste dans IndexedDB/, "Le marqueur reste conservé pour la reprise");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-146"'), "Cache PWA renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-147"'), "Cache PWA renouvelé");
 });
 
 check("V10.146 — réconciliation stricte sans compensation des compteurs", () => {
@@ -1544,6 +1544,40 @@ check("V10.146 — réconciliation stricte sans compensation des compteurs", () 
  assert.match(app,/reportPersistenceOk=persistBatchImportReport\(report\)/,"La sauvegarde du bilan réconcilié doit être vérifiée");
  assert.match(app,/key:"links"/,"Les liens entre sources et tâches doivent faire partie du contrôle de cohérence");
  assert.match(app,/key:"report"/,"Un échec de sauvegarde du rapport doit empêcher le statut cohérent");
- assert.match(app,/version:"10\.146"/,"L’export de réconciliation doit annoncer la version courante");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-146"'),"Cache PWA V10.146 renouvelé");
+ assert.match(app,/version:"10\.147"/,"L’export de réconciliation doit annoncer la version courante");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-147"'),"Cache PWA V10.146 renouvelé");
+});
+
+check("V10.147 — scénarios comportementaux réels de réconciliation ZIP", () => {
+ const source=app.slice(app.indexOf("function calculateBatchIntegrity("),app.indexOf("\nasync function reconcileLastBatchImport"));
+ assert.ok(source.includes("function calculateBatchIntegrity"),"La fonction pure doit exister");
+ const context={};vm.runInNewContext(source+";globalThis.calculateBatchIntegrity=calculateBatchIntegrity;",context);
+ const calc=context.calculateBatchIntegrity;
+ const base={input:{extracted:2,queueItems:1},manifest:[{name:"video.mp4",queueItemIds:["job-1"]},{name:"fiche.pdf",queueItemIds:["job-1"]}]};
+ const oneJob=[{id:"job-1",batchId:"b",state:"done"}],oneResult=[{id:"job-1",status:"saved"}];
+ let r=calc({report:base,batchJobs:oneJob,results:oneResult,reportPersistenceOk:true});
+ assert.equal(r.integrityStatus,"cohérent","Une tâche liée à deux sources ne doit compter qu'une fois");
+ assert.equal(r.manifestTaskIds.size,1);
+ r=calc({report:{input:{extracted:2,queueItems:1},manifest:[]},reportPersistenceOk:true});
+ assert.equal(r.manifestMissing,true,"Un manifeste absent doit être signalé");
+ assert.equal(r.integrityStatus,"à vérifier");
+ r=calc({report:{input:{extracted:3,queueItems:1},manifest:[{queueItemId:"job-1"},{queueItemId:"job-1"}]},batchJobs:oneJob,results:oneResult,reportPersistenceOk:true});
+ assert.equal(r.manifestMismatch,true,"Un manifeste incomplet doit être signalé");
+ r=calc({report:{input:{extracted:1,queueItems:1},manifest:[{queueItemId:"job-1"}]},batchJobs:oneJob,results:[...oneResult,{id:"orphan-result",status:"saved"}],reportPersistenceOk:true});
+ assert.deepEqual(Array.from(r.unlinkedResultTasks),["orphan-result"]);
+ r=calc({report:{input:{extracted:1,queueItems:1},manifest:[{queueItemId:"job-1"}]},batchJobs:[...oneJob,{id:"orphan-job"}],results:oneResult,reportPersistenceOk:true});
+ assert.deepEqual(Array.from(r.unlinkedStoredTasks),["orphan-job"]);
+ r=calc({report:{input:{extracted:1,queueItems:1},manifest:[{queueItemId:"missing-job"}]},batchJobs:[],results:[],reportPersistenceOk:true});
+ assert.deepEqual(Array.from(r.unaccountedManifestTasks),["missing-job"]);
+ r=calc({report:{input:{extracted:1,queueItems:1},manifest:[{queueItemId:"job-1"}]},batchJobs:oneJob,results:[...oneResult,{id:"job-1",status:"mystery"}],reportPersistenceOk:true});
+ assert.equal(r.duplicateResultIds,1);
+ assert.equal(r.unknownResultStatuses,1);
+ r=calc({report:{input:{extracted:1,queueItems:1},manifest:[{queueItemId:"job-1"}]},batchJobs:[{id:"job-1",state:"processing",imported:false}],results:[],reportPersistenceOk:true});
+ assert.equal(r.integrityStatus,"cohérent","Un travail interrompu conservé et référencé doit rester traçable, sans être transformé en erreur");
+ r=calc({report:{input:{extracted:1,queueItems:1},manifest:[{queueItemId:"job-1"}]},batchJobs:oneJob,results:oneResult,reportPersistenceOk:false});
+ assert.equal(r.integrityStatus,"à vérifier","Un échec de sauvegarde doit bloquer la cohérence");
+ r=calc({report:{manifest:[],results:[{id:"legacy",status:"saved"}]},batchJobs:[],results:[{id:"legacy",status:"saved"}],reportPersistenceOk:true});
+ assert.equal(r.integrityStatus,"à vérifier","Un ancien rapport sans manifeste ne doit pas être certifié");
+ r=calc({report:{input:{extracted:1,queueItems:1},manifest:[{queueItemId:"job-1"}]},batchJobs:oneJob,results:[{status:"saved"}],reportPersistenceOk:true});
+ assert.equal(r.invalidResultIds,1,"Un résultat sans identifiant doit être détecté");
 });
