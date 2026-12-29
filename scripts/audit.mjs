@@ -1029,7 +1029,7 @@ check("V10.108 — réconciliation des lots et historique local non destructif",
  assert.match(app,/async function reconcileLastBatchImport\(/,"Réconciliation des travaux et résultats");
  assert.match(app,/file\.result=status/,"La réconciliation doit persister le statut final de chaque fichier source");
  assert.match(app,/const manifestCompleted=sourceRows\.filter\(item=>\["saved","duplicate"\]\.includes\(item\.status\)\)\.length/,"Le compteur des sources intégrées doit être calculé depuis les résultats réconciliés");
- assert.match(app,/version:"10\.136"/,"L'export JSON doit annoncer la version courante de l'application");
+ assert.match(app,/version:"10\.137"/,"L'export JSON doit annoncer la version courante de l'application");
  assert.match(app,/PDF candidats à confirmer/,"Le bilan doit rendre visibles les PDF candidats");
  assert.match(app,/unreportedItems/,"Travaux en attente sans résultat identifiés");
  assert.match(app,/missingTechniqueReferences/,"Références de fiches contrôlables");
@@ -1361,7 +1361,7 @@ check("V10.121 — filtre dédié aux PDF isolés dans la file", () => {
  assert.match(app,/data-batch-filter="orphan-pdf"/,"Un filtre PDF isolés doit être visible");
  assert.match(app,/batchQueueFilter==="orphan-pdf"\?orphanPdf:/,"Le filtre doit isoler les PDF sans vidéo");
  assert.match(app,/"orphan-pdf":batchQueue\.filter\(q=>q\.kind==="orphan-pdf"\)\.length/,"Le compteur PDF isolés doit refléter la file réelle");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-136"'),"Cache PWA renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-137"'),"Cache PWA renouvelé");
 });
 
 
@@ -1370,7 +1370,7 @@ check("V10.122 — validation de chaque PDF avant enregistrement", () => {
  assert.match(body,/for\(const pdfFile of q\.pdfs\)\{const pdfValidation=await validatePdfFile\(pdfFile\);if\(!pdfValidation\.ok\)throw new Error\("PDF invalide/, "Chaque PDF associé doit être vérifié avant l’enregistrement");
  assert.ok(body.indexOf("validatePdfFile(pdfFile)")<body.indexOf("commitImportedQueueItem(q,item"), "La validation PDF doit précéder toute sauvegarde de la fiche");
  assert.match(app,/async function validatePdfFile\(file\)/,"Le contrôle de signature PDF doit être centralisé");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-136"'),"Cache PWA renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-137"'),"Cache PWA renouvelé");
 });
 
 
@@ -1379,7 +1379,7 @@ check("V10.123 — bilan distinct des vidéos et PDF isolés", () => {
  assert.ok(app.includes("report.input?.orphanPdfItems"), "Le bilan doit distinguer les PDF isolés");
  assert.ok(app.includes("orphanPdfRemaining=batchQueue.filter"), "Le bilan final doit compter les PDF isolés séparément");
  assert.ok(app.includes('btn.disabled=!batchQueue.some(q=>!q.imported&&q.kind!=="orphan-pdf")'), "L’action d’import vidéo doit être désactivée lorsqu’il ne reste que des PDF à rattacher");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-136"'), "Cache PWA renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-137"'), "Cache PWA renouvelé");
 });
 
 
@@ -1389,7 +1389,7 @@ check("V10.124 — suggestions prudentes de rattachement des PDF isolés", () =>
  assert.match(app,/best\.dice-second\.dice<\.14/,"Les résultats trop proches ne doivent pas être proposés automatiquement");
  assert.match(app,/suggestTechniqueForOrphanPdf\(q\.pdf\?\.name\|\|\"\",existingTechniques\)/,"La file doit calculer une suggestion pour chaque PDF isolé");
  assert.match(app,/Vérifie avant de rattacher/,"La suggestion doit rester à confirmer par l'utilisateur");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-136"'),"Cache PWA renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-137"'),"Cache PWA renouvelé");
 });
 
 check("V10.125 — création d’une fiche depuis un PDF isolé", () => {
@@ -1400,7 +1400,7 @@ check("V10.125 — création d’une fiche depuis un PDF isolé", () => {
  assert.match(app,/await commitImportedQueueItem\(q,record\)/,"Sauvegarde atomique de la fiche et de la file absente");
  assert.match(app,/Le PDF reste dans la file/,"Conservation du PDF en cas d’échec absente");
  assert.match(app,/suggestOrphanPdfTitle\(/,"Préremplissage du titre absent");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-136"'),"Cache PWA renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-137"'),"Cache PWA renouvelé");
 });
 
 check("V10.126 — analyse Gemini des PDF isolés", () => {
@@ -1411,28 +1411,28 @@ check("V10.126 — analyse Gemini des PDF isolés", () => {
  assert.match(app,/pdfExtractedText:q\.pdfText\|\|""/,"Le texte PDF extrait doit être conservé dans la fiche");
  assert.match(app,/geminiPdfAnalysis:q\.aiResult\|\|null/,"Le résultat Gemini doit être conservé dans la fiche");
  assert.match(app,/Aucune vidéo n’est envoyée|aucune vidéo n’est envoyée/i,"L’analyse doit être limitée au PDF");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-136"'),"Cache PWA renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-137"'),"Cache PWA renouvelé");
 });
 
 check("V10.127 — analyse en lot des PDF isolés", () => {
  assert.match(app,/batchQueue\.filter\(q=>!q\.imported&&q\.pdf&&!q\.pdfAmbiguous&&q\.geminiAnalysisStatus!=='done'/,"Le traitement en lot doit inclure les PDF isolés et les PDF associés aux vidéos");
  assert.match(app,/if\(q\.kind==="orphan-pdf"\)q\.parsed=q\.parsed\|\|/,"Les PDF isolés doivent disposer d’un objet de préremplissage avant analyse");
  assert.match(app,/const pending=batchQueue\.filter\(q=>!q\.imported&&q\.pdf&&!q\.pdfAmbiguous&&q\.geminiAnalysisStatus!=='done'\)\.length/,"Le compteur de reprise doit inclure les PDF isolés");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-136"'),"Cache PWA renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-137"'),"Cache PWA renouvelé");
 });
 
 check("V10.133 — affichage intégral du manifeste ZIP", () => {
  assert.match(app,/const allSources=summary\.sourceRows\.length/,"La réconciliation doit préparer la liste de toutes les sources");
  assert.match(app,/allSources\+outstanding/,"La liste complète doit être affichée dans la réconciliation");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-136"'),"Cache PWA renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-137"'),"Cache PWA renouvelé");
 });
 
 check("V10.134 — recherche et filtres du manifeste", () => {
  assert.match(app,/data-manifest-search/,"Recherche locale du manifeste présente");
  assert.match(app,/data-manifest-status/,"Filtre par état présent");
  assert.match(app,/title:job\?\.parsed\?\.name/,"Titres des fiches associées visibles");
- assert.match(app,/version:"10\.136",reconciliation:data/,"Export JSON à la version courante");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-136"'),"Cache PWA renouvelé");
+ assert.match(app,/version:"10\.137",reconciliation:data/,"Export JSON à la version courante");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-137"'),"Cache PWA renouvelé");
 });
 
 check("V10.135 — mode de sélection discret", () => {
@@ -1449,5 +1449,14 @@ check("V10.136 — outils de bibliothèque guidés", () => {
  assert.match(app,/Gérer plusieurs fiches/,"Mode de gestion groupée explicite");
  assert.match(app,/1\. Coche les fiches dans la liste\. 2\. Choisis une opération ci-dessous\./,"Étapes d'utilisation des actions groupées expliquées");
  assert.match(css,/V10\.136 — outils de bibliothèque explicites et guidés/,"Styles dédiés à la nouvelle organisation");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-136"'),"Cache PWA renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-137"'),"Cache PWA renouvelé");
+});
+
+check("V10.137 — accès direct aux tâches depuis le manifeste", () => {
+ assert.match(app,/data-open-batch-job/, "Actions pour ouvrir les tâches associées et candidates");
+ assert.match(app,/manifest-task-actions/, "Actions visibles dans chaque ligne du manifeste");
+ assert.match(app,/scrollIntoView\(\{behavior:"smooth",block:"center"\}\)/, "Navigation vers la tâche dans la file");
+ assert.match(app,/Cette tâche n’est plus dans la file active/, "Retour explicite si la tâche n’est plus active");
+ assert.match(css,/manifest-task-focus/, "Mise en évidence visuelle de la tâche ouverte");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-137"'), "Cache PWA renouvelé");
 });
