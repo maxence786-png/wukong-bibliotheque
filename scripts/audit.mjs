@@ -1129,7 +1129,7 @@ check("V10.148 — réanalyse complète et non destructive des PDF de la file", 
   assert.match(html, /id="reanalyzeAllBatchPdfsBtn"/, "Bouton de réanalyse complète absent");
   assert.match(app, /async function reanalyzeAllBatchPdfs\(\)/, "Action de réanalyse forcée absente");
   const start=app.indexOf("async function reanalyzeAllBatchPdfs("), end=app.indexOf("async function analyzeBatchPdfWithGemini(",start), source=app.slice(start,end);
-  assert.match(source, /q\.geminiAnalysisStatus="pending"/, "La réanalyse ne réinitialise pas le statut d’analyse");
+  assert.match(source, /geminiAnalysisStatus:"pending"/, "La réanalyse ne réinitialise pas le statut d’analyse");
   assert.match(source, /await saveJob\(q\)/, "Chaque demande de réanalyse doit être persistée avant le lancement");
   assert.match(source, /!q\.imported&&q\.pdf&&!q\.pdfAmbiguous/, "La réanalyse doit se limiter aux PDF présents, non ambigus et non intégrés");
   assert.match(app, /\$\("#reanalyzeAllBatchPdfsBtn"\)\.onclick=reanalyzeAllBatchPdfs/, "Le bouton n’est pas relié à son action");
@@ -1142,8 +1142,8 @@ check("V10.148 — file compacte et accès direct au début / à la fin", () => 
   assert.match(app, /data-batch-scroll="top"/, "Raccourci vers le début absent");
   assert.match(app, /data-batch-scroll="bottom"/, "Raccourci vers la fin absent");
   assert.match(app, /scrollIntoView\(\{block:jump\.dataset\.batchScroll/, "Les raccourcis de navigation ne sont pas opérationnels");
-  assert.match(html, /version 10\.148/, "Version visible non actualisée");
-  assert.match(sw, /wukong-shell-v10-148/, "Cache PWA non actualisé");
+  assert.match(html, /version 10\.149/, "Version visible non actualisée");
+  assert.match(sw, /wukong-shell-v10-149/, "Cache PWA non actualisé");
 });
 
 check("V10.149 — précontrôle obligatoire et restauration non destructive avant réanalyse", () => {
@@ -1575,7 +1575,7 @@ check("V10.145 — pause du lot si le bilan ne peut pas être sauvegardé", () =
  assert.match(app,/if\(!reportSaved\)\{storageBlocked=true/, "Un échec de sauvegarde du bilan suspend immédiatement le lot");
  assert.match(app,/for\(let i=0;i<chosen\.length&&!storageBlocked;i\+\+\)/, "Aucun élément suivant n’est traité après la suspension");
  assert.match(app,/Bilan non sauvegardé : le marqueur importé reste dans IndexedDB/, "Le marqueur reste conservé pour la reprise");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-148"'), "Cache PWA V10.148 renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-149"'), "Cache PWA V10.148 renouvelé");
 });
 
 check("V10.146 — réconciliation stricte sans compensation des compteurs", () => {
@@ -1588,7 +1588,7 @@ check("V10.146 — réconciliation stricte sans compensation des compteurs", () 
  assert.match(app,/key:"links"/,"Les liens entre sources et tâches doivent faire partie du contrôle de cohérence");
  assert.match(app,/key:"report"/,"Un échec de sauvegarde du rapport doit empêcher le statut cohérent");
  assert.match(app,/version:"10\.148"/,"L’export de réconciliation doit annoncer la version courante");
- assert.ok(sw.includes('const CACHE="wukong-shell-v10-148"'),"Cache PWA V10.148 renouvelé");
+ assert.ok(sw.includes('const CACHE="wukong-shell-v10-149"'),"Cache PWA V10.148 renouvelé");
 });
 
 check("V10.147 — scénarios comportementaux réels de réconciliation ZIP", () => {
