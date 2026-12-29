@@ -609,3 +609,12 @@
 .batch-jump-actions{display:flex;gap:6px;flex-wrap:wrap}
 .batch-jump-actions button{min-height:34px;padding:7px 10px}
 @media(max-width:600px){.batch-filter-panel{top:0;padding:9px;gap:7px}.batch-filter-heading{align-items:center}.batch-jump-actions button{min-height:38px}.batch-filter-chip{min-height:40px}}
+
+
+/* V10.152 — lecture compacte des lots ZIP interrompus */
+.staging-recovery-panel{display:grid;gap:8px}
+.staging-recovery-panel .import-recovery-row{display:grid;gap:5px;align-items:start}
+.staging-recovery-panel .diagnostic-ready{color:#28734a;font-size:10px;font-weight:700}
+.staging-recovery-panel .diagnostic-blocked{color:#9a5b24;font-size:10px;font-weight:700}
+.batch-preview{max-height:180px;overscroll-behavior-y:contain}
+@media(max-width:600px){.batch-preview{max-height:160px}.batch-actions{position:sticky;bottom:0;z-index:3;background:rgba(255,255,255,.96);padding:7px 0;backdrop-filter:blur(8px)}.staging-recovery-panel{padding:11px}}

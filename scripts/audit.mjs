@@ -1683,3 +1683,20 @@ check("V10.147 — scénarios comportementaux réels de réconciliation ZIP", ()
  r=calc({report:{input:{extracted:1,queueItems:1},manifest:[{queueItemId:"job-1"}]},batchJobs:oneJob,results:[{status:"saved"}],reportPersistenceOk:true});
  assert.equal(r.invalidResultIds,1,"Un résultat sans identifiant doit être détecté");
 });
+
+check("V10.152 — diagnostic prudent des lots ZIP interrompus", () => {
+  const start=app.indexOf("function summarizeStagingBatchRecovery("),end=app.indexOf("\nasync function renderImportDiagnostics",start);
+  assert.ok(start>=0&&end>start,"Le diagnostic groupé des préparations ZIP est absent");
+  const context={};vm.runInNewContext(app.slice(start,end)+";globalThis.summarizeStagingBatchRecovery=summarizeStagingBatchRecovery;",context);
+  const summarize=context.summarizeStagingBatchRecovery;
+  const jobs=[{id:"task-1",batchId:"batch-a",preparationOnly:true,activationState:"staging",sourceIds:["src-1"]}];
+  const incomplete=summarize(jobs,{batchId:"batch-a",input:{extracted:2,queueItems:1},manifest:[{id:"src-1",queueItemIds:["task-1"]}]})[0];
+  assert.equal(incomplete.structurallyRecoverable,false,"Un manifeste incomplet ne doit pas être considéré récupérable");
+  const complete=summarize(jobs,{batchId:"batch-a",input:{extracted:1,queueItems:1},manifest:[{id:"src-1",queueItemIds:["task-1"]}]})[0];
+  assert.equal(complete.structurallyRecoverable,true,"Un manifeste et ses associations cohérents doivent être identifiés");
+  assert.equal(complete.activationAllowed,false,"Le diagnostic ne doit jamais activer seul un lot interrompu");
+  assert.match(app,/activationAllowed:false/,"Le contrôle ne doit pas autoriser une activation implicite");
+  assert.match(css,/\.batch-preview\\{max-height:160px/,"La liste d'import n'est pas suffisamment compacte sur mobile");
+  assert.match(html,/version 10\\.152/,"Version visible non actualisée");
+  assert.match(sw,/wukong-shell-v10-152/,"Cache PWA non renouvelé");
+});
