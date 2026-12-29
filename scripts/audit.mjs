@@ -1881,7 +1881,7 @@ check("V10.162 — détection réelle des quotas Gemini HTTP 429",()=>{
 });
 
 check("V10.163 — diagnostic non destructif d’intégrité des médias de lot",()=>{
- const start=app.indexOf("function buildBatchStorageIntegrityDiagnostic("),end=app.indexOf("\\nasync function exportBatchStorageIntegrityDiagnostic(",start);
+ const start=app.indexOf("function buildBatchStorageIntegrityDiagnostic("),end=app.indexOf("async function exportBatchStorageIntegrityDiagnostic(",start);
  assert.ok(start>=0&&end>start,"Le constructeur du diagnostic doit exister");
  const context={batchStem:name=>String(name||"").replace(/\\.[^.]+$/,"").toLowerCase()};
  vm.runInNewContext(app.slice(start,end)+";globalThis.buildBatchStorageIntegrityDiagnostic=buildBatchStorageIntegrityDiagnostic;",context);

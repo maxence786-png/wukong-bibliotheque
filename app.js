@@ -1903,7 +1903,7 @@ function buildBatchDiagnosticExport({batchId,jobs=[],report=null,generatedAt=new
 
 function buildBatchStorageIntegrityDiagnostic({batchId,jobs=[],checks=[],generatedAt=new Date().toISOString()}={}){
  const checkMap=new Map(checks.map(item=>[String(item.key),item]));
- const media=[],tasks=[];
+ const media=[],tasks=[],mediaKeys=new Set();
  const add=(job,meta,role,index=null)=>{
   if(!meta||typeof meta!=="object")return;
   const jobId=String(meta.jobId||job.id||""),storageRole=String(meta.role||role||"");
