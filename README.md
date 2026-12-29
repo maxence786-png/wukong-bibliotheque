@@ -1,3 +1,11 @@
+## V10.152 — diagnostic groupé des lots ZIP interrompus
+- Le centre de maintenance regroupe les préparations ZIP interrompues par identifiant de lot.
+- Il compare le manifeste disponible, le nombre de sources, les tâches conservées et les associations sources/tâches.
+- Un manifeste absent, partiel ou incohérent est explicitement bloquant ; les lots restent hors de la file active.
+- Même lorsque la structure paraît cohérente, aucune activation n’est déclenchée : chaque média doit encore passer son contrôle d’intégrité avant toute reprise future.
+- La liste de prévisualisation est plus compacte sur mobile et conserve un défilement interne limité.
+- Aucun média, travail temporaire ou bilan n’est supprimé ou fusionné.
+
 ## V10.151 — conservation des médias lors des interruptions
 - Les écritures de fichiers classiques et les extractions ZIP ne suppriment plus les morceaux déjà écrits lorsqu’une erreur ou une vérification d’intégrité survient.
 - Les métadonnées de chaque vidéo, PDF, descriptif et PDF candidat sont enregistrées progressivement dans le marqueur de préparation dès que possible.
