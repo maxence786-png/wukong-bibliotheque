@@ -181,7 +181,7 @@ check("Fusion des bilans d’un même lot sans perte de résultats ni de manifes
  const source=app.slice(start,end);
  const storage=new Map();
  const context={localStorage:{getItem:key=>storage.has(key)?storage.get(key):null,setItem:(key,value)=>storage.set(key,String(value)),removeItem:key=>storage.delete(key)},loadBatchImportHistory:()=>JSON.parse(storage.get("wukong-batch-import-history-v1")||"[]"),console};
- vm.runInNewContext(source+"\\nglobalThis.persistBatchImportReport=persistBatchImportReport;",context);
+ vm.runInNewContext(source+"\nglobalThis.persistBatchImportReport=persistBatchImportReport;",context);
  const previous={batchId:"lot-a",createdAt:1,updatedAt:10,input:{extracted:2,queueItems:2},manifest:[{id:"src-1",name:"video-1.mp4"},{id:"src-2",name:"fiche-2.pdf"}],results:[{id:"job-1",status:"saved",label:"Fiche enregistrée"}]};
  storage.set("wukong-batch-import-history-v1",JSON.stringify([previous]));
  storage.set("wukong-last-batch-import-report",JSON.stringify({batchId:"lot-b",results:[{id:"other-job",status:"saved"}]}));
