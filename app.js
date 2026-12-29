@@ -2172,13 +2172,14 @@ async function restoreBatchQueue(){
  if(batchQueue.length){renderBatchPreview();$("#batchProgress").textContent=batchQueue.filter(q=>!q.imported).length+" élément(s) à reprendre dans la file locale · "+batchQueue.filter(q=>q.imported).length+" déjà enregistré(s).";$("#resumeBatchBtn").hidden=false;$("#clearBatchBtn").hidden=false;}
 }
 async function clearBatchQueue(){if(typeof batchAnalysisRunning!=="undefined"&&batchAnalysisRunning){toast("Mets d’abord l’analyse Gemini en pause.");return;}if(!batchQueue.length)return;if(!confirm("Supprimer les fichiers temporaires de la file d’import ? Les fiches déjà enregistrées ne seront pas touchées."))return;for(const q of [...batchQueue]){try{await deleteImportChunks(q.id);await deleteJob(q.id);batchQueue=batchQueue.filter(item=>item.id!==q.id);}catch(error){console.warn("Nettoyage global interrompu ; les éléments restants sont conservés pour une nouvelle tentative.",error);await renderBatchPreview();$("#batchProgress").textContent="Nettoyage interrompu : "+batchQueue.length+" élément(s) restent dans la file et pourront être supprimés après correction du stockage.";toast("Nettoyage partiel : les éléments restants sont conservés.");return;}}batchQueue=[];$("#batchPreview").innerHTML="";$("#batchProgress").textContent="File temporaire vidée. Les fiches déjà enregistrées sont conservées.";$("#resumeBatchBtn").hidden=true;$("#clearBatchBtn").hidden=true;$("#importBatchBtn").disabled=true;$("#analyzePDFButton").disabled=true;}
-function calculateBatchReanalysisReadiness({candidateCount=0,keyAvailable=false,databaseAvailable=false,missingJobs=0,unreadablePdfs=0,storageWritable=false,freeBytes=null}={}){
+function calculateBatchReanalysisReadiness({candidateCount=0,keyAvailable=false,databaseAvailable=false,missingJobs=0,unreadablePdfs=0,storageWritable=false,freeBytes=null,reconciliationOk=true,reconciliationDetail="Le manifeste, les résultats et les tâches sont cohérents."}={}){
  const checks=[
   {key:"candidates",label:"PDF exploitables disponibles",ok:candidateCount>0,detail:candidateCount+" PDF prêt(s)."},
   {key:"key",label:"Clé Gemini configurée",ok:!!keyAvailable,detail:keyAvailable?"Clé présente sur cet appareil.":"Clé Gemini absente."},
   {key:"database",label:"Base locale accessible",ok:!!databaseAvailable,detail:databaseAvailable?"IndexedDB est accessible.":"Base locale indisponible."},
   {key:"jobs",label:"Travaux sauvegardés",ok:missingJobs===0,detail:missingJobs?missingJobs+" tâche(s) absente(s) du stockage.":"Toutes les tâches sont retrouvées."},
   {key:"pdfs",label:"PDF lisibles et complets",ok:unreadablePdfs===0,detail:unreadablePdfs?unreadablePdfs+" PDF illisible(s) ou incomplet(s).":"Tous les PDF ont passé le contrôle de lecture."},
+  {key:"reconciliation",label:"Comptage du lot et bilan réconciliés",ok:!!reconciliationOk,detail:reconciliationDetail},
   {key:"write",label:"Écriture locale possible",ok:!!storageWritable,detail:storageWritable?"Test d’écriture IndexedDB réussi.":"Écriture IndexedDB non confirmée."},
   {key:"space",label:"Espace de stockage disponible",ok:freeBytes==null||freeBytes>=5*1024*1024,detail:freeBytes==null?"Espace libre non communiqué par le navigateur.":(freeBytes/1048576).toFixed(1)+" Mo libres."}
  ];
@@ -2203,7 +2204,7 @@ async function verifyBatchReanalysisReady(){
  if(batchAnalysisRunning){toast("Mets d’abord l’analyse en pause.");return;}
  const candidates=batchQueue.filter(q=>!q.imported&&q.pdf&&!q.pdfAmbiguous);
  const keyAvailable=!!(localStorage.getItem("wukong-gemini-api-key")||"");
- let databaseAvailable=!!db,missingJobs=0,unreadablePdfs=0,storageWritable=false,freeBytes=null,details=[];
+ let databaseAvailable=!!db,missingJobs=0,unreadablePdfs=0,storageWritable=false,freeBytes=null,reconciliationOk=false,reconciliationDetail="Le bilan du lot n’a pas encore été contrôlé.",details=[];
  try{
   if(!db)throw new Error("Base locale non initialisée.");
   const stored=await allJobs(),storedIds=new Set(stored.map(job=>String(job.id)));
@@ -2222,8 +2223,25 @@ async function verifyBatchReanalysisReady(){
    }catch(error){unreadablePdfs++;details.push((q.pdf?.name||q.id)+" : "+String(error?.message||error));}
    if(i%5===0){$("#batchProgress").textContent="Vérification avant réanalyse : "+(i+1)+"/"+candidates.length+" PDF contrôlé(s)…";await new Promise(resolve=>setTimeout(resolve,0));}
   }
+  const candidateBatchIds=[...new Set(candidates.map(job=>String(job.batchId||"")).filter(Boolean))];
+  if(candidateBatchIds.length!==1){
+   reconciliationOk=false;
+   reconciliationDetail=candidateBatchIds.length===0?"Identifiant de lot absent : impossible de vérifier le manifeste.":"Plusieurs lots sont mélangés dans la file : sélectionne un seul lot avant réanalyse.";
+  }else{
+   const batchId=candidateBatchIds[0],batchReport=findBatchImportReport(batchId,[loadLastBatchImportReport(),...loadBatchImportHistory()]);
+   if(!batchReport){
+    reconciliationOk=false;reconciliationDetail="Bilan historique absent pour ce lot : la réanalyse est bloquée afin d’éviter un comptage erroné.";
+   }else{
+    const batchJobs=stored.filter(job=>String(job.batchId||"")===batchId),reportPersistenceOk=persistBatchImportReport(batchReport);
+    const integrity=calculateBatchIntegrity({report:batchReport,batchJobs,results:Array.isArray(batchReport.results)?batchReport.results:[],reportPersistenceOk});
+    const expected=integrity.expectedQueueItems,observed=integrity.manifestTaskIds.size,failedChecks=integrity.integrityChecks.filter(item=>!item.ok);
+    reconciliationOk=reportPersistenceOk&&expected!==null&&expected===observed&&integrity.integrityStatus==="cohérent";
+    reconciliationDetail=reconciliationOk?"Lot "+batchId+" : "+expected+" tâche(s) annoncée(s), "+observed+" identifiant(s) unique(s), bilan sauvegardé.":"Lot "+batchId+" : "+(expected===null?"nombre de tâches attendu absent":expected+" tâche(s) attendue(s) contre "+observed+" identifiant(s) dans le manifeste")+". "+failedChecks.map(item=>item.label+" ("+item.actual+"/"+item.expected+")").join(" ; ")+(reportPersistenceOk?"":" ; sauvegarde du bilan impossible")+".";
+    if(!reconciliationOk)details.push(reconciliationDetail);
+   }
+  }
  }catch(error){databaseAvailable=false;details.push(String(error?.message||error));}
- const report=calculateBatchReanalysisReadiness({candidateCount:candidates.length,keyAvailable,databaseAvailable,missingJobs,unreadablePdfs,storageWritable,freeBytes});
+ const report=calculateBatchReanalysisReadiness({candidateCount:candidates.length,keyAvailable,databaseAvailable,missingJobs,unreadablePdfs,storageWritable,freeBytes,reconciliationOk,reconciliationDetail});
  batchReanalysisPreflight={signature:batchReanalysisSignature(candidates),report,checkedAt:Date.now()};
  const panel=$("#batchReanalysisPreflight");
  if(panel){
@@ -2347,7 +2365,7 @@ async function reconcileLastBatchImport(){
  manifestSearch?.addEventListener("input",applyManifestFilter);manifestStatus?.addEventListener("change",applyManifestFilter);
  host.dataset.reconciliation=JSON.stringify(summary);toast("Réconciliation terminée : "+summary.pending+" en attente, "+summary.unreported+" sans résultat.");
 }
-function exportBatchReconciliation(){const host=$("#batchReconciliation"),raw=host?.dataset.reconciliation;if(!raw){toast("Lance d’abord la réconciliation.");return;}const data=JSON.parse(raw);downloadBlob(new Blob([JSON.stringify({application:"Wukong",version:"10.153",reconciliation:data},null,2)],{type:"application/json"}),"wukong-reconciliation-"+new Date().toISOString().slice(0,10)+".json");}
+function exportBatchReconciliation(){const host=$("#batchReconciliation"),raw=host?.dataset.reconciliation;if(!raw){toast("Lance d’abord la réconciliation.");return;}const data=JSON.parse(raw);downloadBlob(new Blob([JSON.stringify({application:"Wukong",version:"10.154",reconciliation:data},null,2)],{type:"application/json"}),"wukong-reconciliation-"+new Date().toISOString().slice(0,10)+".json");}
 function exportBatchSourceManifestCsv(){
  const report=loadLastBatchImportReport(),manifest=Array.isArray(report?.manifest)?report.manifest:null;if(!manifest){toast("Ce lot ne possède pas de manifeste détaillé. Prépare un nouveau lot avec la V10.110 ou ultérieure.");return;}
  const resultsById=new Map((report.results||[]).map(item=>[String(item.id),item]));
