@@ -1,11 +1,10 @@
 # Checklist de test réel — import ZIP massif sur Android
 
-**Version visée :** développement 10.87  
-**Branche :** `feature/import-zip-bulk`  
-**PR :** #70 — brouillon, non fusionnée  
-**Statut :** procédure mise à jour pour V10.87 ; aucun test réel Samsung/Android n'a encore été effectué.
+**Version publique de référence :** 10.166 (29 décembre 2026)  
+**Application :** https://maxence786-png.github.io/wukong-bibliotheque/  
+**Statut des essais réels :** aucun test complet sur Samsung/Android n'est confirmé par cette checklist. Les contrôles automatiques du dépôt ne remplacent pas les essais sur l'appareil et dans son stockage IndexedDB.
 
-> Important : la version publique 10.68 ne contient pas les changements de cette branche. Ne pas utiliser la bibliothèque publique pour conclure que les nouvelles fonctions ZIP sont testées. Effectuer cette checklist uniquement lorsqu'une prévisualisation de la branche 10.72 est disponible, ou après accord explicite de publication.
+> Cette procédure concerne la version publique actuelle. Les contrôles automatiques du code sont réussis, mais cela ne valide pas à eux seuls l'import massif en conditions réelles sur Android. Ne jamais utiliser le lot historique contenant des données précieuses comme lot de test destructif. Travailler avec des copies et une sauvegarde vérifiée.
 
 ## Avant de commencer
 
@@ -62,7 +61,7 @@ Pour contrôler l'isolation, préparer aussi deux archives portant volontairemen
 - [ ] Vérifier que les fiches déjà enregistrées ne disparaissent pas si une fiche suivante échoue.
 - [ ] Vider la file temporaire et vérifier que les fiches enregistrées restent dans la bibliothèque.
 
-## Échecs mémorisés et reprise ciblée — V10.75
+## Échecs mémorisés et reprise ciblée
 
 - [ ] Provoquer une erreur d’enregistrement sur un élément de test (sans remplir volontairement le stockage).
 - [ ] Vérifier que le motif de l’erreur reste affiché après fermeture complète puis réouverture de l’application.
@@ -92,13 +91,29 @@ Ne pas provoquer volontairement un remplissage complet du stockage du téléphon
 - [ ] Vérifier que l'échec d'une archive ne supprime pas l'ancienne file.
 - [ ] Vérifier qu'une erreur de stockage indique clairement comment reprendre.
 
+
+## Diagnostic et récupération des lots — version 10.163 à 10.166
+
+Ces contrôles sont non destructifs. Ils servent notamment à examiner un lot ancien dont le bilan est incomplet, sans réimporter les fichiers et sans relancer Gemini.
+
+- [ ] Ouvrir « Importation en masse », puis « Diagnostic et récupération des imports ».
+- [ ] Actualiser le diagnostic et repérer le lot concerné dans les résultats terminés à réconcilier.
+- [ ] Exporter d'abord « Exporter le diagnostic du lot (sans médias) » et conserver le JSON.
+- [ ] Lancer ensuite « Vérifier l'intégrité des médias conservés ».
+- [ ] Contrôler les nombres de tâches, médias vérifiés, médias en erreur, métadonnées non vérifiables, morceaux orphelins et octets non référencés.
+- [ ] Vérifier que le diagnostic exporté ne contient ni contenu média, ni Blob, ni clé API.
+- [ ] Ne lancer « Reconstruire ce bilan » qu'après avoir conservé les deux diagnostics et compris les écarts affichés.
+- [ ] Ne pas relancer Gemini, ne pas réimporter le ZIP et ne supprimer aucune tâche ou aucun média avant analyse du diagnostic.
+
+**Interprétation :** « intégrité des médias vérifiée » ne signifie pas que toutes les fiches ont été enregistrées dans la bibliothèque. La réconciliation du bilan, des tâches et des références aux fiches reste un contrôle distinct.
+
 ## Résultat à consigner
 
 | Information | Résultat |
 |---|---|
 | Téléphone / Android | À renseigner |
 | Navigateur et version | À renseigner |
-| Version Wukong testée | À renseigner |
+| Version Wukong testée | À renseigner (référence actuelle : 10.166) |
 | Nombre et taille des ZIP | À renseigner |
 | Nombre de vidéos / PDF | À renseigner |
 | Import simple | À tester |
