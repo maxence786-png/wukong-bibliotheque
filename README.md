@@ -1,3 +1,11 @@
+## V10.148 — réanalyse des PDF du lot et file compacte
+
+- Ajout d’une action explicite pour relancer l’analyse Gemini de tous les PDF exploitables encore présents dans la file, y compris ceux dont l’analyse précédente était déjà marquée terminée.
+- La réanalyse est sauvegardée élément par élément dans IndexedDB et reste interruptible/reprenable ; les erreurs restent visibles et les PDF sources ne sont pas supprimés.
+- La réanalyse ne réimporte pas les vidéos et ne modifie pas directement les fiches déjà enregistrées dans la bibliothèque.
+- La fenêtre de la file est réduite (230 px, 190 px sur mobile), avec défilement interne, filtres conservés et raccourcis Début / Fin.
+- Les tests automatisés contrôlent la présence de la réanalyse forcée, sa persistance et la navigation compacte. Aucun essai réel Android n’est présumé.
+
 ## V10.146 — réconciliation stricte des lots ZIP
 
 - Un manifeste absent ou incomplet est désormais signalé comme anomalie lorsque le bilan annonce des fichiers extraits.
