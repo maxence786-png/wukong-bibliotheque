@@ -1794,6 +1794,15 @@ async function findPendingJobsMissingReports(){
 }
 
 function buildBatchDiagnosticExport({batchId,jobs=[],report=null,generatedAt=new Date().toISOString()}={}){
+ const safeDiagnosticError=value=>{
+  if(value===null||value===undefined||value==="")return null;
+  return String(value)
+   .replace(/AIza[0-9A-Za-z_-]{20,}/g,"[CLÉ API MASQUÉE]")
+   .replace(/(api[_-]?key\s*[:=]\s*)[^\s,;]+/ig,"$1[MASQUÉ]")
+   .replace(/(Bearer\s+)[A-Za-z0-9._-]+/ig,"$1[MASQUÉ]")
+   .slice(0,600);
+ };
+
  const safeMeta=(meta,role,sourceId=null)=>{
   if(!meta||typeof meta!=="object")return null;
   const out={role,sourceId:sourceId??meta.sourceId??null};
@@ -1816,6 +1825,8 @@ function buildBatchDiagnosticExport({batchId,jobs=[],report=null,generatedAt=new
    imported:!!job.imported,preparationOnly:!!job.preparationOnly,activationState:job.activationState??null,
    createdAt:job.createdAt??null,updatedAt:job.updatedAt??null,sourceIds:Array.isArray(job.sourceIds)?job.sourceIds.map(value=>String(value)):[],
    geminiStatus:job.geminiAnalysisStatus??null,importResultStatus:job.importResultStatus??null,
+   errors:{gemini:safeDiagnosticError(job.geminiAnalysisError),import:safeDiagnosticError(job.lastError),pdf:safeDiagnosticError(job.pdfError)},
+   quotaLimited:/\b429\b|quota|rate.?limit|resource_exhausted/i.test(String(job.geminiAnalysisError||"")),
    batchInputCounts:job.batchInputCounts&&typeof job.batchInputCounts==="object"?{...job.batchInputCounts}:null,
    media:refs
   };
@@ -1857,6 +1868,7 @@ function buildBatchDiagnosticExport({batchId,jobs=[],report=null,generatedAt=new
   application:"Wukong",diagnosticType:"batch-structure-no-media",schemaVersion:1,generatedAt,batchId:String(batchId),
   privacy:{containsMediaBytes:false,containsMediaContent:false,containsApiKeys:false,readOnly:true},
   counts:{tasks:tasks.length,uniqueTaskIds:new Set(tasks.map(task=>String(task.id??""))).size,expectedTasks,
+   geminiErrors:tasks.filter(task=>task.geminiStatus==="error").length,geminiQuotaErrors:tasks.filter(task=>task.quotaLimited).length,
    sourceIds:sourceTasks.size,expectedSources,manifestSources:sourceRows.length,results:results.length,
    taskCountDelta:expectedTasks==null?null:tasks.length-expectedTasks,
    sourceCountDelta:expectedSources==null?null:sourceTasks.size-expectedSources},
