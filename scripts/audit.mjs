@@ -1899,5 +1899,5 @@ check("V10.163 — diagnostic non destructif d’intégrité des médias de lot"
  assert.equal(result.counts.allMediaVerified,false);assert.equal(result.counts.tasksWithoutSourceIds,2);
  assert.equal(result.privacy.readOnly,true);assert.equal(result.privacy.containsMediaBytes,false);
  assert.equal(result.media.some(item=>Object.hasOwn(item,"blob")),false);
- assert.match(app,/data-verify-batch-storage/);assert.ok(html.includes("version 10.163"));assert.ok(sw.includes("wukong-shell-v10-163"));
+ assert.match(app,/data-verify-batch-storage/);assert.match(app,/version:"10\\.163"/);assert.ok(html.includes("version 10.163"));assert.ok(sw.includes("wukong-shell-v10-163"));
 });
