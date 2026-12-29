@@ -1168,6 +1168,35 @@ check("V10.149 — précontrôle obligatoire et restauration non destructive ava
  assert.match(sw,/wukong-shell-v10-149/,"Cache PWA non actualisé");
 });
 
+check("V10.150 — intégrité réelle des morceaux médias après écriture", () => {
+  const start=app.indexOf("function calculateChunkPersistenceIntegrity("),end=app.indexOf("\nasync function verifyChunkedFilePersistence",start);
+  assert.ok(start>=0&&end>start,"Calcul pur de persistance des morceaux absent");
+  const context={};vm.runInNewContext(app.slice(start,end)+";globalThis.calculateChunkPersistenceIntegrity=calculateChunkPersistenceIntegrity;",context);
+  const calc=context.calculateChunkPersistenceIntegrity,chunk=1024*1024;
+  let result=calc({size:chunk+3},[{index:0,blob:{size:chunk}},{index:1,blob:{size:3}}]);
+  assert.equal(result.ok,true,"Deux morceaux complets doivent être acceptés");
+  assert.equal(result.actualBytes,chunk+3);
+  result=calc({size:chunk+3},[{index:0,blob:{size:chunk}}]);
+  assert.equal(result.ok,false,"Un morceau manquant doit être refusé");
+  result=calc({size:chunk+3},[{index:0,blob:{size:chunk}},{index:1,blob:{size:2}}]);
+  assert.equal(result.ok,false,"Un morceau tronqué doit être refusé");
+  result=calc({size:chunk+3},[{index:0,blob:{size:chunk}},{index:1,blob:{size:3}},{index:2,blob:{size:1}}]);
+  assert.equal(result.ok,false,"Un morceau supplémentaire doit être refusé");
+  assert.match(app,/await verifyChunkedFilePersistence\(persistedMeta\)/,"Les fichiers importés hors ZIP ne sont pas relus après écriture");
+  assert.match(app,/async function storeZipEntryInChunks[\s\S]*?await verifyChunkedFilePersistence\(persistedMeta\)/,"Les entrées ZIP ne sont pas relues après extraction");
+  assert.match(app,/function calculateChunkPersistenceIntegrity\(meta,records=\[\]\)/,"Le même contrôle n’est pas réutilisé à la relecture");
+  assert.match(app,/Les données conservées dans la file n’ont pas été supprimées/,"Le message d’erreur ne protège pas explicitement les sources");
+});
+check("V10.150 — ergonomie de navigation des grandes files sur mobile", () => {
+  assert.match(css,/\.batch-filter-panel\{[^}]*position:sticky/,"Les filtres ne restent pas accessibles pendant le défilement");
+  assert.match(css,/\.batch-preview\{[^}]*overscroll-behavior-y:contain/,"Le défilement de la file n’est pas isolé");
+  assert.match(css,/@media\(max-width:600px\)[\s\S]*?\.batch-filter-chip\{min-height:40px/,"Les filtres ne sont pas adaptés au tactile mobile");
+  assert.match(app,/data-batch-scroll="top"/,"Accès direct au début absent");
+  assert.match(app,/data-batch-scroll="bottom"/,"Accès direct à la fin absent");
+  assert.match(html,/version 10\.150/,"Version visible non actualisée");
+  assert.match(sw,/wukong-shell-v10-150/,"Cache PWA non actualisé");
+});
+
 console.log("\nAudit Wukong terminé.");
 
 check("Accès mobile direct à l'importation en masse", () => {
