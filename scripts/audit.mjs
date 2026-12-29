@@ -1146,7 +1146,7 @@ check("V10.148 — file compacte et accès direct au début / à la fin", () => 
   assert.match(app, /data-batch-scroll="top"/, "Raccourci vers le début absent");
   assert.match(app, /data-batch-scroll="bottom"/, "Raccourci vers la fin absent");
   assert.match(app, /scrollIntoView\(\{block:jump\.dataset\.batchScroll/, "Les raccourcis de navigation ne sont pas opérationnels");
-  assert.match(html, /version 10\.150/, "Version visible non actualisée");
+  assert.match(html, /version 10\.151/, "Version visible non actualisée");
   assert.match(sw, /wukong-shell-v10-151/, "Cache PWA non actualisé");
 });
 
@@ -1168,7 +1168,7 @@ check("V10.149 — précontrôle obligatoire et restauration non destructive ava
  assert.match(app,/batchReanalysisPreflight\.signature!==signature/,"Le contrôle ne devient pas invalide si la file change");
  assert.match(html,/id="verifyBatchReanalysisBtn"/,"Le bouton de précontrôle est absent");
  assert.match(html,/id="batchReanalysisPreflight"/,"Le bilan du précontrôle est absent");
- assert.match(html,/version 10\.150/,"Version visible non actualisée");
+ assert.match(html,/version 10\.151/,"Version visible non actualisée");
  assert.match(sw,/wukong-shell-v10-151/,"Cache PWA non actualisé");
 });
 
@@ -1197,7 +1197,7 @@ check("V10.150 — ergonomie de navigation des grandes files sur mobile", () => 
   assert.match(css,/@media\(max-width:600px\)[\s\S]*?\.batch-filter-chip\{min-height:40px/,"Les filtres ne sont pas adaptés au tactile mobile");
   assert.match(app,/data-batch-scroll="top"/,"Accès direct au début absent");
   assert.match(app,/data-batch-scroll="bottom"/,"Accès direct à la fin absent");
-  assert.match(html,/version 10\.150/,"Version visible non actualisée");
+  assert.match(html,/version 10\.151/,"Version visible non actualisée");
   assert.match(sw,/wukong-shell-v10-151/,"Cache PWA non actualisé");
 });
 
