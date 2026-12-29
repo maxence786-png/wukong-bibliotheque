@@ -1851,5 +1851,5 @@ check("V10.160 — diagnostic des ambiguïtés et candidats sans exporter les m�
  assert.equal(result.tasks[0].association.pdfCandidates[0].name,"a.pdf");
  assert.equal(result.tasks[0].association.textCandidates[0].name,"a.txt");
  assert.doesNotMatch(JSON.stringify(result),/blob|contentBytes|apiKey/i);
- assert.match(html,/version 10\\.160/);assert.match(sw,/wukong-shell-v10-160/);
+ assert.match(html,/version 10\.160/);assert.match(sw,/wukong-shell-v10-160/);
 });
