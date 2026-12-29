@@ -575,3 +575,6 @@
 .batch-integrity-panel .check-ok>span{color:var(--success,#32845a)}
 .batch-integrity-panel .check-warning>span{color:var(--warning,#a66a19)}
 @media(max-width:600px){.batch-integrity-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.batch-integrity-panel li{grid-template-columns:1fr}}
+
+/* V10.140 — contrôle préalable de l’intégrité du lot ZIP */
+.batch-preflight-note{border-left:3px solid var(--warning,#a66a19);padding:8px 10px;margin:8px 0;font-size:.88rem}
