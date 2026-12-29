@@ -2584,7 +2584,9 @@ function persistBatchImportReport(report){
  const lastKey="wukong-last-batch-import-report",historyKey="wukong-batch-import-history-v1";let previousLast=null,previousHistory=null,snapshotReady=false;
  try{
   previousLast=localStorage.getItem(lastKey);previousHistory=localStorage.getItem(historyKey);snapshotReady=true;
-  const history=loadBatchImportHistory(),index=history.findIndex(item=>String(item.batchId)===String(report.batchId));
+  let history=[];
+  if(previousHistory!==null){const parsedHistory=JSON.parse(previousHistory);if(!Array.isArray(parsedHistory))throw new Error("Historique des imports illisible : format inattendu. Les bilans existants sont conservés.");history=parsedHistory;}
+  const index=history.findIndex(item=>String(item.batchId)===String(report.batchId));
   let savedReport=report;
   if(index>=0){
    const previous=history[index];
@@ -2651,7 +2653,7 @@ async function reconcileLastBatchImport(){
  manifestSearch?.addEventListener("input",applyManifestFilter);manifestStatus?.addEventListener("change",applyManifestFilter);
  host.dataset.reconciliation=JSON.stringify(summary);toast("Réconciliation terminée : "+summary.pending+" en attente, "+summary.unreported+" sans résultat.");
 }
-function exportBatchReconciliation(){const host=$("#batchReconciliation"),raw=host?.dataset.reconciliation;if(!raw){toast("Lance d’abord la réconciliation.");return;}const data=JSON.parse(raw);downloadBlob(new Blob([JSON.stringify({application:"Wukong",version:"10.168",reconciliation:data},null,2)],{type:"application/json"}),"wukong-reconciliation-"+new Date().toISOString().slice(0,10)+".json");}
+function exportBatchReconciliation(){const host=$("#batchReconciliation"),raw=host?.dataset.reconciliation;if(!raw){toast("Lance d’abord la réconciliation.");return;}const data=JSON.parse(raw);downloadBlob(new Blob([JSON.stringify({application:"Wukong",version:"10.169",reconciliation:data},null,2)],{type:"application/json"}),"wukong-reconciliation-"+new Date().toISOString().slice(0,10)+".json");}
 function exportBatchSourceManifestCsv(){
  const report=loadLastBatchImportReport(),manifest=Array.isArray(report?.manifest)?report.manifest:null;if(!manifest){toast("Ce lot ne possède pas de manifeste détaillé. Prépare un nouveau lot avec la V10.110 ou ultérieure.");return;}
  const resultsById=new Map((report.results||[]).map(item=>[String(item.id),item]));

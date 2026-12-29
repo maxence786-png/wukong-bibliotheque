@@ -1920,7 +1920,7 @@ check("V10.163 — diagnostic non destructif d’intégrité des médias de lot"
  assert.equal(result.counts.allMediaVerified,false);assert.equal(result.counts.tasksWithoutSourceIds,2);
  assert.equal(result.privacy.readOnly,true);assert.equal(result.privacy.containsMediaBytes,false);
  assert.equal(result.media.some(item=>Object.hasOwn(item,"blob")),false);
- assert.match(app,/data-verify-batch-storage/);assert.ok(app.includes('version:"10.168"'));assert.ok(html.includes("version 10.168"));assert.ok(sw.includes("wukong-shell-v10-168"));
+ assert.match(app,/data-verify-batch-storage/);assert.ok(app.includes('version:"10.169"'));assert.ok(html.includes("version 10.169"));assert.ok(sw.includes("wukong-shell-v10-168"));
 });
 
 check("V10.165 — réconciliation des morceaux orphelins et références conflictuelles",()=>{
@@ -1935,16 +1935,16 @@ check("V10.165 — réconciliation des morceaux orphelins et références confli
  assert.equal(result.counts.allMediaVerified,false);assert.equal(result.unreferencedChunkGroups[0].bytes,15);
  assert.equal(result.media.find(item=>item.storageRole==="pdf"&&item.storageJobId==="job-1").metadataConflict,true);
  assert.equal(result.privacy.readOnly,true);assert.equal(result.privacy.containsMediaBytes,false);
- assert.ok(app.includes("store.getAll()"));assert.ok(app.includes('version:"10.168"'));
- assert.ok(html.includes("version 10.168"));assert.ok(sw.includes("wukong-shell-v10-168"));
+ assert.ok(app.includes("store.getAll()"));assert.ok(app.includes('version:"10.169"'));
+ assert.ok(html.includes("version 10.169"));assert.ok(sw.includes("wukong-shell-v10-168"));
 });
 
-check("V10.168 — diagnostic accessible aussi aux lots déjà intégrés sans bilan",()=>{
+check("V10.169 — diagnostic accessible aussi aux lots déjà intégrés sans bilan",()=>{
  assert.match(app,/Résultats terminés à réconcilier/);
  assert.match(app,/recoverableBatches\.map\(item=>[\s\S]*?data-export-batch-structure/);
  assert.match(app,/recoverableBatches\.map\(item=>[\s\S]*?data-verify-batch-storage/);
  assert.match(app,/data-rebuild-import-report/);
- assert.ok(app.includes('version:"10.168"'));assert.ok(html.includes("version 10.168"));assert.ok(sw.includes("wukong-shell-v10-168"));
+ assert.ok(app.includes('version:"10.169"'));assert.ok(html.includes("version 10.169"));assert.ok(sw.includes("wukong-shell-v10-168"));
 });
 
 check("V10.165 — statut global du stockage exigeant la prise en compte des morceaux orphelins",()=>{
@@ -1959,11 +1959,11 @@ check("V10.165 — statut global du stockage exigeant la prise en compte des mor
  assert.equal(orphaned.counts.allMediaVerified,false);assert.equal(orphaned.counts.storageFullyAccounted,false);assert.equal(orphaned.counts.unreferencedChunkBytes,15);
  const duplicate=build({batchId:"duplicate",jobs:[job,{...job}],checks:[{key:"job-1|video",status:"ok",expectedChunks:1,actualChunks:1,expectedBytes:10,actualBytes:10}]});
  assert.equal(duplicate.counts.duplicateTaskIds,1);assert.equal(duplicate.counts.storageFullyAccounted,false);
- assert.ok(app.includes('version:"10.168"'));assert.ok(html.includes("version 10.168"));assert.ok(sw.includes("wukong-shell-v10-168"));
+ assert.ok(app.includes('version:"10.169"'));assert.ok(html.includes("version 10.169"));assert.ok(sw.includes("wukong-shell-v10-168"));
 });
 
 
-checkAsync("V10.168 — un ancien bilan d’historique ne masque pas les résultats récents",async()=>{
+checkAsync("V10.169 — un ancien bilan d’historique ne masque pas les résultats récents",async()=>{
  const start=app.indexOf("async function findImportedJobsMissingReports("),end=app.indexOf("\nasync function rebuildImportedBatchReport",start);
  assert.ok(start>=0&&end>start,"La détection des marqueurs importés sans bilan doit exister");
  const context={
@@ -1979,5 +1979,24 @@ checkAsync("V10.168 — un ancien bilan d’historique ne masque pas les résult
  const missing=await context.run();
  assert.equal(missing.length,1,"Un seul lot doit être signalé");
  assert.deepEqual(Array.from(missing[0].jobs,item=>item.id),["job-3"],"L’ancien instantané ne doit pas faire réapparaître job-2 comme résultat manquant");
- assert.ok(app.includes('version:"10.168"'));assert.ok(html.includes("version 10.168"));assert.ok(sw.includes("wukong-shell-v10-168"));
+ assert.ok(app.includes('version:"10.169"'));assert.ok(html.includes("version 10.169"));assert.ok(sw.includes("wukong-shell-v10-168"));
+});
+
+
+check("V10.169 — historique illisible protégé contre l’écrasement",()=>{
+ const start=app.indexOf("function mergeBatchReportEntries("),end=app.indexOf("function calculateBatchIntegrity(",start);
+ assert.ok(start>=0&&end>start,"Fonctions de fusion et persistance des bilans introuvables");
+ const source=app.slice(start,end),storage=new Map(),warnings=[];
+ const corrupt='{"batchId":"lot-a","results":';
+ const previousLast=JSON.stringify({batchId:"lot-b",results:[{id:"job-b"}]});
+ storage.set("wukong-batch-import-history-v1",corrupt);
+ storage.set("wukong-last-batch-import-report",previousLast);
+ const context={localStorage:{getItem:key=>storage.has(key)?storage.get(key):null,setItem:(key,value)=>storage.set(key,String(value)),removeItem:key=>storage.delete(key)},loadBatchImportHistory:()=>[],console:{warn:(...args)=>warnings.push(args)}};
+ vm.runInNewContext(source+"\\nglobalThis.persistBatchImportReport=persistBatchImportReport;",context);
+ const saved=context.persistBatchImportReport({batchId:"lot-a",results:[{id:"job-a"}]});
+ assert.equal(saved,false,"Un historique illisible doit bloquer la sauvegarde");
+ assert.equal(storage.get("wukong-batch-import-history-v1"),corrupt,"Le contenu historique corrompu doit rester intact pour récupération");
+ assert.equal(storage.get("wukong-last-batch-import-report"),previousLast,"Le dernier bilan doit rester intact");
+ assert.ok(warnings.length>0,"Le blocage doit être signalé");
+ assert.ok(app.includes('version:"10.169"'));assert.ok(html.includes("version 10.169"));assert.ok(sw.includes("wukong-shell-v10-169"));
 });
