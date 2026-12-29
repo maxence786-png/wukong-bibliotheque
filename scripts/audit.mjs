@@ -739,7 +739,7 @@ await checkAsync("Indexation multi-ZIP et fermeture des lecteurs après erreur",
   assert.equal(closeCount, 1, "Le lecteur doit être fermé après le dépassement de la taille totale");
 });
 
-await checkAsync("Écriture ZIP en morceaux : intégrité, taille et nettoyage après erreur", async () => {
+await checkAsync("Écriture ZIP en morceaux : intégrité et conservation après erreur", async () => {
   const start = app.indexOf("async function storeZipEntryInChunks(");
   const end = app.indexOf("\nconst $=", start);
   assert.ok(start >= 0 && end > start, "Fonction de stockage ZIP par morceaux introuvable");
@@ -753,6 +753,7 @@ await checkAsync("Écriture ZIP en morceaux : intégrité, taille et nettoyage a
     Number,
     Error,
     verifyChunkedFilePersistence: async () => ({ ok: true }),
+    recordStagedImportMeta: async () => true,
     saveImportChunk: async (jobId, role, index, blob) => {
       if (index === failOnIndex) throw new Error("simulated IndexedDB write failure");
       chunks.push({ jobId, role, index, blob });
@@ -791,7 +792,8 @@ await checkAsync("Écriture ZIP en morceaux : intégrité, taille et nettoyage a
     /Extraction incomplète ou taille incorrecte/,
     "Une extraction tronquée doit être rejetée"
   );
-  assert.ok(cleanup.some(item => item.jobId === "job-short" && item.role === "video"), "Les morceaux d'une extraction tronquée doivent être nettoyés");
+  assert.ok(chunks.some(item => item.jobId === "job-short" && item.role === "video"), "Les morceaux tronqués doivent être conservés pour diagnostic");
+  assert.equal(cleanup.length, 0, "Aucun morceau ne doit être supprimé après extraction tronquée");
   chunks.length = 0;
   failOnIndex = 1;
   await assert.rejects(
@@ -799,7 +801,8 @@ await checkAsync("Écriture ZIP en morceaux : intégrité, taille et nettoyage a
     /simulated IndexedDB write failure/,
     "Une erreur d'écriture IndexedDB doit interrompre l'extraction"
   );
-  assert.ok(cleanup.some(item => item.jobId === "job-write-fail" && item.role === "video"), "Les morceaux partiellement écrits doivent être nettoyés après erreur");
+  assert.ok(chunks.some(item => item.jobId === "job-write-fail" && item.role === "video"), "Les morceaux partiellement écrits doivent être conservés après erreur");
+  assert.equal(cleanup.length, 0, "Aucun morceau ne doit être supprimé après erreur IndexedDB");
 });
 
 await checkAsync("Reprise au redémarrage : travaux interrompus, importés et file prête", async () => {
