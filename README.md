@@ -1,3 +1,10 @@
+## V10.141 — récupération prudente des résultats d’import
+
+- Lorsqu’un marqueur local indique qu’un travail est terminé mais que son statut d’origine est absent ou inconnu, la reconstruction du bilan le classe « à vérifier » plutôt que « intégré ».
+- Le résultat reconstitué porte un indicateur explicite de vérification manuelle ; les statuts connus (intégré, doublon, à vérifier, erreur) restent conservés.
+- Le diagnostic précise que les statuts inconnus ne sont jamais validés automatiquement.
+- Aucun média n’est supprimé, aucun fichier n’est réimporté et aucune fiche existante n’est remplacée.
+
 ## V10.137 — navigation directe depuis le manifeste ZIP
 
 - Les contrôles de version des exports de réconciliation et du manifeste sont alignés sur la version 10.137.\n\n- Depuis le manifeste de réconciliation, chaque association confirmée et chaque candidat dispose d’un accès direct à sa tâche dans la file d’import.\n- L’ouverture réinitialise les filtres de file, fait défiler jusqu’à la tâche et la met brièvement en évidence.\n- Les candidats restent à confirmer dans la file : cette navigation ne rattache aucun PDF et ne modifie aucune fiche.\n- Si la tâche n’est plus dans la file active, un message l’indique sans altérer le bilan.\n- Aucun média, document ou résultat d’import n’est supprimé.\n\n## V10.136 — outils de bibliothèque plus clairs
