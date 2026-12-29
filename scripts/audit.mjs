@@ -1748,7 +1748,7 @@ check("V10.158 — diagnostic des erreurs Gemini et masquage des clés API",()=>
  const context={};vm.runInNewContext(app.slice(start,end)+";globalThis.buildBatchDiagnosticExport=buildBatchDiagnosticExport;",context);
  const secret="AIza"+"A".repeat(35);
  const result=context.buildBatchDiagnosticExport({batchId:"quota-test",jobs:[
-  {id:"q1",batchId:"quota-test",sourceIds:["s1"],geminiAnalysisStatus:"error",geminiAnalysisError:"HTTP 429 RESOURCE_EXHAUSTED apiKey="+secret,lastError:"échec import",pdfError:"PDF scanné"}
+  {id:"q1",batchId:"quota-test",sourceIds:["s1"],geminiAnalysisStatus:"error",geminiAnalysisError:"HTTP 429 apiKey="+secret,lastError:"échec import",pdfError:"PDF scanné"}
  ]});
  assert.equal(result.counts.geminiErrors,1);
  assert.equal(result.counts.geminiQuotaErrors,1);

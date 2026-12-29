@@ -1798,8 +1798,8 @@ function buildBatchDiagnosticExport({batchId,jobs=[],report=null,generatedAt=new
   if(value===null||value===undefined||value==="")return null;
   return String(value)
    .replace(/AIza[0-9A-Za-z_-]{20,}/g,"[CLÉ API MASQUÉE]")
-   .replace(/(api[_-]?key\\s*[:=]\\s*)[^\\s,;]+/ig,"$1[MASQUÉ]")
-   .replace(/(Bearer\\s+)[A-Za-z0-9._-]+/ig,"$1[MASQUÉ]")
+   .replace(/(api[_-]?key\s*[:=]\s*)[^\s,;]+/ig,"$1[MASQUÉ]")
+   .replace(/(Bearer\s+)[A-Za-z0-9._-]+/ig,"$1[MASQUÉ]")
    .slice(0,600);
  };
 
@@ -1826,7 +1826,7 @@ function buildBatchDiagnosticExport({batchId,jobs=[],report=null,generatedAt=new
    createdAt:job.createdAt??null,updatedAt:job.updatedAt??null,sourceIds:Array.isArray(job.sourceIds)?job.sourceIds.map(value=>String(value)):[],
    geminiStatus:job.geminiAnalysisStatus??null,importResultStatus:job.importResultStatus??null,
    errors:{gemini:safeDiagnosticError(job.geminiAnalysisError),import:safeDiagnosticError(job.lastError),pdf:safeDiagnosticError(job.pdfError)},
-   quotaLimited:/\\b429\\b|quota|rate.?limit|resource_exhausted/i.test(String(job.geminiAnalysisError||"")),
+   quotaLimited:/\b429\b|quota|rate.?limit|resource_exhausted/i.test(String(job.geminiAnalysisError||"")),
    batchInputCounts:job.batchInputCounts&&typeof job.batchInputCounts==="object"?{...job.batchInputCounts}:null,
    media:refs
   };
