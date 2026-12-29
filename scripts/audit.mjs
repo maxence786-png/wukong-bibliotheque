@@ -1742,3 +1742,16 @@ check("V10.154 — le précontrôle bloque les écarts de comptage avant réanal
 });
 
 check("V10.155 — reconstruction prudente des bilans de files actives",()=>{assert.match(app,/findPendingJobsMissingReports/);assert.match(app,/data-rebuild-pending-batch-report/);assert.match(app,/jobs.length!==Number\(base.queueItems\)/);assert.match(app,/sources.size!==Number\(base.extracted\)/);assert.match(app,/identityNeedsReview:true/);assert.match(app,/sourceIdentityNeedsReview:true/);assert.match(app,/Source locale à identifier/);assert.match(app,/recoveryKind:\x27pending-queue-markers\x27/);assert.match(html,/version 10\.155/);assert.match(sw,/wukong-shell-v10-155/);});
+
+check("V10.155 — les sources reconstruites non identifiées bloquent Gemini",()=>{
+ const start=app.indexOf("function hasUnverifiedBatchSourceIdentity("),end=app.indexOf("\nfunction calculateBatchReanalysisReadiness(",start);
+ assert.ok(start>=0&&end>start,"Le garde-fou d’identité des sources manque");
+ const context={};vm.runInNewContext(app.slice(start,end)+";globalThis.hasUnverifiedBatchSourceIdentity=hasUnverifiedBatchSourceIdentity;",context);
+ const has=context.hasUnverifiedBatchSourceIdentity;
+ assert.equal(has({sourceIdentityNeedsReview:true,manifest:[]}),true,"Un bilan reconstruit doit rester bloqué");
+ assert.equal(has({manifest:[{identityNeedsReview:true}]}),true,"Une source à identifier doit bloquer");
+ assert.equal(has({manifest:[{status:"needs-review"}]}),true,"Une source en validation doit bloquer");
+ assert.equal(has({manifest:[{kind:"source-non-identifiee"}]}),true,"Une source anonyme doit bloquer");
+ assert.equal(has({manifest:[{name:"fiche.pdf",status:"associated",kind:"pdf"}]}),false,"Un manifeste identifié ne doit pas être bloqué par ce garde-fou");
+ assert.match(app,/else if\(hasUnverifiedBatchSourceIdentity\(batchReport\)\)/,"Le précontrôle doit appliquer le garde-fou avant toute sauvegarde/réanalyse");
+});

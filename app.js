@@ -2209,6 +2209,9 @@ async function restoreBatchQueue(){
  if(batchQueue.length){renderBatchPreview();$("#batchProgress").textContent=batchQueue.filter(q=>!q.imported).length+" élément(s) à reprendre dans la file locale · "+batchQueue.filter(q=>q.imported).length+" déjà enregistré(s).";$("#resumeBatchBtn").hidden=false;$("#clearBatchBtn").hidden=false;}
 }
 async function clearBatchQueue(){if(typeof batchAnalysisRunning!=="undefined"&&batchAnalysisRunning){toast("Mets d’abord l’analyse Gemini en pause.");return;}if(!batchQueue.length)return;if(!confirm("Supprimer les fichiers temporaires de la file d’import ? Les fiches déjà enregistrées ne seront pas touchées."))return;for(const q of [...batchQueue]){try{await deleteImportChunks(q.id);await deleteJob(q.id);batchQueue=batchQueue.filter(item=>item.id!==q.id);}catch(error){console.warn("Nettoyage global interrompu ; les éléments restants sont conservés pour une nouvelle tentative.",error);await renderBatchPreview();$("#batchProgress").textContent="Nettoyage interrompu : "+batchQueue.length+" élément(s) restent dans la file et pourront être supprimés après correction du stockage.";toast("Nettoyage partiel : les éléments restants sont conservés.");return;}}batchQueue=[];$("#batchPreview").innerHTML="";$("#batchProgress").textContent="File temporaire vidée. Les fiches déjà enregistrées sont conservées.";$("#resumeBatchBtn").hidden=true;$("#clearBatchBtn").hidden=true;$("#importBatchBtn").disabled=true;$("#analyzePDFButton").disabled=true;}
+function hasUnverifiedBatchSourceIdentity(report){
+ return report?.sourceIdentityNeedsReview===true||report?.recoveryNeedsReview===true||report?.manifest?.some(source=>source?.identityNeedsReview===true||source?.status==="needs-review"||source?.kind==="source-non-identifiee")===true;
+}
 function calculateBatchReanalysisReadiness({candidateCount=0,keyAvailable=false,databaseAvailable=false,missingJobs=0,unreadablePdfs=0,storageWritable=false,freeBytes=null,reconciliationOk=true,reconciliationDetail="Le manifeste, les résultats et les tâches sont cohérents."}={}){
  const checks=[
   {key:"candidates",label:"PDF exploitables disponibles",ok:candidateCount>0,detail:candidateCount+" PDF prêt(s)."},
@@ -2268,6 +2271,11 @@ async function verifyBatchReanalysisReady(){
    const batchId=candidateBatchIds[0],batchReport=findBatchImportReport(batchId,[loadLastBatchImportReport(),...loadBatchImportHistory()]);
    if(!batchReport){
     reconciliationOk=false;reconciliationDetail="Bilan historique absent pour ce lot : la réanalyse est bloquée afin d’éviter un comptage erroné.";
+   }else if(hasUnverifiedBatchSourceIdentity(batchReport)){
+    reconciliationOk=false;
+    const unverified=(batchReport.manifest||[]).filter(source=>source?.identityNeedsReview===true||source?.status==="needs-review"||source?.kind==="source-non-identifiee").length;
+    reconciliationDetail="Lot "+batchId+" : "+unverified+" source(s) à identifier. Le bilan a été reconstruit avec des marqueurs locaux, sans noms ni rôles fiables ; validation manuelle obligatoire avant toute réanalyse Gemini.";
+    details.push(reconciliationDetail);
    }else{
     const batchJobs=stored.filter(job=>String(job.batchId||"")===batchId),reportPersistenceOk=persistBatchImportReport(batchReport);
     const integrity=calculateBatchIntegrity({report:batchReport,batchJobs,results:Array.isArray(batchReport.results)?batchReport.results:[],reportPersistenceOk});
