@@ -1786,14 +1786,34 @@ async function findPendingJobsMissingReports(){
 async function rebuildPendingBatchReport(batchId){
  const jobs=(await allJobs()).filter(job=>!job.imported&&!job.preparationOnly&&String(job.batchId)===String(batchId)&&job.state!=='retired'&&job.state!=='deleted');
  if(!jobs.length){toast('Aucun travail actif récupérable.');return false;}
- const counts=jobs.map(job=>job.batchInputCounts||{}),base=counts[0]||{},same=counts.every(item=>['extracted','videos','pdfs','texts','queueItems'].every(key=>Number(item[key]??-1)===Number(base[key]??-1)));
- if(!same||!Number.isInteger(Number(base.extracted))||!Number.isInteger(Number(base.queueItems))||jobs.length!==Number(base.queueItems)){toast('Reconstruction bloquée : compteurs de lot absents ou écart entre tâches conservées et tâches annoncées.');return false;}
- const sources=new Map(),ids=new Set();
- for(const job of jobs){if(!job.id||ids.has(String(job.id))||!Array.isArray(job.sourceIds)||!job.sourceIds.length){toast('Reconstruction bloquée : identifiant ou provenance source manquant.');return false;}ids.add(String(job.id));const metas=[job.video,job.pdf,job.descriptor,...(job.pdfs||[]),...(job.pdfCandidates||[]).map(item=>item.meta)].filter(Boolean);if(!metas.length)return false;for(const value of job.sourceIds){const id=String(value||'');if(!id)return false;let source=sources.get(id);if(!source){const meta=metas[0];source={id,name:meta.name||'Source sans nom',type:meta.type||'',size:Number(meta.size||0),kind:job.video?'video':job.pdf?'pdf':'autre',queueItemId:String(job.id),queueItemIds:[String(job.id)],associations:[{queueItemId:String(job.id),role:job.video?'video':job.pdf?'pdf':'shared-source'}],candidateQueueItemIds:[],status:'associated',result:null,recoveredFromLocalMarker:true};sources.set(id,source);}else{source.queueItemIds=[...new Set([...source.queueItemIds,String(job.id)])];source.associations.push({queueItemId:String(job.id),role:'shared-source'});}}}
- if(sources.size!==Number(base.extracted)){toast('Reconstruction bloquée : '+sources.size+' source(s) distincte(s) pour '+base.extracted+' annoncée(s).');return false;}
- const report={batchId:String(batchId),input:{...base,queueItems:jobs.length},manifest:[...sources.values()],results:[],createdAt:Math.min(...jobs.map(job=>job.createdAt||Date.now())),updatedAt:Date.now(),recoveredReport:true,recoveredFromLocalMarkers:true,recoveryKind:'pending-queue-markers',recoveryNeedsReview:true};
- const integrity=calculateBatchIntegrity({report,batchJobs:jobs,results:[],reportPersistenceOk:true});if(integrity.integrityStatus!=='cohérent'){toast('Reconstruction bloquée : manifeste et tâches non concordants.');return false;}
- if(!persistBatchImportReport(report)){toast('Sauvegarde impossible ; les médias sont conservés.');return false;}toast('Bilan reconstruit depuis les marqueurs locaux. Relance le précontrôle avant toute réanalyse.');await renderImportDiagnostics();return true;
+ const counts=jobs.map(job=>job.batchInputCounts||{}),base=counts[0]||{},countKeys=['extracted','videos','pdfs','texts','queueItems'];
+ const same=counts.every(item=>countKeys.every(key=>Number(item[key]??-1)===Number(base[key]??-1)));
+ if(!same||!Number.isInteger(Number(base.extracted))||!Number.isInteger(Number(base.queueItems))||jobs.length!==Number(base.queueItems)){
+  toast('Reconstruction bloquée : '+jobs.length+' tâche(s) conservée(s), '+Number(base.queueItems||0)+' annoncée(s). Aucun élément n’a été modifié.');return false;
+ }
+ const taskIds=new Set(),sources=new Map();
+ for(const job of jobs){
+  const taskId=String(job.id||'');
+  if(!taskId||taskIds.has(taskId)||!Array.isArray(job.sourceIds)||!job.sourceIds.length){toast('Reconstruction bloquée : identifiant de tâche ou provenance source manquant. Aucun élément n’a été modifié.');return false;}
+  taskIds.add(taskId);
+  const sourceIds=[...new Set(job.sourceIds.map(value=>String(value||'')).filter(Boolean))];
+  if(sourceIds.length!==job.sourceIds.length){toast('Reconstruction bloquée : identifiants de source vides ou répétés.');return false;}
+  for(const sourceId of sourceIds){
+   if(!sources.has(sourceId))sources.set(sourceId,{id:sourceId,name:'Source locale à identifier',type:'',size:0,kind:'source-non-identifiee',queueItemId:taskId,queueItemIds:[taskId],associations:[{queueItemId:taskId,role:'source-non-identifiee'}],candidateQueueItemIds:[],status:'needs-review',result:null,recoveredFromLocalMarker:true,identityNeedsReview:true});
+   else{
+    const source=sources.get(sourceId);
+    if(!source.queueItemIds.includes(taskId)){source.queueItemIds.push(taskId);source.associations.push({queueItemId:taskId,role:'source-non-identifiee'});}
+   }
+  }
+ }
+ if(sources.size!==Number(base.extracted)){
+  toast('Reconstruction bloquée : '+sources.size+' identifiant(s) source distinct(s) pour '+base.extracted+' annoncé(s). Aucun élément n’a été modifié.');return false;
+ }
+ const report={batchId:String(batchId),input:{...base,queueItems:jobs.length},manifest:[...sources.values()],results:[],createdAt:Math.min(...jobs.map(job=>job.createdAt||Date.now())),updatedAt:Date.now(),recoveredReport:true,recoveredFromLocalMarkers:true,recoveryKind:'pending-queue-markers',recoveryNeedsReview:true,sourceIdentityNeedsReview:true};
+ const integrity=calculateBatchIntegrity({report,batchJobs:jobs,results:[],reportPersistenceOk:true});
+ if(integrity.integrityStatus!=='cohérent'){toast('Reconstruction bloquée : manifeste et tâches non concordants. Aucun élément n’a été modifié.');return false;}
+ if(!persistBatchImportReport(report)){toast('Sauvegarde impossible ; les médias et les tâches sont conservés.');return false;}
+ toast('Bilan technique reconstruit. Les identités des sources restent à vérifier ; relance le précontrôle avant toute réanalyse.');await renderImportDiagnostics();return true;
 }
 async function findImportedJobsMissingReports(){
  const [jobs,last]=await Promise.all([allJobs(),Promise.resolve(loadLastBatchImportReport())]),history=loadBatchImportHistory(),reports=[...(last?[last]:[]),...history],known=new Map();
