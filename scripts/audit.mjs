@@ -1899,7 +1899,7 @@ check("V10.163 — diagnostic non destructif d’intégrité des médias de lot"
  assert.equal(result.counts.allMediaVerified,false);assert.equal(result.counts.tasksWithoutSourceIds,2);
  assert.equal(result.privacy.readOnly,true);assert.equal(result.privacy.containsMediaBytes,false);
  assert.equal(result.media.some(item=>Object.hasOwn(item,"blob")),false);
- assert.match(app,/data-verify-batch-storage/);assert.ok(app.includes('version:"10.165"'));assert.ok(html.includes("version 10.165"));assert.ok(sw.includes("wukong-shell-v10-165"));
+ assert.match(app,/data-verify-batch-storage/);assert.ok(app.includes('version:"10.166"'));assert.ok(html.includes("version 10.166"));assert.ok(sw.includes("wukong-shell-v10-166"));
 });
 
 check("V10.165 — réconciliation des morceaux orphelins et références conflictuelles",()=>{
@@ -1914,8 +1914,8 @@ check("V10.165 — réconciliation des morceaux orphelins et références confli
  assert.equal(result.counts.allMediaVerified,false);assert.equal(result.unreferencedChunkGroups[0].bytes,15);
  assert.equal(result.media.find(item=>item.storageRole==="pdf"&&item.storageJobId==="job-1").metadataConflict,true);
  assert.equal(result.privacy.readOnly,true);assert.equal(result.privacy.containsMediaBytes,false);
- assert.ok(app.includes("store.getAll()"));assert.ok(app.includes('version:"10.165"'));
- assert.ok(html.includes("version 10.165"));assert.ok(sw.includes("wukong-shell-v10-165"));
+ assert.ok(app.includes("store.getAll()"));assert.ok(app.includes('version:"10.166"'));
+ assert.ok(html.includes("version 10.166"));assert.ok(sw.includes("wukong-shell-v10-166"));
 });
 
 check("V10.166 — diagnostic accessible aussi aux lots déjà intégrés sans bilan",()=>{
@@ -1938,5 +1938,5 @@ check("V10.165 — statut global du stockage exigeant la prise en compte des mor
  assert.equal(orphaned.counts.allMediaVerified,false);assert.equal(orphaned.counts.storageFullyAccounted,false);assert.equal(orphaned.counts.unreferencedChunkBytes,15);
  const duplicate=build({batchId:"duplicate",jobs:[job,{...job}],checks:[{key:"job-1|video",status:"ok",expectedChunks:1,actualChunks:1,expectedBytes:10,actualBytes:10}]});
  assert.equal(duplicate.counts.duplicateTaskIds,1);assert.equal(duplicate.counts.storageFullyAccounted,false);
- assert.ok(app.includes('version:"10.165"'));assert.ok(html.includes("version 10.165"));assert.ok(sw.includes("wukong-shell-v10-165"));
+ assert.ok(app.includes('version:"10.166"'));assert.ok(html.includes("version 10.166"));assert.ok(sw.includes("wukong-shell-v10-166"));
 });
