@@ -1,3 +1,10 @@
+## V10.142 — récupération prudente après interruption
+
+- Lorsqu’un import interrompu doit reconstruire son résultat depuis le marqueur IndexedDB, seuls les statuts connus (`saved`, `duplicate`, `review`, `error`) sont conservés.
+- Un statut absent ou inconnu devient « à vérifier » avec `statusNeedsReview: true` ; il n’est jamais présenté par défaut comme une fiche intégrée.
+- Le nom du fichier descriptif est également repris dans le bilan lorsque la tâche ne contient ni vidéo ni PDF.
+- Aucun média n’est supprimé et le marqueur reste conservé si le bilan ne peut pas être sauvegardé.
+
 ## V10.141 — récupération prudente des résultats d’import
 
 - Lorsqu’un marqueur local indique qu’un travail est terminé mais que son statut d’origine est absent ou inconnu, la reconstruction du bilan le classe « à vérifier » plutôt que « intégré ».
