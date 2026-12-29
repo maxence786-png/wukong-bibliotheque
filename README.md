@@ -1,4 +1,4 @@
-## V10.161 — arrêt automatique en cas de quota Gemini
+## V10.162 — détection fiable des quotas Gemini\n\nCorrection d’un échappement excessif dans la détection des erreurs de quota : un HTTP 429 est désormais reconnu même lorsque le message du serveur ne contient ni « quota » ni `RESOURCE_EXHAUSTED`. Le détecteur est isolé et testé sur HTTP 429 seul, messages de quota, `RESOURCE_EXHAUSTED` et erreurs réseau ordinaires. La pause s’applique uniquement aux erreurs de quota ; les erreurs réseau restent distinctes.\n\n## V10.161 — arrêt automatique en cas de quota Gemini
 
 Les réponses HTTP 429 ne sont plus retentées quatre fois à quelques secondes d’intervalle : le quota n’est pas une panne réseau temporaire. Dès qu’une tâche rencontre un quota ou `RESOURCE_EXHAUSTED`, son erreur est conservée et la file Gemini se met automatiquement en pause. Les PDF suivants ne sont pas envoyés, ce qui évite de multiplier les requêtes inutiles et les erreurs. La reprise reste manuelle, après le délai indiqué par Google. Aucun média ni résultat déjà enregistré n’est supprimé.
 
