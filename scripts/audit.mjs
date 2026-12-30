@@ -2097,7 +2097,7 @@ checkAsync("V10.176 — une reconstruction sans provenance bloque explicitement 
  assert.ok(app.includes('version:"10.176"'));assert.ok(html.includes("version 10.176"));assert.ok(sw.includes("wukong-shell-v10-176"));
 });
 
-check("V10.175 — signaler les fiches importées dont la provenance source manque",async()=>{
+check("V10.176 — signaler les fiches importées dont la provenance source manque",async()=>{
  const start=app.indexOf("async function collectImportDiagnostics("),end=app.indexOf("async function exportOrphanedChunkGroup(",start);
  assert.ok(start>=0&&end>start,"Collecteur de diagnostic introuvable");
  const jobs=[
