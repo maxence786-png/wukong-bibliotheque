@@ -2068,7 +2068,7 @@ check("V10.174 — préserver un dernier bilan illisible",()=>{
  const storage=new Map([["wukong-last-batch-import-report",'{"broken":']]);
  const context={localStorage:{getItem:key=>storage.has(key)?storage.get(key):null,setItem:(key,value)=>storage.set(key,String(value)),removeItem:key=>storage.delete(key)},console};
  const persistStart=app.indexOf("function mergeBatchReportEntries("),persistEnd=app.indexOf("function calculateBatchIntegrity(",persistStart);
- vm.runInNewContext(app.slice(start,end)+"\\n"+app.slice(persistStart,persistEnd)+"\\nglobalThis.read=loadLastBatchImportReport;globalThis.persist=persistBatchImportReport;globalThis.issue=()=>lastBatchImportReportReadIssue;",context);
+ vm.runInNewContext(app.slice(start,end)+String.fromCharCode(10)+app.slice(persistStart,persistEnd)+String.fromCharCode(10)+"globalThis.read=loadLastBatchImportReport;globalThis.persist=persistBatchImportReport;globalThis.issue=()=>lastBatchImportReportReadIssue;",context);
  assert.equal(context.read(),null);assert.match(context.issue(),/dernier bilan d’import est illisible/i);
  const raw=storage.get("wukong-last-batch-import-report");
  assert.equal(context.persist({batchId:"new-batch",results:[],manifest:[]}),false,"Une sauvegarde ne doit pas écraser un dernier bilan corrompu");
@@ -2077,6 +2077,6 @@ check("V10.174 — préserver un dernier bilan illisible",()=>{
  assert.equal(context.read().batchId,"ok");assert.equal(context.issue(),null);
  storage.set("wukong-last-batch-import-report",'[]');
  assert.equal(context.read(),null);assert.match(context.issue(),/format invalide/i);
- assert.match(app,/Dernier bilan d’import illisible/);assert.match(app,/lastReportUnreadable:Boolean\\(lastReportIssue\\)/);
+ assert.match(app,/Dernier bilan d’import illisible/);assert.ok(app.includes("lastReportUnreadable:Boolean(lastReportIssue)"));
  assert.ok(app.includes('version:"10.174"'));assert.ok(html.includes("version 10.174"));assert.ok(sw.includes("wukong-shell-v10-174"));
 });
