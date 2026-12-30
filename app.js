@@ -2050,12 +2050,17 @@ async function rebuildImportedBatchReport(batchId){
   const knownStatus=["saved","duplicate","review","error"].includes(job.importResultStatus),status=knownStatus?job.importResultStatus:"review";
   const entry={id:job.id,file:job.video?.name||job.pdf?.name||job.descriptor?.name||"Élément sans nom",status,label:job.importResultLabel||(knownStatus?"Résultat reconstitué depuis le marqueur local":"Statut d’origine inconnu : validation manuelle requise"),analyzed:job.geminiAnalysisStatus==="done",at:job.updatedAt||job.createdAt||Date.now(),techniqueId:job.importedTechniqueId||job.attachedTo||null,recoveredFromLocalMarker:true,statusNeedsReview:!knownStatus};
   report.results.push(entry);
-  for(const sourceId of job.sourceIds||[]){
+  for(const sourceId of (Array.isArray(job.sourceIds)?job.sourceIds:[]).filter(value=>value!==null&&value!==undefined&&String(value).trim()!=="")){
    const key=String(sourceId);let source=bySource.get(key);
    if(!source){source={id:key,name:entry.file,type:"",size:0,kind:job.video?"video":job.pdf?"pdf":"autre",queueItemId:job.id,queueItemIds:[job.id],associations:[{queueItemId:job.id,role:job.video?"video":job.pdf?"pdf":"shared-source"}],candidateQueueItemIds:[],status:"associated",result:null,recoveredFromLocalMarker:true};report.manifest.push(source);bySource.set(key,source);}
    else{source.queueItemIds=[...new Set([...(source.queueItemIds||[]),job.id])];source.queueItemId=source.queueItemIds[0];source.associations=[...(source.associations||[]),{queueItemId:job.id,role:"shared-source"}];}
    source.result=status;source.resultLabel=entry.label;
   }
+ }
+ const missingSourceJobs=jobs.filter(job=>!Array.isArray(job.sourceIds)||!job.sourceIds.some(value=>value!==null&&value!==undefined&&String(value).trim()!==""));
+ if(missingSourceJobs.length){
+  report.sourceIdentityNeedsReview=true;
+  report.sourceIdentityReview={...(report.sourceIdentityReview||{}),missingTaskCount:missingSourceJobs.length,missingTaskIds:missingSourceJobs.map(job=>String(job.id)),reason:"Des marqueurs d’import ne contiennent aucun identifiant de fichier source. Le manifeste d’origine ne peut pas être reconstitué de façon fiable."};
  }
  report.updatedAt=Date.now();report.recoveredFromLocalMarkers=true;
  if(!persistBatchImportReport(report)){toast("Le bilan n’a pas pu être sauvegardé. Les marqueurs locaux sont conservés.");return;}
@@ -2664,7 +2669,7 @@ async function reconcileLastBatchImport(){
  manifestSearch?.addEventListener("input",applyManifestFilter);manifestStatus?.addEventListener("change",applyManifestFilter);
  host.dataset.reconciliation=JSON.stringify(summary);toast("Réconciliation terminée : "+summary.pending+" en attente, "+summary.unreported+" sans résultat.");
 }
-function exportBatchReconciliation(){const host=$("#batchReconciliation"),raw=host?.dataset.reconciliation;if(!raw){toast("Lance d’abord la réconciliation.");return;}const data=JSON.parse(raw);downloadBlob(new Blob([JSON.stringify({application:"Wukong",version:"10.175",reconciliation:data},null,2)],{type:"application/json"}),"wukong-reconciliation-"+new Date().toISOString().slice(0,10)+".json");}
+function exportBatchReconciliation(){const host=$("#batchReconciliation"),raw=host?.dataset.reconciliation;if(!raw){toast("Lance d’abord la réconciliation.");return;}const data=JSON.parse(raw);downloadBlob(new Blob([JSON.stringify({application:"Wukong",version:"10.176",reconciliation:data},null,2)],{type:"application/json"}),"wukong-reconciliation-"+new Date().toISOString().slice(0,10)+".json");}
 function exportBatchSourceManifestCsv(){
  const report=loadLastBatchImportReport(),manifest=Array.isArray(report?.manifest)?report.manifest:null;if(!manifest){toast("Ce lot ne possède pas de manifeste détaillé. Prépare un nouveau lot avec la V10.110 ou ultérieure.");return;}
  const resultsById=new Map((report.results||[]).map(item=>[String(item.id),item]));
