@@ -335,9 +335,9 @@ check("Validation asynchrone de l’import et reprise", () => {
 });
 check("Association vidéo/PDF — chemins ZIP et noms répétés", () => {
   const start = app.indexOf("function batchStem(");
-  const end = app.indexOf("\\nasync function extractPdfText(", start);
+  const end = app.indexOf("\nasync function extractPdfText(", start);
   assert.ok(start >= 0 && end > start, "Impossible d’isoler les fonctions de rapprochement");
-  const source = app.slice(start, end) + "\\nglobalThis.matchingFile = matchingFile;";
+  const source = app.slice(start, end) + "\nglobalThis.matchingFile = matchingFile;";
   const context = {};
   vm.runInNewContext(source, context);
   const video = { name: "Technique 01.mp4", webkitRelativePath: "archive.zip/Technique 01.mp4", wukongArchiveId: "archive-1" };
