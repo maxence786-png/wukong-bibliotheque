@@ -898,18 +898,22 @@ function matchingFile(video,files){
  let hits=candidates.filter(f=>batchPathKey(f)===pathKey);
  if(hits.length===1)return {file:hits[0],method:"chemin exact",score:1};
  if(hits.length>1)return {file:null,ambiguous:true,count:hits.length,candidates:hits,method:"plusieurs chemins identiques"};
- hits=candidates.filter(f=>batchStem(f.name)===nameKey);
- if(hits.length===1)return {file:hits[0],method:"nom exact",score:1};
- if(hits.length>1)return {file:null,ambiguous:true,count:hits.length,candidates:hits,method:"plusieurs noms identiques"};
- // Un PDF unique dans le dossier peut être une fiche commune à plusieurs vidéos.
- // Si plusieurs PDF cohabitent, on les départage d'abord par leurs noms au lieu de
- // déclarer immédiatement tout le dossier ambigu.
+ // Prioriser le dossier avant le nom global : des archives peuvent contenir
+ // des centaines de fichiers "fiche.pdf" dans des sous-dossiers distincts.
  const sameFolderKey=batchFolderKey(video);
  let scoringCandidates=candidates,folderHits=[];
  if(sameFolderKey){
   folderHits=candidates.filter(file=>batchFolderKey(file)===sameFolderKey);
   if(folderHits.length===1)return {file:folderHits[0],method:"document unique du même dossier",score:.96,needsConfirmation:true};
   if(folderHits.length>1)scoringCandidates=folderHits;
+ }
+ hits=candidates.filter(f=>batchStem(f.name)===nameKey);
+ if(hits.length===1)return {file:hits[0],method:"nom exact",score:1};
+ if(hits.length>1){
+  const localExact= sameFolderKey?hits.filter(file=>batchFolderKey(file)===sameFolderKey):[];
+  if(localExact.length===1)return {file:localExact[0],method:"nom exact dans le même dossier",score:1,needsConfirmation:true};
+  const unresolved=localExact.length?localExact:hits;
+  return {file:null,ambiguous:true,count:unresolved.length,candidates:unresolved,method:localExact.length?"plusieurs noms identiques dans le même dossier":"plusieurs noms identiques"};
  }
  const sourceTokens=batchNameTokens(video),sourceNumbers=batchNumberTokens(video),sourceFolders=batchFolderTokens(video);
  if(!sourceTokens.size)return {file:null,method:"aucune correspondance"};
@@ -2656,7 +2660,7 @@ async function reconcileLastBatchImport(){
  manifestSearch?.addEventListener("input",applyManifestFilter);manifestStatus?.addEventListener("change",applyManifestFilter);
  host.dataset.reconciliation=JSON.stringify(summary);toast("Réconciliation terminée : "+summary.pending+" en attente, "+summary.unreported+" sans résultat.");
 }
-function exportBatchReconciliation(){const host=$("#batchReconciliation"),raw=host?.dataset.reconciliation;if(!raw){toast("Lance d’abord la réconciliation.");return;}const data=JSON.parse(raw);downloadBlob(new Blob([JSON.stringify({application:"Wukong",version:"10.172",reconciliation:data},null,2)],{type:"application/json"}),"wukong-reconciliation-"+new Date().toISOString().slice(0,10)+".json");}
+function exportBatchReconciliation(){const host=$("#batchReconciliation"),raw=host?.dataset.reconciliation;if(!raw){toast("Lance d’abord la réconciliation.");return;}const data=JSON.parse(raw);downloadBlob(new Blob([JSON.stringify({application:"Wukong",version:"10.173",reconciliation:data},null,2)],{type:"application/json"}),"wukong-reconciliation-"+new Date().toISOString().slice(0,10)+".json");}
 function exportBatchSourceManifestCsv(){
  const report=loadLastBatchImportReport(),manifest=Array.isArray(report?.manifest)?report.manifest:null;if(!manifest){toast("Ce lot ne possède pas de manifeste détaillé. Prépare un nouveau lot avec la V10.110 ou ultérieure.");return;}
  const resultsById=new Map((report.results||[]).map(item=>[String(item.id),item]));
