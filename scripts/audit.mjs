@@ -333,6 +333,26 @@ check("Validation asynchrone de l’import et reprise", () => {
   assert.match(app, /q\.state!=="retired"/, "Les anciens lots ne doivent pas réapparaître dans la file utilisateur");
   assert.match(app, /for\(const q of \[\.\.\.batchQueue\]\)\{try\{await deleteImportChunks\(q\.id\);await deleteJob\(q\.id\)/, "Le vidage manuel doit supprimer les morceaux avant l’enregistrement");
 });
+check("Association vidéo/PDF — chemins ZIP et noms répétés", () => {
+  const start = app.indexOf("function batchStem(");
+  const end = app.indexOf("\\nasync function extractPdfText(", start);
+  assert.ok(start >= 0 && end > start, "Impossible d’isoler les fonctions de rapprochement");
+  const source = app.slice(start, end) + "\\nglobalThis.matchingFile = matchingFile;";
+  const context = {};
+  vm.runInNewContext(source, context);
+  const video = { name: "Technique 01.mp4", webkitRelativePath: "archive.zip/Technique 01.mp4", wukongArchiveId: "archive-1" };
+  const exactPdf = { name: "Technique 01.pdf", webkitRelativePath: "archive.zip/Technique 01.pdf", wukongArchiveId: "archive-1" };
+  const result = context.matchingFile(video, [exactPdf]);
+  assert.equal(result.file, exactPdf, "Une paire vidéo/PDF de même chemin et même base doit être reconnue");
+  assert.equal(result.ambiguous, undefined, "Une paire exacte ne doit pas être déclarée ambiguë");
+  const otherFolderPdf = { name: "Technique 01.pdf", webkitRelativePath: "archive.zip/autre/Technique 01.pdf", wukongArchiveId: "archive-1" };
+  const otherArchivePdf = { name: "Technique 01.pdf", webkitRelativePath: "archive.zip/Technique 01.pdf", wukongArchiveId: "archive-2" };
+  const duplicateResult = context.matchingFile(video, [otherFolderPdf, exactPdf]);
+  assert.equal(duplicateResult.file, exactPdf, "Les noms répétés dans d’autres dossiers ne doivent pas rendre la paire locale ambiguë");
+  const isolated = context.matchingFile(video, [otherArchivePdf]);
+  assert.equal(isolated.file, null, "Deux ZIP distincts ne doivent jamais être associés entre eux");
+});
+
 check("Correction manuelle des associations PDF ambiguës", () => {
   assert.match(app, /candidates:hits/, "Les candidats de correspondances exactes ambiguës ne sont pas conservés");
   assert.match(app, /candidates:folderHits/, "Les candidats du même dossier ne sont pas conservés");
