@@ -2057,6 +2057,11 @@ async function rebuildImportedBatchReport(batchId){
    source.result=status;source.resultLabel=entry.label;
   }
  }
+ const missingSourceJobs=jobs.filter(job=>!Array.isArray(job.sourceIds)||!job.sourceIds.some(value=>value!==null&&value!==undefined&&String(value).trim()!==""));
+ if(missingSourceJobs.length){
+  report.sourceIdentityNeedsReview=true;
+  report.sourceIdentityReview={...(report.sourceIdentityReview||{}),missingTaskCount:missingSourceJobs.length,missingTaskIds:missingSourceJobs.map(job=>String(job.id)),reason:"Des marqueurs d’import ne contiennent aucun identifiant de fichier source. Le manifeste d’origine ne peut pas être reconstitué de façon fiable."};
+ }
  report.updatedAt=Date.now();report.recoveredFromLocalMarkers=true;
  if(!persistBatchImportReport(report)){toast("Le bilan n’a pas pu être sauvegardé. Les marqueurs locaux sont conservés.");return;}
  toast("Bilan reconstitué à partir de "+jobs.length+" marqueur(s). Aucun média n’a été supprimé ni réimporté.");
