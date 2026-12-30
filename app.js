@@ -2673,9 +2673,9 @@ function exportBatchReconciliation(){const host=$("#batchReconciliation"),raw=ho
 function exportBatchSourceManifestCsv(){
  const report=loadLastBatchImportReport(),manifest=Array.isArray(report?.manifest)?report.manifest:null;if(!manifest){toast("Ce lot ne possède pas de manifeste détaillé. Prépare un nouveau lot avec la V10.110 ou ultérieure.");return;}
  const resultsById=new Map((report.results||[]).map(item=>[String(item.id),item]));
- const columns=["Fichier source","Type MIME","Taille (octets)","Nature","Tâche principale","Toutes les tâches associées","Candidats à vérifier","Détail des résultats associés","Statut du manifeste","Statut réconcilié","Détail"];
+ const columns=["Fichier source","Type MIME","Taille (octets)","Nature","Chemin relatif","Archive source","Tâche principale","Toutes les tâches associées","Candidats à vérifier","Détail des résultats associés","Statut du manifeste","Statut réconcilié","Détail"];
  const cell=value=>'"'+String(value??"").replace(/"/g,'""')+'"';
- const lines=[columns,...manifest.map(item=>{const ids=[...new Set((item.queueItemIds||[item.queueItemId]).filter(Boolean).map(String))],associations=ids.map(id=>{const result=resultsById.get(id);return id+" : "+(result?.status||"en attente")+(result?.label?" ("+result.label+")":"");});return[item.name,item.type,item.size,item.kind,item.queueItemId,ids.join(" | "),(item.candidateQueueItemIds||[]).join(" | "),associations.join(" | "),item.status,item.reconciledStatus||"",item.resultLabel||item.result||""];})].map(row=>row.map(cell).join(";")).join("\r\n");
+ const lines=[columns,...manifest.map(item=>{const ids=[...new Set((item.queueItemIds||[item.queueItemId]).filter(Boolean).map(String))],associations=ids.map(id=>{const result=resultsById.get(id);return id+" : "+(result?.status||"en attente")+(result?.label?" ("+result.label+")":"");});return[item.name,item.type,item.size,item.kind,item.relativePath??"",item.archiveName??"",item.queueItemId,ids.join(" | "),(item.candidateQueueItemIds||[]).join(" | "),associations.join(" | "),item.status,item.reconciledStatus||"",item.resultLabel||item.result||""];})].map(row=>row.map(cell).join(";")).join("\r\n");
  const bytes=new Uint8Array([0xef,0xbb,0xbf]),blob=new Blob([bytes,lines],{type:"text/csv;charset=utf-8"});
  downloadBlob(blob,"wukong-manifeste-import-"+new Date().toISOString().slice(0,10)+".csv");
 }
