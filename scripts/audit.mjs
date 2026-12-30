@@ -1715,7 +1715,7 @@ check("V10.146 — réconciliation stricte sans compensation des compteurs", () 
  assert.match(app,/reportPersistenceOk:persistBatchImportReport\(report\)/,"La sauvegarde du bilan réconcilié doit être vérifiée");
  assert.match(app,/key:"links"/,"Les liens entre sources et tâches doivent faire partie du contrôle de cohérence");
  assert.match(app,/key:"report"/,"Un échec de sauvegarde du rapport doit empêcher le statut cohérent");
- assert.match(app,/version:"10\.174"/,"L’export de réconciliation doit annoncer la version courante");
+ assert.match(app,/version:"10\.175"/,"L’export de réconciliation doit annoncer la version courante");
  assert.ok(sw.includes('const CACHE="wukong-shell-v10-175"'),"Cache PWA V10.148 renouvelé");
 });
 
