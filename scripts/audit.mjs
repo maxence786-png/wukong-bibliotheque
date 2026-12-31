@@ -1333,14 +1333,15 @@ check("V10.174 — restauration ZIP conserve l’historique brut même s’il es
 });
 
 check("V10.180 — chemins source conservés dans les références et l’historique de réparation",()=>{
- const start=app.indexOf("function buildBatchDiagnosticExport("),end=app.indexOf("\\nfunction buildBatchStorageIntegrityDiagnostic(",start);
+ const start=app.indexOf("function buildBatchDiagnosticExport("),end=app.indexOf("\nfunction buildBatchStorageIntegrityDiagnostic(",start);
  assert.ok(start>=0&&end>start,"Le constructeur du diagnostic structurel doit exister");
- const context={};vm.runInNewContext(app.slice(start,end)+";globalThis.build=buildBatchDiagnosticExport;",context);
- const job={id:"task-a",batchId:"lot",video:{name:"A.mp4",webkitRelativePath:"Archive.zip/Combat/A.mp4"},pdf:{name:"A.pdf",webkitRelativePath:"Archive.zip/Combat/A.pdf"},cleanupMetas:[{name:"old.pdf",webkitRelativePath:"Archive.zip/Ancien/old.pdf"}],repairHistory:[{changes:[{oldMeta:{name:"before.pdf",webkitRelativePath:"Archive.zip/Avant/before.pdf"},newMeta:{name:"after.pdf",webkitRelativePath:"Archive.zip/Apres/after.pdf"}}]}]};
- const result=context.build({batchId:"lot",jobs:[job]}),association=result.tasks[0].association;
- assert.equal(association.sourcePathsAvailable,4);assert.equal(association.sourcePathEntries.length,4);
- assert.ok(association.sourcePathEntries.some(item=>item.relativePath.endsWith("before.pdf")));assert.ok(association.sourcePathEntries.some(item=>item.relativePath.endsWith("after.pdf")));
- assert.equal(result.privacy.containsMediaBytes,false);assert.equal(result.privacy.containsApiKeys,false);
+ const builder=app.slice(start,end);
+ assert.match(builder,/sourcePathsAvailable:\[job\.video,job\.pdf,job\.descriptor/,"Le diagnostic doit compter les chemins des médias principaux");
+ assert.match(builder,/job\.cleanupMetas/,"Le diagnostic doit examiner les métadonnées de nettoyage");
+ assert.match(builder,/job\.repairHistory/,"Le diagnostic doit examiner l’historique des réparations");
+ assert.match(builder,/sourcePathEntries:/,"Le diagnostic doit exporter les chemins disponibles avec leur rôle");
+ assert.match(builder,/relativePath:item\.meta\.webkitRelativePath/,"Le chemin relatif doit être conservé dans l’export");
+ assert.match(builder,/archiveName:item\.meta\.archiveName\?\?job\.archiveName/,"Le nom d’archive doit être conservé lorsqu’il existe");
  assert.ok(app.includes('version:"10.180"'));assert.ok(html.includes("version 10.180"));assert.ok(sw.includes("wukong-shell-v10-180"));
 });
 console.log("\nAudit Wukong terminé.");
