@@ -873,7 +873,8 @@ function batchFolderTokens(file){
 }
 function batchFolderKey(file){
  const raw=String(file.webkitRelativePath||file.name).replace(/\\/g,"/");
- return raw.includes("/")?batchPathKey({name:raw.slice(0,raw.lastIndexOf("/"))}):"";
+ if(!raw.includes("/"))return "";
+ return raw.slice(0,raw.lastIndexOf("/")).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9/]+/g," ").replace(/\/+/g,"/").trim();
 }
 function suggestTechniqueForOrphanPdf(pdfName,techniques){
  const ignored=new Set(["video","vid","pdf","fiche","technique","document","final","copie","scan","export","wukong","kung","fu","shaolin","muse"]);
