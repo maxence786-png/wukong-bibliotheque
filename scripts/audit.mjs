@@ -2133,16 +2133,16 @@ checkAsync("V10.177 — une reconstruction sans provenance bloque explicitement 
  assert.ok(app.includes('version:"10.177"'));assert.ok(html.includes("version 10.177"));assert.ok(sw.includes("wukong-shell-v10-178"));
 });
 
-check("V10.178 — exposer les chemins ZIP encore présents dans les métadonnées locales",async()=>{
- const start=app.indexOf("async function collectImportDiagnostics("),end=app.indexOf("async function exportOrphanedChunkGroup(",start);
- assert.ok(start>=0&&end>start,"Le collecteur du diagnostic structurel doit exister");
- const context={allJobs:async()=>[{id:"legacy",batchId:"lot",imported:true,sourceIds:[],archiveName:"Archive.zip",video:{name:"Technique.mp4",size:10,webkitRelativePath:"Archive.zip/Combat/Technique.mp4"},pdfCandidates:[{name:"Technique.pdf",meta:{name:"Technique.pdf",size:5,webkitRelativePath:"Archive.zip/Combat/Technique.pdf"}}]}],summarizeImportChunks:async()=>new Map()};
- vm.runInNewContext(app.slice(start,end)+";globalThis.collect=collectImportDiagnostics;",context);
- const rows=await context.collect();
- assert.equal(rows[0].files[0].relativePath,"Archive.zip/Combat/Technique.mp4");
- assert.equal(rows[0].association.archiveName,"Archive.zip");
- assert.equal(rows[0].association.sourcePathsAvailable,2);
- assert.equal(rows[0].association.pdfCandidates[0].webkitRelativePath,"Archive.zip/Combat/Technique.pdf");
+check("V10.178 — exposer les chemins ZIP encore présents dans les métadonnées locales",()=>{
+ const start=app.indexOf("function buildBatchDiagnosticExport("),end=app.indexOf("\nfunction buildBatchStorageIntegrityDiagnostic(",start);
+ assert.ok(start>=0&&end>start,"Le constructeur du diagnostic structurel doit exister");
+ const context={};
+ vm.runInNewContext(app.slice(start,end)+";globalThis.build=buildBatchDiagnosticExport;",context);
+ const result=context.build({batchId:"lot",jobs:[{id:"legacy",batchId:"lot",imported:true,sourceIds:[],archiveName:"Archive.zip",video:{name:"Technique.mp4",size:10,webkitRelativePath:"Archive.zip/Combat/Technique.mp4"},pdfCandidates:[{name:"Technique.pdf",meta:{name:"Technique.pdf",size:5,webkitRelativePath:"Archive.zip/Combat/Technique.pdf"}}]}]});
+ assert.equal(result.tasks[0].media.find(item=>item.role==="video").webkitRelativePath,"Archive.zip/Combat/Technique.mp4");
+ assert.equal(result.tasks[0].association.archiveName,"Archive.zip");
+ assert.equal(result.tasks[0].association.sourcePathsAvailable,2);
+ assert.equal(result.tasks[0].association.pdfCandidates[0].webkitRelativePath,"Archive.zip/Combat/Technique.pdf");
  assert.ok(app.includes('version:"10.178"'));assert.ok(html.includes("version 10.178"));assert.ok(sw.includes("wukong-shell-v10-178"));
 });
 
