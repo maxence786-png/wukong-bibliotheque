@@ -2135,7 +2135,7 @@ checkAsync("V10.177 — une reconstruction sans provenance bloque explicitement 
 
 
 check("V10.179 — ignorer les identifiants source vides dans le diagnostic",()=>{
- const start=app.indexOf("function buildBatchDiagnosticExport("),end=app.indexOf("\\nfunction buildBatchStorageIntegrityDiagnostic(",start);
+ const start=app.indexOf("function buildBatchDiagnosticExport("),end=app.indexOf("\nfunction buildBatchStorageIntegrityDiagnostic(",start);
  assert.ok(start>=0&&end>start,"Le constructeur du diagnostic structurel doit exister");
  const context={};
  vm.runInNewContext(app.slice(start,end)+";globalThis.build=buildBatchDiagnosticExport;",context);
