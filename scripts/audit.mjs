@@ -372,7 +372,7 @@ check("Association vidéo/PDF — chemins ZIP et noms répétés", () => {
 
 check("V10.182 — normalisation des chemins de dossiers ZIP", () => {
   const start = app.indexOf("function batchStem(");
-  const end = app.indexOf("\nfunction suggestTechniqueForOrphanPdf(", start);
+  const end = app.indexOf("\nasync function extractPdfText(", start);
   assert.ok(start >= 0 && end > start, "Impossible d’isoler les fonctions de normalisation");
   const context = {};
   vm.runInNewContext(app.slice(start, end) + "\nglobalThis.batchFolderKey = batchFolderKey; globalThis.matchingFile = matchingFile;", context);
@@ -1238,7 +1238,7 @@ check("V10.148 — file compacte et accès direct au début / à la fin", () => 
   assert.match(app, /data-batch-scroll="bottom"/, "Raccourci vers la fin absent");
   assert.match(app, /scrollIntoView\(\{block:jump\.dataset\.batchScroll/, "Les raccourcis de navigation ne sont pas opérationnels");
   assert.match(html, /version 10.182/, "Version visible non actualisée");
-  assert.match(sw, /wukong-shell-v10-181/, "Cache PWA non actualisé");
+  assert.match(sw, /wukong-shell-v10-182/, "Cache PWA non actualisé");
 });
 
 check("V10.149 — précontrôle obligatoire et restauration non destructive avant réanalyse", () => {
@@ -1337,7 +1337,7 @@ check("V10.174 — historique complet conservé au-delà de vingt lots et quota 
  assert.equal(storage.get(lastKey),beforeLast,"Un quota doit préserver le dernier bilan");
  assert.ok(warnings.length>0,"L'échec doit être signalé");
  assert.doesNotMatch(app,/history\.slice\(-20\)/,"Aucune éviction silencieuse des anciens bilans");
- assert.ok(app.includes('version:"10.181"'));assert.ok(html.includes("version 10.181"));assert.ok(sw.includes("wukong-shell-v10-181"));
+ assert.ok(app.includes('version:"10.182"'));assert.ok(html.includes("version 10.182"));assert.ok(sw.includes("wukong-shell-v10-181"));
 });
 
 
