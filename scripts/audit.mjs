@@ -2169,13 +2169,14 @@ check("V10.178 — exposer les chemins ZIP encore présents dans les métadonné
  const result=context.build({batchId:"lot",jobs:[{id:"legacy",batchId:"lot",imported:true,sourceIds:[],archiveName:"Archive.zip",video:{name:"Technique.mp4",size:10,webkitRelativePath:"Archive.zip/Combat/Technique.mp4"},pdfCandidates:[{name:"Technique.pdf",meta:{name:"Technique.pdf",size:5,webkitRelativePath:"Archive.zip/Combat/Technique.pdf"}}],textCandidates:[{name:"Technique.txt",meta:{name:"Technique.txt",size:3,webkitRelativePath:"Archive.zip/Combat/Technique.txt"}}],descriptorCandidates:[{name:"Technique.md",meta:{name:"Technique.md",size:4,webkitRelativePath:"Archive.zip/Combat/Technique.md"}}]}]});
  assert.equal(result.tasks[0].media.find(item=>item.role==="video").webkitRelativePath,"Archive.zip/Combat/Technique.mp4");
  assert.equal(result.tasks[0].association.archiveName,"Archive.zip");
- assert.equal(result.tasks[0].association.sourcePathsAvailable,2);
  assert.equal(result.tasks[0].association.pdfCandidates[0].webkitRelativePath,"Archive.zip/Combat/Technique.pdf");
  assert.equal(result.tasks[0].association.sourcePathsAvailable,4,"Les chemins vidéo, PDF et descriptifs doivent être comptés");
  assert.ok(result.tasks[0].association.sourcePathEntries.some(item=>item.role==="textCandidates"&&item.relativePath==="Archive.zip/Combat/Technique.txt"));
  assert.ok(result.tasks[0].association.sourcePathEntries.some(item=>item.role==="descriptorCandidates"&&item.relativePath==="Archive.zip/Combat/Technique.md"));
  assert.ok(app.includes('version:"10.181"'));assert.ok(html.includes("version 10.181"));assert.ok(sw.includes("wukong-shell-v10-181"));
 });
+
+check("V10.181 — historique de réparation mal formé ignoré sans bloquer le diagnostic",()=>{const start=app.indexOf("function buildBatchDiagnosticExport("),end=app.indexOf("\nfunction buildBatchStorageIntegrityDiagnostic(",start);assert.ok(start>=0&&end>start);const context={};vm.runInNewContext(app.slice(start,end)+";globalThis.build=buildBatchDiagnosticExport;",context);const result=context.build({batchId:"lot",jobs:[{id:"legacy",repairHistory:[null,{changes:{oldMeta:{webkitRelativePath:"invalide"}}},{changes:[{oldMeta:{name:"ancien.pdf",webkitRelativePath:"Archive/ancien.pdf"},newMeta:{name:"nouveau.pdf",webkitRelativePath:"Archive/nouveau.pdf"}}]}]}]});assert.equal(result.tasks[0].association.sourcePathsAvailable,2);assert.deepEqual(Array.from(result.tasks[0].association.sourcePathEntries,item=>item.relativePath),["Archive/ancien.pdf","Archive/nouveau.pdf"]);});
 
 check("V10.177 — signaler les fiches importées dont la provenance source manque",async()=>{
  const start=app.indexOf("async function collectImportDiagnostics("),end=app.indexOf("async function exportOrphanedChunkGroup(",start);
