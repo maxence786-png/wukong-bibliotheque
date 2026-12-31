@@ -1827,7 +1827,7 @@ function buildBatchDiagnosticExport({batchId,jobs=[],report=null,generatedAt=new
   return {
    id:job.id??null,batchId:job.batchId??null,kind:job.kind??null,state:job.state??null,
    imported:!!job.imported,preparationOnly:!!job.preparationOnly,activationState:job.activationState??null,
-   createdAt:job.createdAt??null,updatedAt:job.updatedAt??null,sourceIds:Array.isArray(job.sourceIds)?job.sourceIds.map(value=>String(value)):[],
+   createdAt:job.createdAt??null,updatedAt:job.updatedAt??null,sourceIds:Array.isArray(job.sourceIds)?job.sourceIds.filter(value=>value!==null&&value!==undefined&&String(value).trim()!=="").map(value=>String(value)):[],
    geminiStatus:job.geminiAnalysisStatus??null,importResultStatus:job.importResultStatus??null,
    errors:{gemini:safeDiagnosticError(job.geminiAnalysisError),import:safeDiagnosticError(job.lastError),pdf:safeDiagnosticError(job.pdfError)},
    quotaLimited:/\b429\b|quota|rate.?limit|resource_exhausted/i.test(String(job.geminiAnalysisError||"")),
@@ -2670,7 +2670,7 @@ async function reconcileLastBatchImport(){
  manifestSearch?.addEventListener("input",applyManifestFilter);manifestStatus?.addEventListener("change",applyManifestFilter);
  host.dataset.reconciliation=JSON.stringify(summary);toast("Réconciliation terminée : "+summary.pending+" en attente, "+summary.unreported+" sans résultat.");
 }
-function exportBatchReconciliation(){const host=$("#batchReconciliation"),raw=host?.dataset.reconciliation;if(!raw){toast("Lance d’abord la réconciliation.");return;}const data=JSON.parse(raw);downloadBlob(new Blob([JSON.stringify({application:"Wukong",version:"10.178",reconciliation:data},null,2)],{type:"application/json"}),"wukong-reconciliation-"+new Date().toISOString().slice(0,10)+".json");}
+function exportBatchReconciliation(){const host=$("#batchReconciliation"),raw=host?.dataset.reconciliation;if(!raw){toast("Lance d’abord la réconciliation.");return;}const data=JSON.parse(raw);downloadBlob(new Blob([JSON.stringify({application:"Wukong",version:"10.179",reconciliation:data},null,2)],{type:"application/json"}),"wukong-reconciliation-"+new Date().toISOString().slice(0,10)+".json");}
 function exportBatchSourceManifestCsv(){
  const report=loadLastBatchImportReport(),manifest=Array.isArray(report?.manifest)?report.manifest:null;if(!manifest){toast("Ce lot ne possède pas de manifeste détaillé. Prépare un nouveau lot avec la V10.110 ou ultérieure.");return;}
  const resultsById=new Map((report.results||[]).map(item=>[String(item.id),item]));
