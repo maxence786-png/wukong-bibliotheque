@@ -1959,6 +1959,8 @@ function buildBatchStorageIntegrityDiagnostic({batchId,jobs=[],checks=[],unrefer
   for(const role of ["video","pdf","descriptor"])if(job[role])add(job,job[role],role);
   for(const [index,meta] of (Array.isArray(job.pdfs)?job.pdfs:[]).entries())add(job,meta,"pdfs",index);
   for(const [index,item] of (Array.isArray(job.pdfCandidates)?job.pdfCandidates:[]).entries())add(job,item?.meta||item,"pdfCandidates",index);
+  for(const [index,meta] of (Array.isArray(job.cleanupMetas)?job.cleanupMetas:[]).entries())add(job,meta,"cleanupMetas",index);
+  for(const [historyIndex,entry] of (Array.isArray(job.repairHistory)?job.repairHistory:[]).entries())for(const [changeIndex,change] of (Array.isArray(entry?.changes)?entry.changes:[]).entries()){add(job,change?.oldMeta,"repair-old",historyIndex+":"+changeIndex);add(job,change?.newMeta,"repair-new",historyIndex+":"+changeIndex);}
   const pdf=job.pdf||(Array.isArray(job.pdfs)?job.pdfs[0]:null),video=job.video||null;
   tasks.push({id:String(job.id||""),kind:job.kind||null,sourceIds:Array.isArray(job.sourceIds)?job.sourceIds.map(String):[],videoName:video?.name||null,pdfName:pdf?.name||null,videoPdfSameBaseName:!!(video&&pdf&&batchStem(video.name)===batchStem(pdf.name)),orphanPdf:job.kind==="orphan-pdf",imported:!!job.imported,geminiStatus:job.geminiAnalysisStatus||null});
  }
@@ -1989,6 +1991,8 @@ async function exportBatchStorageIntegrityDiagnostic(batchId){
   for(const role of ["video","pdf","descriptor"])add(job,job[role],role);
   for(const [index,meta] of (Array.isArray(job.pdfs)?job.pdfs:[]).entries())add(job,meta,"pdfs",index);
   for(const [index,item] of (Array.isArray(job.pdfCandidates)?job.pdfCandidates:[]).entries())add(job,item?.meta||item,"pdfCandidates",index);
+  for(const [index,meta] of (Array.isArray(job.cleanupMetas)?job.cleanupMetas:[]).entries())add(job,meta,"cleanupMetas",index);
+  for(const [historyIndex,entry] of (Array.isArray(job.repairHistory)?job.repairHistory:[]).entries())for(const [changeIndex,change] of (Array.isArray(entry?.changes)?entry.changes:[]).entries()){add(job,change?.oldMeta,"repair-old",historyIndex+":"+changeIndex);add(job,change?.newMeta,"repair-new",historyIndex+":"+changeIndex);}
  }
  const records=await committedStoreRequest(CHUNK_STORE,"readonly",store=>store.getAll());
  const recordsByKey=new Map();
