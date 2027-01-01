@@ -2205,8 +2205,8 @@ check("V10.182 — précontrôle des chemins PDF strictement exact, unique et sa
  const context={};vm.runInNewContext(app.slice(start,end)+";globalThis.preview=buildExactPdfPathReconciliationPreview;",context);
  const jobs=[
   {id:"safe",video:{webkitRelativePath:"Archive/Combat/Technique.mp4"},pdfCandidates:[{role:"pdf-candidate-0",name:"Technique.pdf",meta:{webkitRelativePath:"Archive/Combat/Technique.pdf"}}]},
-  {id:"shared-a",video:{webkitRelativePath:"Archive/Combat/A.mp4"},pdfCandidates:[{role:"pdf-candidate-0",name:"Shared.pdf",meta:{webkitRelativePath:"Archive/Combat/Shared.pdf"}}]},
-  {id:"shared-b",video:{webkitRelativePath:"Archive/Combat/B.mp4"},pdfCandidates:[{role:"pdf-candidate-0",name:"Shared.pdf",meta:{webkitRelativePath:"Archive/Combat/Shared.pdf"}}]},
+  {id:"shared-a",video:{webkitRelativePath:"Archive/Combat/Shared.mp4"},pdfCandidates:[{role:"pdf-candidate-0",name:"Shared.pdf",meta:{webkitRelativePath:"Archive/Combat/Shared.pdf"}}]},
+  {id:"shared-b",video:{webkitRelativePath:"Archive/Combat/Shared.mp4"},pdfCandidates:[{role:"pdf-candidate-0",name:"Shared.pdf",meta:{webkitRelativePath:"Archive/Combat/Shared.pdf"}}]},
   {id:"missing",video:{name:"NoPath.mp4"},pdfCandidates:[{role:"pdf-candidate-0",name:"NoPath.pdf",meta:{name:"NoPath.pdf"}}]},
   {id:"wrong",video:{webkitRelativePath:"Archive/Combat/Wrong.mp4"},pdfCandidates:[{role:"pdf-candidate-0",name:"Elsewhere.pdf",meta:{webkitRelativePath:"Archive/Other/Elsewhere.pdf"}}]}
  ];
