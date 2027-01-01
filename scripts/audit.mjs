@@ -2223,6 +2223,6 @@ check("V10.183 — précontrôle élargi aux métadonnées PDF et historiques lo
  const jobs=[{id:"recovered",video:{webkitRelativePath:"ZIP/A/Recovered.mp4"},pdfCandidates:[],pdfs:[{name:"Recovered.pdf",size:40,sourceId:"pdf-1",webkitRelativePath:"ZIP/A/Recovered.pdf"}],cleanupMetas:[],repairHistory:[]},{id:"history",video:{webkitRelativePath:"ZIP/B/History.mp4"},pdfCandidates:[],cleanupMetas:[],repairHistory:[{changes:[{oldMeta:{name:"History.pdf",size:20,sourceId:"history-pdf",webkitRelativePath:"ZIP/B/History.pdf"}}]}]},{id:"duplicate-source",video:{webkitRelativePath:"ZIP/C/Duplicate.mp4"},pdf:{name:"Duplicate.pdf",size:10,sourceId:"same-pdf",webkitRelativePath:"ZIP/C/Duplicate.pdf"},pdfCandidates:[{name:"Duplicate.pdf",meta:{name:"Duplicate.pdf",size:10,sourceId:"same-pdf",webkitRelativePath:"ZIP/C/Duplicate.pdf"}}]}];
  const before=JSON.stringify(jobs),result=context.preview(jobs);
  assert.equal(result.proposals.length,3,"Les chemins issus de pdfs, repairHistory et des références répétées doivent être récupérés sans double comptage");
- assert.deepEqual(result.proposals.map(x=>x.role).sort(),["pdf","pdfs","repair-old"].sort());
+ assert.deepEqual(Array.from(result.proposals,x=>x.role).sort(),["pdf","pdfs","repair-old"].sort());
  assert.equal(JSON.stringify(jobs),before,"Le précontrôle élargi ne doit rien modifier");
 });
