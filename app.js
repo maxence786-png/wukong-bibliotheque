@@ -866,9 +866,22 @@ function buildExactPdfPathReconciliationPreview(jobs=[]){
   if(!job||job.imported||job.kind==="orphan-pdf"||!job.video)continue;
   const rawVideoPath=String(job.video.webkitRelativePath||"").trim(),videoKey=rawVideoPath?batchPathKey({webkitRelativePath:rawVideoPath}):"";
   videoRows.push({jobId:String(job.id),pathKey:videoKey,hasPath:!!videoKey});
-  for(const candidate of Array.isArray(job.pdfCandidates)?job.pdfCandidates:[]){
-   const meta=candidate?.meta||candidate||{},rawPath=String(meta.webkitRelativePath||"").trim(),pathKey=rawPath?batchPathKey({webkitRelativePath:rawPath}):"";
-   candidateRows.push({jobId:String(job.id),role:String(candidate?.role||meta.role||""),name:String(candidate?.name||meta.name||""),pathKey,hasPath:!!pathKey});
+  const candidates=[
+   {item:job.pdf,role:"pdf"},
+   ...(Array.isArray(job.pdfs)?job.pdfs.map(item=>({item,role:"pdfs"})):[]),
+   ...(Array.isArray(job.pdfCandidates)?job.pdfCandidates.map(item=>({item,role:"pdfCandidates"})):[]),
+   ...(Array.isArray(job.cleanupMetas)?job.cleanupMetas.map(item=>({item,role:"cleanupMetas"})):[]),
+   ...(Array.isArray(job.repairHistory)?job.repairHistory.flatMap(entry=>(Array.isArray(entry?.changes)?entry.changes:[]).flatMap(change=>[{item:change?.oldMeta,role:"repair-old"},{item:change?.newMeta,role:"repair-new"}])):[])
+  ];
+  const seen=new Set();
+  for(const entry of candidates){
+   const item=entry.item,meta=item?.meta||item;
+   const rawPath=String(meta?.webkitRelativePath||"").trim(),pathKey=rawPath?batchPathKey({webkitRelativePath:rawPath}):"";
+   if(!pathKey)continue;
+   const identity=String(meta?.sourceId||item?.sourceId||[meta?.name||item?.name||"",meta?.size||item?.size||"",pathKey].join("|"));
+   if(seen.has(identity))continue;
+   seen.add(identity);
+   candidateRows.push({jobId:String(job.id),role:entry.role,name:String(item?.name||meta?.name||""),pathKey,hasPath:true,sourceId:meta?.sourceId??item?.sourceId??null});
   }
  }
  const videoCounts=countPaths(videoRows.filter(row=>row.hasPath)),candidateCounts=countPaths(candidateRows.filter(row=>row.hasPath));
@@ -2696,7 +2709,7 @@ async function reconcileLastBatchImport(){
  manifestSearch?.addEventListener("input",applyManifestFilter);manifestStatus?.addEventListener("change",applyManifestFilter);
  host.dataset.reconciliation=JSON.stringify(summary);toast("Réconciliation terminée : "+summary.pending+" en attente, "+summary.unreported+" sans résultat.");
 }
-function exportBatchReconciliation(){const host=$("#batchReconciliation"),raw=host?.dataset.reconciliation;if(!raw){toast("Lance d’abord la réconciliation.");return;}const data=JSON.parse(raw);downloadBlob(new Blob([JSON.stringify({application:"Wukong",version:"10.182",reconciliation:data},null,2)],{type:"application/json"}),"wukong-reconciliation-"+new Date().toISOString().slice(0,10)+".json");}
+function exportBatchReconciliation(){const host=$("#batchReconciliation"),raw=host?.dataset.reconciliation;if(!raw){toast("Lance d’abord la réconciliation.");return;}const data=JSON.parse(raw);downloadBlob(new Blob([JSON.stringify({application:"Wukong",version:"10.183",reconciliation:data},null,2)],{type:"application/json"}),"wukong-reconciliation-"+new Date().toISOString().slice(0,10)+".json");}
 function exportBatchSourceManifestCsv(){
  const report=loadLastBatchImportReport(),manifest=Array.isArray(report?.manifest)?report.manifest:null;if(!manifest){toast("Ce lot ne possède pas de manifeste détaillé. Prépare un nouveau lot avec la V10.110 ou ultérieure.");return;}
  const resultsById=new Map((report.results||[]).map(item=>[String(item.id),item]));
