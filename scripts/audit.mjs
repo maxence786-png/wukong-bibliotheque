@@ -1318,7 +1318,7 @@ check("V10.174 — historique complet conservé au-delà de vingt lots et quota 
  assert.equal(storage.get(lastKey),beforeLast,"Un quota doit préserver le dernier bilan");
  assert.ok(warnings.length>0,"L'échec doit être signalé");
  assert.doesNotMatch(app,/history\.slice\(-20\)/,"Aucune éviction silencieuse des anciens bilans");
- assert.ok(app.includes('version:"10.182"'));assert.ok(html.includes("version 10.183"));assert.ok(sw.includes("wukong-shell-v10-183"));
+ assert.ok(app.includes('version:"10.183"'));assert.ok(html.includes("version 10.183"));assert.ok(sw.includes("wukong-shell-v10-183"));
 });
 
 
@@ -1329,7 +1329,7 @@ check("V10.174 — restauration ZIP conserve l’historique brut même s’il es
  assert.match(prepare,/previousHistoryRaw=localStorage\.getItem\("wukong-batch-import-history-v1"\)/,"Le contenu brut de l’historique doit être capturé avant la préparation");
  assert.match(prepare,/if\(previousHistoryRaw===null\)localStorage\.removeItem\("wukong-batch-import-history-v1"\);else localStorage\.setItem\("wukong-batch-import-history-v1",previousHistoryRaw\)/,"Le rollback doit restaurer exactement l’historique brut, même invalide");
  assert.doesNotMatch(prepare,/localStorage\.setItem\("wukong-batch-import-history-v1",JSON\.stringify\(previousHistory\)\)/,"Le rollback ne doit jamais remplacer un historique illisible par un tableau vide");
- assert.ok(app.includes('version:"10.182"'));assert.ok(html.includes("version 10.183"));assert.ok(sw.includes("wukong-shell-v10-183"));
+ assert.ok(app.includes('version:"10.183"'));assert.ok(html.includes("version 10.183"));assert.ok(sw.includes("wukong-shell-v10-183"));
 });
 
 check("V10.182 — chemins source conservés dans les références et l’historique de réparation",()=>{
@@ -1344,7 +1344,7 @@ check("V10.182 — chemins source conservés dans les références et l’histor
  assert.match(builder,/sourcePathEntries:/,"Le diagnostic doit exporter les chemins disponibles avec leur rôle");
  assert.match(builder,/relativePath:item\.meta\.webkitRelativePath/,"Le chemin relatif doit être conservé dans l’export");
  assert.match(builder,/archiveName:item\.meta\.archiveName\?\?job\.archiveName/,"Le nom d’archive doit être conservé lorsqu’il existe");
- assert.ok(app.includes('version:"10.182"'));assert.ok(html.includes("version 10.183"));assert.ok(sw.includes("wukong-shell-v10-183"));
+ assert.ok(app.includes('version:"10.183"'));assert.ok(html.includes("version 10.183"));assert.ok(sw.includes("wukong-shell-v10-183"));
 });
 console.log("\nAudit Wukong terminé.");
 
@@ -2012,7 +2012,7 @@ check("V10.163 — diagnostic non destructif d’intégrité des médias de lot"
  assert.equal(result.counts.allMediaVerified,false);assert.equal(result.counts.tasksWithoutSourceIds,2);
  assert.equal(result.privacy.readOnly,true);assert.equal(result.privacy.containsMediaBytes,false);
  assert.equal(result.media.some(item=>Object.hasOwn(item,"blob")),false);
- assert.match(app,/data-verify-batch-storage/);assert.ok(app.includes('version:"10.182"'));assert.ok(html.includes("version 10.183"));assert.ok(sw.includes("wukong-shell-v10-183"));
+ assert.match(app,/data-verify-batch-storage/);assert.ok(app.includes('version:"10.183"'));assert.ok(html.includes("version 10.183"));assert.ok(sw.includes("wukong-shell-v10-183"));
 });
 
 check("V10.165 — réconciliation des morceaux orphelins et références conflictuelles",()=>{
@@ -2027,7 +2027,7 @@ check("V10.165 — réconciliation des morceaux orphelins et références confli
  assert.equal(result.counts.allMediaVerified,false);assert.equal(result.unreferencedChunkGroups[0].bytes,15);
  assert.equal(result.media.find(item=>item.storageRole==="pdf"&&item.storageJobId==="job-1").metadataConflict,true);
  assert.equal(result.privacy.readOnly,true);assert.equal(result.privacy.containsMediaBytes,false);
- assert.ok(app.includes("store.getAll()"));assert.ok(app.includes('version:"10.182"'));
+ assert.ok(app.includes("store.getAll()"));assert.ok(app.includes('version:"10.183"'));
  assert.ok(html.includes("version 10.183"));assert.ok(sw.includes("wukong-shell-v10-183"));
 });
 
@@ -2036,7 +2036,7 @@ check("V10.174 — diagnostic accessible aussi aux lots déjà intégrés sans b
  assert.match(app,/recoverableBatches\.map\(item=>[\s\S]*?data-export-batch-structure/);
  assert.match(app,/recoverableBatches\.map\(item=>[\s\S]*?data-verify-batch-storage/);
  assert.match(app,/data-rebuild-import-report/);
- assert.ok(app.includes('version:"10.182"'));assert.ok(html.includes("version 10.183"));assert.ok(sw.includes("wukong-shell-v10-183"));
+ assert.ok(app.includes('version:"10.183"'));assert.ok(html.includes("version 10.183"));assert.ok(sw.includes("wukong-shell-v10-183"));
 });
 
 check("V10.165 — statut global du stockage exigeant la prise en compte des morceaux orphelins",()=>{
@@ -2051,7 +2051,7 @@ check("V10.165 — statut global du stockage exigeant la prise en compte des mor
  assert.equal(orphaned.counts.allMediaVerified,false);assert.equal(orphaned.counts.storageFullyAccounted,false);assert.equal(orphaned.counts.unreferencedChunkBytes,15);
  const duplicate=build({batchId:"duplicate",jobs:[job,{...job}],checks:[{key:"job-1|video",status:"ok",expectedChunks:1,actualChunks:1,expectedBytes:10,actualBytes:10}]});
  assert.equal(duplicate.counts.duplicateTaskIds,1);assert.equal(duplicate.counts.storageFullyAccounted,false);
- assert.ok(app.includes('version:"10.182"'));assert.ok(html.includes("version 10.183"));assert.ok(sw.includes("wukong-shell-v10-183"));
+ assert.ok(app.includes('version:"10.183"'));assert.ok(html.includes("version 10.183"));assert.ok(sw.includes("wukong-shell-v10-183"));
 });
 
 
@@ -2071,7 +2071,7 @@ checkAsync("V10.174 — un ancien bilan d’historique ne masque pas les résult
  const missing=await context.run();
  assert.equal(missing.length,1,"Un seul lot doit être signalé");
  assert.deepEqual(Array.from(missing[0].jobs,item=>item.id),["job-3"],"L’ancien instantané ne doit pas faire réapparaître job-2 comme résultat manquant");
- assert.ok(app.includes('version:"10.182"'));assert.ok(html.includes("version 10.183"));assert.ok(sw.includes("wukong-shell-v10-183"));
+ assert.ok(app.includes('version:"10.183"'));assert.ok(html.includes("version 10.183"));assert.ok(sw.includes("wukong-shell-v10-183"));
 });
 
 
@@ -2090,7 +2090,7 @@ check("V10.174 — historique illisible protégé contre l’écrasement",()=>{
  assert.equal(storage.get("wukong-batch-import-history-v1"),corrupt,"Le contenu historique corrompu doit rester intact pour récupération");
  assert.equal(storage.get("wukong-last-batch-import-report"),previousLast,"Le dernier bilan doit rester intact");
  assert.ok(warnings.length>0,"Le blocage doit être signalé");
- assert.ok(app.includes('version:"10.182"'));assert.ok(html.includes("version 10.183"));assert.ok(sw.includes("wukong-shell-v10-183"));
+ assert.ok(app.includes('version:"10.183"'));assert.ok(html.includes("version 10.183"));assert.ok(sw.includes("wukong-shell-v10-183"));
 });
 
 
@@ -2108,7 +2108,7 @@ check("V10.174 — historique illisible visible dans le diagnostic sans écrasem
  storage.set("wukong-batch-import-history-v1",'[{"batchId":"ok"}]');
  assert.equal(context.loadBatchImportHistory().length,1);assert.equal(context.getIssue(),null);
  assert.match(app,/Historique des imports illisible/);assert.match(app,/historyUnreadable:Boolean\(historyIssue\)/);
- assert.ok(app.includes('version:"10.182"'));assert.ok(html.includes("version 10.183"));assert.ok(sw.includes("wukong-shell-v10-183"));
+ assert.ok(app.includes('version:"10.183"'));assert.ok(html.includes("version 10.183"));assert.ok(sw.includes("wukong-shell-v10-183"));
 });
 
 
@@ -2128,7 +2128,7 @@ check("V10.174 — préserver un dernier bilan illisible",()=>{
  storage.set("wukong-last-batch-import-report",'[]');
  assert.equal(context.read(),null);assert.match(context.issue(),/format invalide/i);
  assert.match(app,/Dernier bilan d’import illisible/);assert.ok(app.includes("lastReportUnreadable:Boolean(lastReportIssue)"));
- assert.ok(app.includes('version:"10.182"'));assert.ok(html.includes("version 10.183"));assert.ok(sw.includes("wukong-shell-v10-183"));
+ assert.ok(app.includes('version:"10.183"'));assert.ok(html.includes("version 10.183"));assert.ok(sw.includes("wukong-shell-v10-183"));
 });
 
 checkAsync("V10.177 — une reconstruction sans provenance bloque explicitement la réanalyse",async()=>{
@@ -2144,7 +2144,7 @@ checkAsync("V10.177 — une reconstruction sans provenance bloque explicitement 
  assert.deepEqual(Array.from(saved.sourceIdentityReview.missingTaskIds),["legacy-a","legacy-b"]);
  assert.equal(saved.manifest.length,0,"Ne pas inventer de manifeste ni d'association source");
  assert.match(saved.sourceIdentityReview.reason,/ne peut pas être reconstitué/i);
- assert.ok(app.includes('version:"10.182"'));assert.ok(html.includes("version 10.183"));assert.ok(sw.includes("wukong-shell-v10-183"));
+ assert.ok(app.includes('version:"10.183"'));assert.ok(html.includes("version 10.183"));assert.ok(sw.includes("wukong-shell-v10-183"));
 });
 
 
@@ -2158,7 +2158,7 @@ check("V10.182 — ignorer les identifiants source vides dans le diagnostic",()=
  assert.equal(result.counts.sourceIds,2,"Le compte des sources doit ignorer les identifiants invalides");
  assert.equal(result.sourceTaskFrequency.length,2);
  assert.ok(!result.sourceTaskFrequency.some(item=>["null","undefined",""].includes(item.sourceId)));
- assert.ok(app.includes('version:"10.182"'));assert.ok(html.includes("version 10.183"));assert.ok(sw.includes("wukong-shell-v10-183"));
+ assert.ok(app.includes('version:"10.183"'));assert.ok(html.includes("version 10.183"));assert.ok(sw.includes("wukong-shell-v10-183"));
 });
 
 check("V10.178 — exposer les chemins ZIP encore présents dans les métadonnées locales",()=>{
@@ -2173,7 +2173,7 @@ check("V10.178 — exposer les chemins ZIP encore présents dans les métadonné
  assert.equal(result.tasks[0].association.sourcePathsAvailable,4,"Les chemins vidéo, PDF et descriptifs doivent être comptés");
  assert.ok(result.tasks[0].association.sourcePathEntries.some(item=>item.role==="textCandidates"&&item.relativePath==="Archive.zip/Combat/Technique.txt"));
  assert.ok(result.tasks[0].association.sourcePathEntries.some(item=>item.role==="descriptorCandidates"&&item.relativePath==="Archive.zip/Combat/Technique.md"));
- assert.ok(app.includes('version:"10.182"'));assert.ok(html.includes("version 10.183"));assert.ok(sw.includes("wukong-shell-v10-183"));
+ assert.ok(app.includes('version:"10.183"'));assert.ok(html.includes("version 10.183"));assert.ok(sw.includes("wukong-shell-v10-183"));
 });
 
 check("V10.182 — historique de réparation mal formé ignoré sans bloquer le diagnostic",()=>{const start=app.indexOf("function buildBatchDiagnosticExport("),end=app.indexOf("\nfunction buildBatchStorageIntegrityDiagnostic(",start);assert.ok(start>=0&&end>start);const context={};vm.runInNewContext(app.slice(start,end)+";globalThis.build=buildBatchDiagnosticExport;",context);const result=context.build({batchId:"lot",jobs:[{id:"legacy",repairHistory:[null,{changes:{oldMeta:{webkitRelativePath:"invalide"}}},{changes:[{oldMeta:{name:"ancien.pdf",webkitRelativePath:"Archive/ancien.pdf"},newMeta:{name:"nouveau.pdf",webkitRelativePath:"Archive/nouveau.pdf"}}]}]}]});assert.equal(result.tasks[0].association.sourcePathsAvailable,2);assert.deepEqual(Array.from(result.tasks[0].association.sourcePathEntries,item=>item.relativePath),["Archive/ancien.pdf","Archive/nouveau.pdf"]);});
@@ -2196,7 +2196,7 @@ check("V10.177 — signaler les fiches importées dont la provenance source manq
  assert.equal(rows[2].sourceIdsMissing,false,"Une tâche non importée n’est pas une fiche importée sans provenance");
  assert.match(app,/Provenance de fichiers manquante/);
  assert.match(app,/missingSourceIds/);
- assert.ok(app.includes('version:"10.182"'));assert.ok(html.includes("version 10.183"));assert.ok(sw.includes("wukong-shell-v10-183"));
+ assert.ok(app.includes('version:"10.183"'));assert.ok(html.includes("version 10.183"));assert.ok(sw.includes("wukong-shell-v10-183"));
 });
 
 check("V10.182 — précontrôle des chemins PDF strictement exact, unique et sans écriture",()=>{
@@ -2218,7 +2218,7 @@ check("V10.182 — précontrôle des chemins PDF strictement exact, unique et sa
 });
 
 check("V10.183 — précontrôle élargi aux métadonnées PDF et historiques locaux",()=>{
- const start=app.indexOf("function batchPathKey("),end=app.indexOf("\\nfunction batchNameTokens(",start);
+ const start=app.indexOf("function batchPathKey("),end=app.indexOf("function batchNameTokens(",start);
  const context={};vm.runInNewContext(app.slice(start,end)+";globalThis.preview=buildExactPdfPathReconciliationPreview;",context);
  const jobs=[{id:"recovered",video:{webkitRelativePath:"ZIP/A/Recovered.mp4"},pdfCandidates:[],pdfs:[{name:"Recovered.pdf",size:40,sourceId:"pdf-1",webkitRelativePath:"ZIP/A/Recovered.pdf"}],cleanupMetas:[],repairHistory:[]},{id:"history",video:{webkitRelativePath:"ZIP/B/History.mp4"},pdfCandidates:[],cleanupMetas:[],repairHistory:[{changes:[{oldMeta:{name:"History.pdf",size:20,sourceId:"history-pdf",webkitRelativePath:"ZIP/B/History.pdf"}}]}]},{id:"duplicate-source",video:{webkitRelativePath:"ZIP/C/Duplicate.mp4"},pdf:{name:"Duplicate.pdf",size:10,sourceId:"same-pdf",webkitRelativePath:"ZIP/C/Duplicate.pdf"},pdfCandidates:[{name:"Duplicate.pdf",meta:{name:"Duplicate.pdf",size:10,sourceId:"same-pdf",webkitRelativePath:"ZIP/C/Duplicate.pdf"}}]}];
  const before=JSON.stringify(jobs),result=context.preview(jobs);
